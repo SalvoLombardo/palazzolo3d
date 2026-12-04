@@ -21,7 +21,7 @@ export const it = {
   'explore.status':
     'Anteprima tecnica: per ora la scena contiene solo forme geometriche di prova, non i luoghi di Palazzolo.',
   'explore.canvasLabel':
-    'Scena 3D di prova: un piano chiaro con un blocco, una colonna, una cupola e un cono rosso che indica il nord, sotto un cielo azzurro.',
+    'Scena 3D di prova: un piano chiaro con un blocco, una colonna, una cupola, un pilastro in conci di pietra e un cono rosso che indica il nord, sotto un cielo azzurro.',
   'explore.loading': 'Caricamento della scena 3D…',
   'explore.unsupported':
     'Questo browser non può mostrare la scena 3D (serve WebGL2). Puoi comunque leggere i contenuti del sito.',

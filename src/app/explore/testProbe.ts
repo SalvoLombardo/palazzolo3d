@@ -1,11 +1,18 @@
-import type { CameraView, Engine, Viewport } from '../../engine';
+import {
+  instantiateModel,
+  type CameraView,
+  type Engine,
+  type RenderStats,
+  type Viewport,
+} from '../../engine';
 
 /**
- * Sonda di sola lettura per i test automatici, presente solo con `?test`.
+ * Sonda per i test automatici, presente solo con `?test`.
  *
  * Gli e2e devono verificare cose che il DOM non mostra (l'aspetto della camera, il
- * viewport misurato dal motore). Invece di esporre l'Engine intero su `window`, si espone
- * una fotografia di valori semplici: nessun test può modificare lo stato della scena.
+ * viewport misurato dal motore, la memoria GPU). Invece di esporre l'Engine intero su
+ * `window`, si espone una fotografia di valori semplici e una sola operazione, il ciclo
+ * carica/scarica del test di memoria, che lascia la scena esattamente com'era.
  */
 export interface ExploreTestSnapshot {
   readonly viewport: Viewport | undefined;
@@ -14,10 +21,23 @@ export interface ExploreTestSnapshot {
   readonly cameraView: CameraView | undefined;
   readonly canvasWidth: number;
   readonly canvasHeight: number;
+  /** Risorse sulla GPU e costo dell'ultimo frame. */
+  readonly renderStats: RenderStats | undefined;
+  /** Modelli in cache nell'AssetManager. */
+  readonly cachedModels: number;
+}
+
+export interface ModelCycleResult {
+  /** Contatori con il modello in scena e disegnato almeno una volta. */
+  readonly loaded: RenderStats | undefined;
+  /** Contatori dopo averlo tolto e restituito alla cache. */
+  readonly released: RenderStats | undefined;
 }
 
 export interface ExploreTestProbe {
   snapshot(): ExploreTestSnapshot;
+  /** Carica un modello, lo disegna, lo toglie e lo restituisce alla cache (M1.6.3). */
+  cycleModel(url: string): Promise<ModelCycleResult>;
 }
 
 declare global {
@@ -35,9 +55,33 @@ export function installTestProbe(engine: Engine, canvas: HTMLCanvasElement): () 
       cameraView: engine.cameraView,
       canvasWidth: canvas.width,
       canvasHeight: canvas.height,
+      renderStats: engine.renderStats,
+      cachedModels: engine.assets.size,
     }),
+    cycleModel: async (url) => {
+      const handle = await engine.assets.acquire(url);
+      const instance = instantiateModel(handle.asset);
+      engine.scene.add(instance);
+      // Geometrie e texture arrivano sulla GPU solo quando vengono disegnate.
+      await nextFrame(engine);
+      const loaded = engine.renderStats;
+      instance.removeFromParent();
+      handle.release();
+      await nextFrame(engine);
+      return { loaded, released: engine.renderStats };
+    },
   };
   return () => {
     delete window.__palazzolo3dTest;
   };
+}
+
+/** Chiede un frame e attende che sia stato disegnato. */
+function nextFrame(engine: Engine): Promise<void> {
+  return new Promise((resolve) => {
+    engine.events.once('rendered', () => {
+      resolve();
+    });
+    engine.invalidate();
+  });
 }

@@ -25,7 +25,7 @@ export const en = {
   'explore.status':
     'Technical preview: for now the scene only contains test shapes, not the places of Palazzolo.',
   'explore.canvasLabel':
-    'Test 3D scene: a light-coloured ground with a block, a column, a dome and a red cone pointing north, under a blue sky.',
+    'Test 3D scene: a light-coloured ground with a block, a column, a dome, a pillar of stone blocks and a red cone pointing north, under a blue sky.',
   'explore.loading': 'Loading the 3D scene…',
   'explore.unsupported':
     'This browser cannot display the 3D scene (WebGL2 is required). You can still read the site content.',
