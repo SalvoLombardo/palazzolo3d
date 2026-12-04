@@ -70,7 +70,7 @@ Nel prototipo non esistono componenti a runtime oltre al CDN: tutto il lavoro "p
 
 ## 3. Struttura del repository
 
-Struttura prevista a fine M0 (oggi esiste solo la documentazione). È un **unico pacchetto npm** più un progetto Python: un monorepo con workspace sarebbe prematuro; i confini tra moduli sono garantiti dal lint, non dalle cartelle.
+Struttura prevista a fine M0. È un **unico pacchetto npm** più un progetto Python: un monorepo con workspace sarebbe prematuro; i confini tra moduli sono garantiti dal lint, non dalle cartelle. Gli import sono relativi, senza alias di percorso: motivazione in [`src/README.md`](../src/README.md).
 
 ```text
 palazzolo3d/

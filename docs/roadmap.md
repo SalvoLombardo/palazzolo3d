@@ -44,7 +44,7 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 |---|---|---|---|
 | M0.2.1 | Astro + TypeScript strict; versione Node fissata (`.nvmrc`, `engines`); `.npmrc` (`save-exact`, `engine-strict`) | `npm run dev` mostra una pagina segnaposto IT; `npm run build` produce `dist/` | Build eseguita in CI |
 | M0.2.2 | ESLint (type-checked) + Prettier + regole di confine tra moduli | `npm run lint` passa; un import vietato da `engine/` verso `app/` fallisce | Test del lint: file fixture con import vietato deve produrre errore |
-| M0.2.3 | Struttura cartelle (§3 di architecture.md) con un `README.md` per modulo; alias di percorso | Albero conforme; alias risolti da TS e Vite | Typecheck |
+| M0.2.3 | Struttura cartelle (§3 di architecture.md) con un `README.md` per modulo; import relativi, niente alias (motivazione in `src/README.md`) | Albero conforme | Typecheck, lint dei confini |
 | M0.2.4 | Vitest + coverage | `npm test` esegue un primo test reale (es. funzione di utilità) | Il test stesso; soglia di coverage configurata |
 | M0.2.5 | Playwright: smoke test e2e, axe, script Docker per test visivi | `npm run test:e2e` verde in locale; `npm run test:visual` gira in Docker | Home risponde 200, `<html lang="it">`, zero violazioni axe |
 
