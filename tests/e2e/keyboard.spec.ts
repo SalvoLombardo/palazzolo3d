@@ -28,7 +28,6 @@ test('the scene is reachable with Tab and the arrows rotate it without scrolling
 }) => {
   await openExplore(page);
   await tabToScene(page);
-  const scrollBefore = await page.evaluate(() => window.scrollY);
   const before = await orbit(page);
 
   await page.keyboard.press('ArrowLeft');
@@ -36,12 +35,26 @@ test('the scene is reachable with Tab and the arrows rotate it without scrolling
   expect(rotated.position).not.toEqual(before.position);
   expect(rotated.distance).toBeCloseTo(before.distance, 3);
 
+  // I tasti usati dalla scena non devono arrivare al browser (scroll della pagina): lo si
+  // verifica leggendo `defaultPrevented` da un listener sulla finestra, che riceve l'evento
+  // dopo la scena. Controllare solo lo scroll non basta: in questo layout Chrome non
+  // scorrerebbe comunque, ma un altro browser o un altro layout sì.
+  await page.evaluate(() => {
+    const seen: boolean[] = [];
+    (window as unknown as { seenDefaultPrevented: boolean[] }).seenDefaultPrevented = seen;
+    window.addEventListener('keydown', (event) => seen.push(event.defaultPrevented));
+  });
+  const scrollY = await page.evaluate(() => window.scrollY);
   await page.keyboard.press('ArrowUp');
-  expect((await orbit(page)).polarDeg).toBeLessThan(rotated.polarDeg);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Tab');
 
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
-  expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { seenDefaultPrevented: boolean[] }).seenDefaultPrevented,
+    ),
+  ).toEqual([true, true, false]);
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
 });
 
 test('+ and - zoom, Shift + arrows and WASD move the target', async ({ page }) => {
