@@ -50,7 +50,7 @@ Three.js usa un sistema **destrorso** con **Y verso l'alto**: X a destra, Y in a
 
 Il ciclo che a ogni frame (fino a 60–120 volte al secondo) aggiorna lo stato (camera, animazioni) e ridisegna. Si basa su `requestAnimationFrame`, che il browser chiama prima di ogni aggiornamento dello schermo. Analogia: un event loop con un "tick" a frequenza fissa; ogni tick ha ~16 ms di budget (a 60 FPS) — sforare significa scatti.
 **Nel progetto**: rendering *on demand* (si ridisegna solo se qualcosa è cambiato) per risparmiare batteria: ogni sottosistema dice da `update(dt)` se sta ancora animando, e chi cambia la scena chiama `invalidate()`. `dt` è il tempo dal frame precedente, in secondi: le animazioni lo usano per andare alla stessa velocità a 60 e a 120 Hz (come un rate limiter che ragiona in tempo reale e non in numero di richieste). Con la scheda nascosta il loop si ferma.
-**Dove**: `src/engine/core/RenderLoop.ts` (logica), `src/engine/core/browser.ts` (`requestAnimationFrame` reale), `src/engine/core/deterministic.ts` (tempo congelato per i test: ogni frame vede lo stesso istante), `src/engine/core/Engine.ts`.
+**Dove**: `src/engine/core/RenderLoop.ts` (logica), `src/engine/core/browser.ts` (`requestAnimationFrame` reale), `src/engine/core/deterministic.ts` (tempo congelato per i test: ogni frame vede lo stesso istante), `src/engine/core/Engine.ts`, `src/engine/debug/DebugPanel.ts` (FPS e opzione "rendering continuo").
 
 ## Oggetti
 
@@ -162,7 +162,7 @@ Lanciare un raggio (dalla camera attraverso il punto toccato sullo schermo) e tr
 ### Draw call
 
 Ogni volta che la CPU chiede alla GPU di disegnare un gruppo di triangoli con un certo materiale è una **draw call**. Il costo non è tanto nei triangoli quanto nella preparazione di ogni chiamata. Analogia perfetta: il **problema N+1 delle query**. 1000 edifici come 1000 mesh = 1000 draw call (lento su mobile); uniti in una mesh = 1 draw call. Budget: ≤ 100 su mobile.
-**Dove**: `src/engine/rendering/RendererSubsystem.ts` (`RenderStats`: draw call e triangoli dell'ultimo frame), merge in pipeline (`buildings.py`), verifica in E2E (`renderer.info.render.calls`).
+**Dove**: `src/engine/rendering/RendererSubsystem.ts` (`RenderStats`: draw call e triangoli dell'ultimo frame), pannello di debug `?debug` (`src/engine/debug/`), merge in pipeline (`buildings.py`), verifica in E2E (`renderer.info.render.calls`).
 
 ### Instancing
 

@@ -19,7 +19,8 @@ Qui vive il codice che sa **sia** cosa sono i luoghi di Palazzolo **sia** come s
   - `webgl.ts`: controllo del supporto WebGL2 prima di scaricare il motore;
   - `session.ts`: ciclo di vita della vista e gestione delle gare tra caricamento e chiusura (testato con dipendenze finte);
   - `viewer.ts`: crea l'`Engine` con la scena di prova e le passa l'indirizzo del modello di prova (`BASE_URL` + `models/test-pillar.glb`: il motore non conosce gli indirizzi del sito); caricato con import dinamico (con lui arriva Three.js);
-  - `options.ts`: opzioni lette dall'URL (`?test`, `?test=live`);
+  - `options.ts`: opzioni lette dall'URL (`?test`, `?test=live`, `?debug`);
   - `help.ts`: finestra di aiuto con i comandi (`<dialog>` modale nativo, tasto `?`, ritorno del focus);
   - `bookmarks.ts`: collega i pulsanti `data-bookmark` alle inquadrature della scena (solo chiavi note);
+  - con `?debug`, a scena pronta `viewer.ts` chiama `loadDebugPanel` del motore (pannello e CSS scaricati solo allora, ADR-0009) e lo distrugge insieme al motore;
   - `testProbe.ts`: sonda per gli e2e (stato del motore, contatori della GPU, ciclo carica/scarica del test di memoria), scaricata solo con `?test`.

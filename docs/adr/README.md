@@ -22,3 +22,4 @@ Un ADR registra **una** decisione architetturale: il contesto, le opzioni consid
 | [0006](0006-strumenti-di-test.md) | Strumenti di test: Vitest, Playwright (e2e, visivo, axe), pytest, Lighthouse CI | Accettato |
 | [0007](0007-controlli-della-camera.md) | Controlli della camera: OrbitControls di Three.js e transizioni proprie | Accettato |
 | [0008](0008-caricamento-degli-asset.md) | Caricamento degli asset: GLTFLoader con meshopt e KTX2, cache con reference counting, worker del decoder come file proprio | Accettato |
+| [0009](0009-pannello-di-debug.md) | Pannello di debug proprio invece di lil-gui | Accettato |

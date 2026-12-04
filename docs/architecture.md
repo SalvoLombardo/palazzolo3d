@@ -85,7 +85,7 @@ palazzolo3d/
 │   │   ├── procedural/      # segnaposto procedurali (chiese, campanili, arredi)
 │   │   ├── picking/         # selezione oggetti (raycasting) e mappa id → POI
 │   │   ├── geo/             # conversioni UTM ↔ scena (funzioni pure)
-│   │   ├── debug/           # lil-gui, statistiche (caricati solo in sviluppo / ?debug)
+│   │   ├── debug/           # pannello di debug e statistiche (caricato solo con ?debug)
 │   │   └── index.ts         # API pubblica del motore (unico punto d'ingresso)
 │   ├── app/                 # COLLANTE: legge i contenuti, crea l'Engine, gestisce l'overlay DOM
 │   ├── content/
@@ -170,7 +170,7 @@ Il motore definisce **i propri tipi di input** (es. `EngineWorldDescriptor`); è
 | `procedural/` | Genera segnaposto low-poly da parametri (chiesa barocca, campanile, fontana) | [geometria](glossary-3d.md#mesh-geometria-materiale) |
 | `picking/` | Raycasting dal puntatore; mappa oggetto → id di POI | [raycasting](glossary-3d.md#raycasting) |
 | `geo/` | `utmToScene`, `sceneToUtm`, `azimuthToRotationY` — funzioni pure | [sistema di coordinate](glossary-3d.md#sistema-di-coordinate) |
-| `debug/` | lil-gui + pannello statistiche (FPS, draw call, triangoli, memoria): import dinamico solo con `?debug` o in sviluppo | [draw call](glossary-3d.md#draw-call) |
+| `debug/` | Pannello di debug proprio ([ADR-0009](adr/0009-pannello-di-debug.md)): FPS, durata del frame, draw call, triangoli, memoria GPU, modelli in cache, inquadratura, rendering continuo. `loadDebugPanel` lo carica con un import dinamico solo con `?debug`; lo script di budget verifica che resti nel suo chunk | [draw call](glossary-3d.md#draw-call), [render loop](glossary-3d.md#render-loop) |
 
 ### 5.2 Ciclo di vita
 

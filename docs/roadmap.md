@@ -103,8 +103,8 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | M1.6.1 ✅ | Loader GLB con meshopt e KTX2 (decoder auto-ospitati: in `/_astro/` con l'hash nel nome invece che in `public/`, ADR-0008) | Carica un GLB di prova compresso | E2E: GLB caricato; nessuna violazione CSP (`wasm-unsafe-eval`, `worker-src 'self'` senza `blob:`: worker del decoder come file con CSP propria, ADR-0008) |
 | M1.6.2 ✅ | Cache e reference counting, `release` → `dispose` | Due richieste dello stesso URL = un download | Unit con loader finto: conteggi e dispose |
 | M1.6.3 ✅ | Test di memoria | Carica/scarica 10 volte → `renderer.info.memory` torna al valore iniziale | E2E `memory.spec.ts` |
-| **M1.7** | **Debug** | | |
-| M1.7.1 | lil-gui + statistiche (FPS, draw call, triangoli, memoria GPU) con `?debug` | Pannello visibile solo con `?debug` | Test di budget: lil-gui assente dal bundle principale |
+| **M1.7** ✅ | **Debug** | | |
+| M1.7.1 ✅ | Pannello di debug + statistiche (FPS, draw call, triangoli, memoria GPU) con `?debug` (pannello proprio invece di lil-gui, ADR-0009) | Pannello visibile solo con `?debug` | Test di budget: il pannello è assente dal bundle principale |
 | **M1.8** | **Caricamento e fallback** | | |
 | M1.8.1 | Schermata di caricamento accessibile (progresso annunciato) | Progresso visibile e annunciato | E2E + axe |
 | M1.8.2 | Fallback senza WebGL2 → elenco luoghi e pagine testuali | Nessun vicolo cieco | E2E con WebGL disabilitato |

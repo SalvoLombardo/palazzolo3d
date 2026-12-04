@@ -11,6 +11,7 @@ const budgets: Budgets = {
   },
   maxLazyChunkGzipKiB: 40,
   forbiddenInitialJs: [{ marker: '__THREE__', name: 'Three.js' }],
+  isolatedModules: [],
   maxTotalDistMiB: 1,
   forbidInlineScripts: true,
   forbidInlineStyles: true,
@@ -84,6 +85,40 @@ describe('checkBudgets', () => {
       '_astro/boot.js',
       '_astro/viewer.js',
     ]);
+  });
+
+  describe('isolated modules (e.g. the debug panel)', () => {
+    const withDebug: Budgets = {
+      ...budgets,
+      isolatedModules: [
+        { marker: 'DEBUG_ONLY', name: 'the debug panel', onlyIn: '_astro/DebugPanel.' },
+      ],
+    };
+
+    it('accepts the module in its own chunk only', () => {
+      const files = new Map([
+        ['_astro/viewer.abc.js', text('import("./DebugPanel.def.js")')],
+        ['_astro/DebugPanel.def.js', text('const label = "DEBUG_ONLY";')],
+      ]);
+      expect(checkBudgets(files, withDebug).violations).toEqual([]);
+    });
+
+    it('flags the module bundled into another chunk', () => {
+      const files = new Map([
+        ['_astro/viewer.abc.js', text('const label = "DEBUG_ONLY";')],
+        ['_astro/DebugPanel.def.js', text('const label = "DEBUG_ONLY";')],
+      ]);
+      expect(checkBudgets(files, withDebug).violations).toEqual([
+        '_astro/viewer.abc.js contains the debug panel, allowed only in _astro/DebugPanel.*',
+      ]);
+    });
+
+    it('fails when the marker is found nowhere, so the rule cannot go silently stale', () => {
+      const files = new Map([['_astro/viewer.abc.js', text('nothing here')]]);
+      expect(checkBudgets(files, withDebug).violations).toEqual([
+        'the debug panel not found in any JS file: update its marker in budgets.json',
+      ]);
+    });
   });
 
   it('flags lazy chunks over the per-chunk budget', () => {

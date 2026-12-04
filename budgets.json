@@ -6,6 +6,9 @@
   },
   "maxLazyChunkGzipKiB": 250,
   "forbiddenInitialJs": [{ "marker": "__THREE__", "name": "Three.js" }],
+  "isolatedModules": [
+    { "marker": "Continuous rendering", "name": "the debug panel", "onlyIn": "_astro/DebugPanel." }
+  ],
   "maxTotalDistMiB": 25,
   "forbidInlineScripts": true,
   "forbidInlineStyles": true

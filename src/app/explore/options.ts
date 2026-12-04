@@ -7,6 +7,8 @@
  * - `?test=live`: solo la sonda, con il tempo reale: serve ai test che verificano proprio
  *   le animazioni (es. una transizione di camera che deve durare, o non durare con
  *   `prefers-reduced-motion`).
+ * - `?debug`: pannello di debug con FPS, draw call, triangoli e memoria GPU (ADR-0009),
+ *   scaricato solo in questo caso. Si combina con le altre (`?test&debug`).
  *
  * Non sono segreti né funzioni privilegiate: chiunque può aprirle e non cambiano nulla di
  * ciò che la pagina può fare. Funzione pura sulla query string: si testa senza browser.
@@ -16,10 +18,16 @@ export interface ExploreOptions {
   readonly probe: boolean;
   /** Scena deterministica per i test visivi. */
   readonly deterministic: boolean;
+  /** Mostra il pannello di debug. */
+  readonly debug: boolean;
 }
 
 export function parseExploreOptions(search: string): ExploreOptions {
-  const test = new URLSearchParams(search).get('test');
-  if (test === null) return { probe: false, deterministic: false };
-  return { probe: true, deterministic: test !== 'live' };
+  const params = new URLSearchParams(search);
+  const test = params.get('test');
+  return {
+    probe: test !== null,
+    deterministic: test !== null && test !== 'live',
+    debug: params.has('debug'),
+  };
 }

@@ -70,7 +70,7 @@ Definiti in un unico file versionato (`public/_headers`), applicati in locale e 
 
 Note per lo studio:
 
-- `style-src 'self'` senza `'unsafe-inline'`: Astro è configurato con `build.inlineStylesheets: 'never'`, così tutto il CSS è in file esterni; lo script di budget fallisce se nella build compaiono `<script>` o `<style>` inline.
+- `style-src 'self'` senza `'unsafe-inline'`: Astro è configurato con `build.inlineStylesheets: 'never'`, così tutto il CSS è in file esterni; lo script di budget fallisce se nella build compaiono `<script>` o `<style>` inline. Lo stesso vale per il CSS creato da script: il pannello di debug collega il suo foglio di stile (file del nostro dominio) con un `<link>`, invece di iniettare `<style>` come fa lil-gui ([ADR-0009](adr/0009-pannello-di-debug.md)).
 - Cache `immutable` solo su `/_astro/*`: quei file hanno l'hash del contenuto nel nome, quindi una versione nuova ha sempre un URL nuovo. Le pagine HTML invece non vanno messe in cache a lungo, altrimenti un aggiornamento non arriverebbe.
 - Il file `_headers` stesso non viene servito (Cloudflare lo consuma; il server di test risponde 404, verificato dal test).
 - Obiettivo di irrobustimento successivo: **Trusted Types** (`require-trusted-types-for 'script'`), che rende impossibile per costruzione l'uso di `innerHTML` non controllato.
