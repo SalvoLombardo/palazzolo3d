@@ -2,12 +2,12 @@
 # Fonte unica: in locale e in CI li applica scripts/serve-dist.ts, così i test e2e
 # verificano esattamente ciò che andrà in produzione. Motivazioni: docs/security.md#header-http
 #
-# CSP: solo ciò che serve OGGI (principio del privilegio minimo). Quando arriveranno i
-# decoder WebAssembly di meshopt/KTX2 (M1.6) si aggiungeranno 'wasm-unsafe-eval' e
-# worker-src, con motivazione nella PR.
+# CSP: solo ciò che serve OGGI (principio del privilegio minimo).
+# - 'wasm-unsafe-eval': i decoder meshopt e Basis sono WebAssembly (non abilita eval() di JS);
+# - worker-src 'self': i worker solo da file del nostro dominio, mai da blob: (ADR-0008).
 
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
   Strict-Transport-Security: max-age=86400
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
@@ -19,3 +19,12 @@
 # il browser può tenerli in cache per sempre.
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Worker di decodifica delle texture KTX2/Basis (ADR-0008). Il decoder, compilato con
+# Emscripten, genera funzioni con new Function(): gli serve 'unsafe-eval'. Lo si concede SOLO
+# a questo worker, che riceve la CSP dalla propria risposta: niente DOM, e con
+# default-src 'none' nessun accesso alla rete né altri script. La CSP della pagina si stacca
+# ("!"), altrimenti le due politiche si sommerebbero e varrebbe la più restrittiva.
+/_astro/basis-worker.*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'unsafe-eval'
