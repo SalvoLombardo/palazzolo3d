@@ -1,4 +1,4 @@
-import type { Engine, Viewport } from '../../engine';
+import type { CameraView, Engine, Viewport } from '../../engine';
 
 /**
  * Sonda di sola lettura per i test automatici, presente solo con `?test`.
@@ -10,6 +10,8 @@ import type { Engine, Viewport } from '../../engine';
 export interface ExploreTestSnapshot {
   readonly viewport: Viewport | undefined;
   readonly cameraAspect: number;
+  /** Posizione della camera e punto guardato, in metri. */
+  readonly cameraView: CameraView | undefined;
   readonly canvasWidth: number;
   readonly canvasHeight: number;
 }
@@ -30,6 +32,7 @@ export function installTestProbe(engine: Engine, canvas: HTMLCanvasElement): () 
     snapshot: () => ({
       viewport: engine.viewport,
       cameraAspect: engine.camera.aspect,
+      cameraView: engine.cameraView,
       canvasWidth: canvas.width,
       canvasHeight: canvas.height,
     }),

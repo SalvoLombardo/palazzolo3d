@@ -36,7 +36,10 @@ function boot(): void {
       isSupported: () => supportsWebGL2(document),
       loadViewer: async () => {
         const { createViewer } = await import('./viewer.ts');
-        return createViewer(canvas, options);
+        const bookmarkButtons = [
+          ...container.querySelectorAll<HTMLButtonElement>('button[data-bookmark]'),
+        ];
+        return createViewer({ canvas, bookmarkButtons }, options);
       },
       setState,
       reportError: (error) => {
