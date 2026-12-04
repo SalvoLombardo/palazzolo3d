@@ -9,9 +9,13 @@ import { expect, test } from '@playwright/test';
  */
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
-for (const path of ['/it/', '/en/']) {
+for (const path of ['/it/', '/en/', '/it/esplora/', '/en/explore/']) {
   test(`${path} has no detectable WCAG A/AA violations`, async ({ page }) => {
     await page.goto(path);
+    // Pagina Esplora: si analizza lo stato finale, con la scena avviata.
+    if (path !== '/it/' && path !== '/en/') {
+      await expect(page.locator('[data-viewer]')).toHaveAttribute('data-state', 'ready');
+    }
 
     const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
 
