@@ -21,6 +21,8 @@ export { QUALITY_TIERS, type QualityTier } from './rendering/QualityTier.ts';
 export type { RenderStats } from './rendering/RendererSubsystem.ts';
 export type { AssetHandle, AssetLoader, AssetManager } from './assets/AssetManager.ts';
 export { instantiateModel, type ModelAsset } from './assets/gltf.ts';
+export { loadDebugPanel } from './debug/loadDebugPanel.ts';
+export type { DebugPanel } from './debug/DebugPanel.ts';
 export type { Viewport } from './rendering/viewport.ts';
 export type { CameraSetup, CameraView, OrbitConstraints, Vec3Tuple } from './camera/cameraView.ts';
 export type { GoToOptions } from './camera/CameraControlsSubsystem.ts';
