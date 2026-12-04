@@ -15,6 +15,10 @@ import { gzipSync } from 'node:zlib';
  *   arrivare solo con l'import dinamico della pagina Esplora). Si riconosce da un marcatore
  *   testuale che la libreria inserisce sempre nel proprio codice e che sopravvive alla
  *   minificazione;
+ * - moduli "isolati" (es. il pannello di debug): il loro codice deve stare SOLO nel proprio
+ *   chunk, caricato su richiesta, e mai nel motore scaricato da tutti. Anche qui un marcatore
+ *   testuale; se il marcatore non compare in nessun file la regola fallisce, perché vorrebbe
+ *   dire che il controllo non sta più controllando nulla;
  * - il peso totale della build;
  * - nessuno script o stile inline: la CSP (`script-src 'self'`, `style-src 'self'`)
  *   li bloccherebbe, quindi trovarli in build significa una pagina rotta in produzione.
@@ -32,10 +36,19 @@ export interface ForbiddenInitialJs {
   name: string;
 }
 
+export interface IsolatedModule {
+  /** Testo presente solo nel codice del modulo. */
+  marker: string;
+  name: string;
+  /** Prefisso del file (in dist/) che può contenerlo, es. `_astro/DebugPanel.`. */
+  onlyIn: string;
+}
+
 export interface Budgets {
   pages: { default: PageBudget; overrides: ({ pathPrefix: string } & PageBudget)[] };
   maxLazyChunkGzipKiB: number;
   forbiddenInitialJs: ForbiddenInitialJs[];
+  isolatedModules: IsolatedModule[];
   maxTotalDistMiB: number;
   forbidInlineScripts: boolean;
   forbidInlineStyles: boolean;
@@ -161,14 +174,29 @@ export function checkBudgets(files: DistFiles, budgets: Budgets): BudgetReport {
   }
 
   const chunks: ChunkReport[] = [];
+  const isolatedFound = new Set<string>();
   for (const [file, bytes] of files) {
     if (!file.endsWith('.js')) continue;
+    const code = decoder.decode(bytes);
+    for (const module of budgets.isolatedModules) {
+      if (!code.includes(module.marker)) continue;
+      isolatedFound.add(module.name);
+      if (!file.startsWith(module.onlyIn)) {
+        violations.push(`${file} contains ${module.name}, allowed only in ${module.onlyIn}*`);
+      }
+    }
     const size = gzipKiB(bytes);
     chunks.push({ file, gzipKiB: size });
     if (size > budgets.maxLazyChunkGzipKiB) {
       violations.push(
         `${file}: ${size.toFixed(1)} KiB > ${budgets.maxLazyChunkGzipKiB} KiB per chunk`,
       );
+    }
+  }
+
+  for (const module of budgets.isolatedModules) {
+    if (!isolatedFound.has(module.name)) {
+      violations.push(`${module.name} not found in any JS file: update its marker in budgets.json`);
     }
   }
 
