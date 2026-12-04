@@ -31,6 +31,8 @@ export default defineConfig(
       'node_modules/**',
       // Progetto Python: ha i suoi strumenti (ruff, mypy), e .venv contiene codice di terzi.
       'pipeline/**',
+      // Codice di terzi generato da Three.js (worker del decoder Basis, ADR-0008).
+      'src/engine/assets/generated/**',
     ],
   },
 
