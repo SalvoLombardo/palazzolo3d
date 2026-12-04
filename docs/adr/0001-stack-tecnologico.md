@@ -75,7 +75,7 @@ Al momento dell'accettazione le versioni correnti erano più recenti di quelle c
 |---|---|---|
 | Node.js | **26.14** (LTS attiva "Lithium", supporto fino ad aprile 2029) | Inizialmente fissata a 24.23; corretta lo stesso giorno: la 24 è in manutenzione dal 20-10-2026, mentre la 26 è la LTS attiva dal 28-10-2026 ed è quella dell’immagine Docker di Playwright usata per i test visivi. Fissata in `.nvmrc` e in `engines` |
 | Astro | **7.x** (su Vite 8.4) | Ultima stabile; le scelte di questo ADR (output statico, content collections Zod, i18n) restano valide |
-| TypeScript | **6.0.x**, non 7.x | TypeScript 7 (il compilatore nativo riscritto in Go) è uscito, ma `typescript-eslint` (≤ 6.0) e `@astrojs/check` (5–6) non lo supportano ancora. Si aggiornerà quando l'ecosistema lo permetterà (Dependabot lo segnalerà) |
+| TypeScript | **6.0.x**, non 7.x | TypeScript 7 (il compilatore nativo riscritto in Go) è uscito, ma `typescript-eslint` (≤ 6.0) e `@astrojs/check` (5–6) non lo supportano ancora. Si aggiornerà quando l'ecosistema lo permetterà. Verificato il 2026-12-04 con la PR di Dependabot #6 (`npm ci` fallisce per conflitto di peer con `@astrojs/check`): gli aggiornamenti major di TypeScript sono esclusi in `.github/dependabot.yml` e vanno rivalutati a mano a ogni milestone |
 | ESLint | **10.x** | Richiesto da `eslint-plugin-astro` 3 |
 | Vitest | **5.x** | Ultima stabile, compatibile con Vite 8 |
 | Three.js | **r187** (`three@0.187`) | Ultima release al momento |

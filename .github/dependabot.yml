@@ -19,6 +19,17 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
+    # Aggiornamenti major che non si possono accettare in automatico. Ogni voce ha il suo
+    # motivo e va rivalutata a mano (ADR-0001, tabella delle versioni).
+    ignore:
+      # TypeScript 7 (compilatore nativo) non è ancora supportato da typescript-eslint
+      # (peer typescript <6.1) né da @astrojs/check: `npm ci` fallisce (PR #6).
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      # I tipi di Node devono avere la stessa major del runtime fissato in .nvmrc (26):
+      # con tipi più recenti il compilatore accetterebbe API che Node 26 non ha.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
     commit-message:
       prefix: build
       include: scope
