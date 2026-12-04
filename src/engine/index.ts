@@ -8,12 +8,15 @@
  */
 export {
   Engine,
+  type EngineContext,
   type EngineEvents,
   type EngineOptions,
   type EnginePlatform,
+  type SubsystemFactory,
 } from './core/Engine.ts';
 export { EventBus, type Listener } from './core/EventBus.ts';
 export type { FrameScheduler, VisibilitySource } from './core/RenderLoop.ts';
 export type { Subsystem } from './core/Subsystem.ts';
 export { QUALITY_TIERS, type QualityTier } from './rendering/QualityTier.ts';
 export type { Viewport } from './rendering/viewport.ts';
+export { testScene } from './world/testScene.ts';

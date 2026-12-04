@@ -28,8 +28,14 @@ export default defineConfig({
   snapshotPathTemplate: '{testDir}/__screenshots__/{testFilePath}/{arg}-{projectName}{ext}',
   expect: {
     toHaveScreenshot: {
-      // Tolleranza minima, da tarare quando arriverà la scena WebGL (M1.3.3).
-      maxDiffPixelRatio: 0.001,
+      // Nessun pixel diverso ammesso (taratura di M1.3.3). Le immagini si generano e si
+      // confrontano sempre nello stesso container, con WebGL via SwiftShader (software) e
+      // la modalità deterministica della scena: lo stesso codice dà gli stessi pixel.
+      // Una tolleranza in percentuale nasconderebbe modifiche vere: con lo 0,1% passava
+      // inosservata un'intera riga di testo aggiunta alla home. Resta la soglia predefinita
+      // sul colore del singolo pixel (`threshold`), che assorbe solo differenze minime di
+      // sfumatura.
+      maxDiffPixels: 0,
       animations: 'disabled',
     },
   },

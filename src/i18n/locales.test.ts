@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_LOCALE, LOCALES, assertLocale, isLocale, localeHomePath } from './locales';
+import { DEFAULT_LOCALE, LOCALES, assertLocale, isLocale } from './locales';
 
 describe('locales', () => {
   it('includes the default locale among the supported ones', () => {
@@ -26,10 +26,5 @@ describe('locales', () => {
 
   it('assertLocale throws instead of silently falling back', () => {
     expect(() => assertLocale('de')).toThrow('Unsupported locale: de');
-  });
-
-  it('builds the home path with a trailing slash', () => {
-    expect(localeHomePath('it')).toBe('/it/');
-    expect(localeHomePath('en')).toBe('/en/');
   });
 });

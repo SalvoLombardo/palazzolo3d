@@ -26,6 +26,10 @@ for (const page of report.pages) {
   const css = `${page.cssGzipKiB.toFixed(1)}/${page.budget.maxCssGzipKiB} KiB`;
   console.log(`${page.page.padEnd(28)} ${js.padEnd(16)} ${css}`);
 }
+console.log('\nJS file                                              Size (gzip)');
+for (const chunk of report.chunks) {
+  console.log(`${chunk.file.padEnd(52)} ${chunk.gzipKiB.toFixed(1)} KiB`);
+}
 console.log(`\ndist/ total: ${report.totalDistMiB.toFixed(2)}/${budgets.maxTotalDistMiB} MiB`);
 
 if (report.violations.length > 0) {

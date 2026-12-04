@@ -28,17 +28,19 @@ flowchart TB
 
 **Come**: file `*.test.ts` accanto al codice o in `tests/unit/`. Le dipendenze dal browser (`requestAnimationFrame`, visibilità della pagina) sono iniettate come interfacce: i test usano versioni finte in file `*.fixture.ts` (es. `src/engine/core/frameFakes.fixture.ts`), esclusi dalla copertura e mai importati dal codice di produzione. Gli oggetti Three.js "matematici" (`Vector3`, `Matrix4`, `BufferGeometry`) funzionano in Node senza GPU e si testano normalmente.
 
-**Soglie**: coverage minima 80% su `src/engine/core`, `src/engine/geo`, `src/content/schema`, `src/engine/assets`, `src/engine/world`; nessuna soglia sul codice di sola presentazione.
+**Soglie**: coverage minima 80% su `src/engine/core`, `src/engine/rendering`, `src/engine/camera`, `src/engine/geo`, `src/engine/assets`, `src/engine/world`, `src/content/schema`, `src/i18n` e sulla logica di `src/app/` (`explore/session.ts`, `explore/options.ts`); nessuna soglia sul codice di sola presentazione né sul cablaggio con il DOM (`boot.ts`, `viewer.ts`), verificati dagli e2e.
+
+**Logica di `app/` senza browser**: la sessione della pagina Esplora (`src/app/explore/session.ts`) riceve come dipendenze il controllo di WebGL2, il caricamento del viewer e l'aggiornamento dello stato; i test simulano le gare (pagina chiusa durante il download o durante l'avvio del motore) con promesse risolte a mano.
 
 ## 2. End-to-end (Playwright)
 
 **Flussi principali** (crescono con le milestone):
 
 - la home risponde, ha `lang` corretto, il selettore lingua funziona;
-- la pagina Esplora carica la scena ed emette `data-ready`;
+- la pagina Esplora carica la scena ed emette `data-ready` (`tests/e2e/explore.spec.ts`): la home non scarica JavaScript, Esplora scarica il motore solo dopo il guscio, il canvas usa il pixel ratio reale limitato dal livello di qualità, al cambio di viewport canvas e aspetto della camera si aggiornano, uscita e rientro dalla bfcache liberano e riavviano il motore;
 - navigazione tra luoghi da mouse, touch (emulazione mobile) e tastiera;
 - selezione di un POI → scheda aperta → link alla pagina non-3D;
-- fallback senza WebGL2 → contenuti alternativi;
+- fallback senza WebGL2 → messaggio e link alla home, nessun download del motore (simulato sostituendo `getContext('webgl2')` con uno script iniziale); i contenuti alternativi completi arrivano in M1.8;
 - nessun errore in console e **nessuna violazione CSP** (server locale che applica gli stessi header della produzione);
 - test di **memoria**: carica/scarica zone ripetutamente → `renderer.info.memory` torna ai valori iniziali;
 - **draw call**: alle inquadrature di riferimento `renderer.info.render.calls` ≤ budget.
@@ -47,23 +49,24 @@ flowchart TB
 
 **Server di test con gli header di produzione**: Playwright non usa `astro preview` ma `scripts/serve-dist.ts`, un piccolo server Node senza dipendenze che serve `dist/` sulla porta **4329** applicando le regole di `public/_headers` (interpretate da `scripts/lib/headers-file.ts`, lo stesso formato che legge Cloudflare). Così CSP e header di sicurezza si verificano in locale e in CI esattamente come in produzione (`tests/e2e/security-headers.spec.ts`, incluso uno script inline iniettato che la CSP deve bloccare). `reuseExistingServer: false`: un server dimenticato acceso su quella porta non può falsare i test.
 
-**Hook di test**: in modalità test (`?test`) il viewer espone un oggetto di sola lettura `window.__palazzolo3dTest` con stato e statistiche (inquadratura corrente, `renderer.info`). Non è incluso nella build di produzione (verificato da un test sul bundle).
+**Sonda di test**: in modalità test (`?test`) il viewer espone un oggetto di sola lettura `window.__palazzolo3dTest` con una fotografia dello stato del motore (`snapshot()`: viewport misurato, aspetto della camera, dimensioni interne del canvas; in seguito inquadratura corrente e `renderer.info`). È un chunk separato (`src/app/explore/testProbe.ts`) scaricato **solo** con `?test`: i test girano sulla build di produzione, ma chi visita il sito non riceve né esegue codice di test (verificato in `explore.spec.ts`: senza `?test` nessuna richiesta del chunk e nessuna proprietà su `window`).
 
 ## 3. Regressione visiva
 
 Obiettivo: accorgersi automaticamente se una modifica cambia l'aspetto della scena.
 
 - **Ambiente**: immagine Docker ufficiale di Playwright (versione fissata), Chromium con rasterizzatore software **SwiftShader** (WebGL senza GPU). Le immagini di riferimento si generano **solo** lì (`npm run test:visual:update`), mai direttamente sul Mac: GPU e driver diversi producono pixel diversi.
-- **Determinismo** (modalità `?test`): tempo congelato, nessuna animazione, `devicePixelRatio = 1`, viewport fissa (es. 1280×720 e 390×844), seed fisso per il procedurale, transizioni di camera istantanee; lo scatto avviene solo dopo l'attributo `data-ready` sul canvas.
+- **Determinismo** (modalità `?test`, opzione `deterministic` dell'`Engine`): tempo congelato (ogni frame riceve lo stesso istante, quindi `dt = 0`), `devicePixelRatio = 1`, viewport fissa (1280×720; in seguito anche 390×844), seed fisso per il procedurale e transizioni di camera istantanee (dalle milestone in cui arrivano); lo scatto avviene solo dopo l'attributo `data-ready`, che il viewer mette sul canvas dopo il **primo frame disegnato**.
 - **Inquadrature**: definite nei contenuti come bookmark marcati `"visualTest": true` (2–3 per luogo + una vista d'insieme). Così, aggiungendo un luogo, si aggiungono anche le sue inquadrature di test.
-- **Tolleranza**: `maxDiffPixelRatio` molto bassa (es. 0,1%) e `threshold` per l'antialiasing; da tarare in M1.3.3.
+- **Tolleranza: zero pixel diversi** (`maxDiffPixels: 0`, taratura di M1.3.3), con la soglia predefinita di Playwright sul colore del singolo pixel (`threshold` 0,2), che assorbe solo minime differenze di sfumatura. Motivazione: nello stesso container SwiftShader produce gli stessi pixel a ogni esecuzione (verificato con `npm run test:visual -- --repeat-each=3`: 12 esecuzioni su 12 identiche), mentre la tolleranza iniziale dello 0,1% nascondeva modifiche reali: lasciava passare un'intera riga di testo aggiunta alla home e lo spostamento di 1 m di un solido della scena di prova (341 pixel diversi su ~640 ammessi). Se in futuro un'inquadratura risultasse instabile si correggerà la causa (animazione non congelata, caricamento non atteso), non la tolleranza.
+- **Primo test della scena**: `tests/visual/explore.spec.ts` fotografa il solo canvas della scena di prova in entrambe le lingue (stessa immagine di riferimento: la scena non dipende dalla lingua).
 - **Aggiornamento dei riferimenti**: solo quando il cambiamento è voluto, in un commit separato (`test: update visual baselines for …`) con le immagini prima/dopo citate nella PR. Il report HTML di Playwright mostra le differenze.
 - Le immagini di riferimento delle milestone vengono copiate anche in `docs/devlog/` come documentazione visiva.
 
 ## 4. Budget e qualità della pagina
 
-- **Script di budget** (`scripts/check-budgets.ts`, logica in `scripts/lib/budgets.ts`): peso gzip di JS e CSS caricati da ogni pagina HTML, peso dei chunk caricati a richiesta, peso totale di `dist/`, divieto di script e stili inline (romperebbero la CSP). Soglie in `budgets.json`, derivate da [performance.md](performance.md). Fallisce la CI se superate. Da M2/M3 si aggiungono peso degli asset per zona, triangoli e texture dei GLB.
-- **Lighthouse CI** (`lighthouserc.json`) sulla build statica: accessibilità = 1,0 sulle pagine non-3D, best practices ≥ 0,95, prestazioni ≥ 0,9 (bloccanti); SEO solo come avviso finché il sito non ha un dominio definitivo (gli `hreflang` richiedono URL assoluti). Sulla pagina Esplora si verificheranno peso e tempi del guscio (FCP/LCP), non gli FPS. I report restano artefatti della CI: nessun caricamento su server pubblici di terzi. Ogni pagina viene misurata **3 volte** e per le soglie conta il risultato migliore (comportamento predefinito di LHCI): con una sola misura il rumore dei runner condivisi faceva oscillare il punteggio prestazioni di una pagina senza JavaScript tra 0,86 e 1 (PR #5).
+- **Script di budget** (`scripts/check-budgets.ts`, logica in `scripts/lib/budgets.ts`): peso gzip di JS e CSS caricati da ogni pagina HTML, peso dei chunk caricati a richiesta, peso totale di `dist/`, divieto di script e stili inline (romperebbero la CSP), **nessun Three.js nel JavaScript iniziale** di qualunque pagina (riconosciuto dal marcatore `__THREE__` che la libreria inserisce sempre nel suo codice: deve arrivare solo con l'import dinamico di Esplora). Il resoconto elenca anche il peso di ogni file JavaScript, motore compreso. Soglie in `budgets.json`, derivate da [performance.md](performance.md). Fallisce la CI se superate. Da M2/M3 si aggiungono peso degli asset per zona, triangoli e texture dei GLB.
+- **Lighthouse CI** (`lighthouserc.json`) sulla build statica: accessibilità = 1,0 sulle pagine non-3D, best practices ≥ 0,95, prestazioni ≥ 0,9 (bloccanti); SEO solo come avviso finché il sito non ha un dominio definitivo (gli `hreflang` richiedono URL assoluti). Sulla pagina Esplora (da M1.3) si verificano i tempi del guscio come errori bloccanti (FCP ≤ 1,8 s, LCP ≤ 2,5 s, in emulazione mobile) e accessibilità/best practices con le stesse soglie; il punteggio prestazioni complessivo è solo un avviso, perché include il parsing del motore 3D sul processore rallentato 4× dell'emulazione e su un runner senza GPU: non misura ciò che conta (il peso del motore lo controlla lo script di budget, gli FPS il protocollo su dispositivo di [performance.md](performance.md#protocollo-di-misura-su-dispositivo)). I report restano artefatti della CI: nessun caricamento su server pubblici di terzi. Ogni pagina viene misurata **3 volte** e per le soglie conta il risultato migliore (comportamento predefinito di LHCI): con una sola misura il rumore dei runner condivisi faceva oscillare il punteggio prestazioni di una pagina senza JavaScript tra 0,86 e 1 (PR #5).
 - **Link della documentazione** (`scripts/check-links.ts`): ogni link relativo nei file Markdown versionati deve puntare a un file e a un'ancora esistenti.
 - **Coerenza della configurazione** (`tests/unit/ci-consistency.test.ts`): versione dell'immagine Playwright della CI = versione di `@playwright/test`; tutte le Actions fissate a SHA; `.nvmrc` dentro il range `engines`; template della PR identico alla checklist di [contributing.md](contributing.md#checklist-di-self-review).
 

@@ -11,6 +11,10 @@ import { gzipSync } from 'node:zlib';
  * - per ogni pagina HTML, il JavaScript e il CSS che carica subito (gzip);
  * - nessun singolo file JS oltre il budget dei "chunk" caricati in modo differito
  *   (es. il motore 3D, importato dinamicamente solo nella pagina Esplora);
+ * - nessuna libreria "pesante" nel JavaScript iniziale di una pagina (es. Three.js: deve
+ *   arrivare solo con l'import dinamico della pagina Esplora). Si riconosce da un marcatore
+ *   testuale che la libreria inserisce sempre nel proprio codice e che sopravvive alla
+ *   minificazione;
  * - il peso totale della build;
  * - nessuno script o stile inline: la CSP (`script-src 'self'`, `style-src 'self'`)
  *   li bloccherebbe, quindi trovarli in build significa una pagina rotta in produzione.
@@ -21,9 +25,17 @@ export interface PageBudget {
   maxCssGzipKiB: number;
 }
 
+export interface ForbiddenInitialJs {
+  /** Testo che identifica la libreria nel codice compilato. */
+  marker: string;
+  /** Nome leggibile, per il messaggio di errore. */
+  name: string;
+}
+
 export interface Budgets {
   pages: { default: PageBudget; overrides: ({ pathPrefix: string } & PageBudget)[] };
   maxLazyChunkGzipKiB: number;
+  forbiddenInitialJs: ForbiddenInitialJs[];
   maxTotalDistMiB: number;
   forbidInlineScripts: boolean;
   forbidInlineStyles: boolean;
@@ -38,8 +50,15 @@ export interface PageReport {
   budget: PageBudget;
 }
 
+export interface ChunkReport {
+  file: string;
+  gzipKiB: number;
+}
+
 export interface BudgetReport {
   pages: PageReport[];
+  /** Tutti i file JavaScript della build, dal più pesante. */
+  chunks: ChunkReport[];
   totalDistMiB: number;
   violations: string[];
 }
@@ -112,6 +131,16 @@ export function checkBudgets(files: DistFiles, budgets: Budgets): BudgetReport {
         `${page}: initial JS ${report.jsGzipKiB.toFixed(1)} KiB > ${report.budget.maxJsGzipKiB} KiB`,
       );
     }
+    for (const url of new Set(scripts)) {
+      const source = files.get(url.replace(/^\//, ''));
+      if (source === undefined) continue;
+      const code = decoder.decode(source);
+      for (const library of budgets.forbiddenInitialJs) {
+        if (code.includes(library.marker)) {
+          violations.push(`${page}: initial JS ${url} contains ${library.name} (load it lazily)`);
+        }
+      }
+    }
     if (report.cssGzipKiB > report.budget.maxCssGzipKiB) {
       violations.push(
         `${page}: CSS ${report.cssGzipKiB.toFixed(1)} KiB > ${report.budget.maxCssGzipKiB} KiB`,
@@ -131,9 +160,11 @@ export function checkBudgets(files: DistFiles, budgets: Budgets): BudgetReport {
     }
   }
 
+  const chunks: ChunkReport[] = [];
   for (const [file, bytes] of files) {
     if (!file.endsWith('.js')) continue;
     const size = gzipKiB(bytes);
+    chunks.push({ file, gzipKiB: size });
     if (size > budgets.maxLazyChunkGzipKiB) {
       violations.push(
         `${file}: ${size.toFixed(1)} KiB > ${budgets.maxLazyChunkGzipKiB} KiB per chunk`,
@@ -148,5 +179,6 @@ export function checkBudgets(files: DistFiles, budgets: Budgets): BudgetReport {
   }
 
   pages.sort((a, b) => a.page.localeCompare(b.page));
-  return { pages, totalDistMiB, violations };
+  chunks.sort((a, b) => b.gzipKiB - a.gzipKiB);
+  return { pages, chunks, totalDistMiB, violations };
 }

@@ -26,5 +26,14 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 - Impostazioni di sicurezza del repository GitHub: secret scanning con push protection, Dependabot alerts e security updates, segnalazione privata delle vulnerabilità, token dei workflow in sola lettura, pinning obbligatorio delle Actions, ruleset su `main` (PR e CI verde obbligatorie) versionato in `.github/rulesets/main.json`.
 - Nucleo del motore 3D (`src/engine/core/`): `Engine` con ciclo di vita ordinato dei sottosistemi (init in ordine, dispose in ordine inverso, pulizia su errore o chiusura durante il caricamento), `EventBus` tipizzato, `RenderLoop` con rendering on demand e pausa a pagina nascosta.
 - Renderer e ridimensionamento (`src/engine/rendering/`, `src/engine/camera/`): `WebGLRenderer` creato in un solo punto con spazio colore sRGB e tone mapping Neutral, livelli di qualità con pixel ratio limitato (1 / 1,5 / 2), adattamento a ogni dimensione del canvas con `ResizeObserver`, camera prospettica con parametri motivati. L'`Engine` ora crea renderer, scena e camera a partire dal canvas.
+- Pagina "Esplora in 3D" (`/it/esplora/`, `/en/explore/`) con scena di prova (piano, luci, solidi, indicatore del nord): il motore viene scaricato con un import dinamico solo lì e solo con WebGL2 (altrimenti un messaggio con link alla home); motore liberato quando si lascia la pagina. Link dalla home. Percorsi tradotti in un'unica tabella (`src/i18n/routes.ts`).
+- Motore: sottosistemi aggiuntivi come factory con accesso a scena e camera, evento `rendered`, modalità deterministica (tempo congelato, DPR 1) per i test.
+- Modalità test `?test` con sonda di sola lettura caricata solo in quel caso; e2e della pagina Esplora (avvio, ridimensionamento, pixel ratio, fallback senza WebGL2, bfcache) e primo test visivo della scena 3D.
+- Script di budget: nessun Three.js nel JavaScript iniziale di alcuna pagina; resoconto del peso di ogni file JavaScript.
 - Dipendenza `three` 0.187.0 (MIT), con i tipi `@types/three` in sviluppo.
 - `README.md`, `CLAUDE.md`, configurazione minima del repository (`.gitignore`, `.editorconfig`, `.gitattributes`).
+
+### Modificato
+
+- Regressione visiva: tolleranza portata a **zero pixel diversi** (era lo 0,1% dei pixel, che lasciava passare modifiche reali); immagini di riferimento della home rigenerate in Docker.
+- `localeHomePath` sostituita da `localePath(locale, 'home')` del nuovo modulo dei percorsi.

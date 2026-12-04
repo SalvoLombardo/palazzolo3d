@@ -22,7 +22,7 @@ Nota: sarà il Comune (o il soggetto erogatore) a pubblicare la dichiarazione uf
 
 | Area | Scelta |
 |---|---|
-| **Semantica del canvas** | `<canvas>` con `role="img"` e `aria-label` descrittivo che cambia con il luogo corrente (es. "Vista 3D di Piazza del Popolo con la Chiesa di San Sebastiano"); niente `role="application"` |
+| **Semantica del canvas** | Contenitore del canvas con `role="img"` e `aria-label` descrittivo che cambia con il luogo corrente (es. "Vista 3D di Piazza del Popolo con la Chiesa di San Sebastiano"); niente `role="application"`. Il ruolo sta sul contenitore e non sul `<canvas>`, che con i controlli da tastiera (M1.4/M1.5) diventerà un elemento interattivo (in M1.3: descrizione della scena di prova, `src/pages/[lang]/[explore].astro`) |
 | **DOM parallelo** | Elenco dei POI del luogo corrente come veri `<button>` in una regione etichettata ("Punti di interesse"); il focus su un pulsante evidenzia il POI nella scena, Invio sposta la camera e apre la scheda |
 | **Tastiera** | Tutte le funzioni utilizzabili da tastiera; scorciatoie documentate in una finestra di aiuto; nessuna trappola del focus (tranne nei dialog modali, con `Esc`) |
 | **Focus visibile** | Contorno ad alto contrasto su tutti gli elementi interattivi; mai nascosto dall'overlay (WCAG 2.4.11) |

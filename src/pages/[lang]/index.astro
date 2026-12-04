@@ -7,21 +7,22 @@
 import type { GetStaticPaths } from 'astro';
 
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { LOCALES, assertLocale, localeHomePath, useTranslations, type Locale } from '../../i18n';
+import { LOCALES, assertLocale, localePath, routeAlternates, useTranslations } from '../../i18n';
 
 export const getStaticPaths = (() =>
   LOCALES.map((lang) => ({ params: { lang } }))) satisfies GetStaticPaths;
 
 const locale = assertLocale(Astro.params.lang);
 const t = useTranslations(locale);
-
-const alternates = Object.fromEntries(
-  LOCALES.map((lang) => [lang, localeHomePath(lang)]),
-) as Record<Locale, string>;
 ---
 
-<BaseLayout locale={locale} title={t('home.title')} alternates={alternates}>
+<BaseLayout locale={locale} title={t('home.title')} alternates={routeAlternates('home')}>
   <h1>{t('home.title')}</h1>
   <p class="lead">{t('home.lead')}</p>
   <p class="notice">{t('home.status')}</p>
+  <p>
+    <a class="cta" href={localePath(locale, 'explore')}>
+      {t('home.exploreLink')}
+    </a>
+  </p>
 </BaseLayout>
