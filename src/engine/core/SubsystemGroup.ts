@@ -47,8 +47,14 @@ export class SubsystemGroup {
       } catch (error) {
         // Il sottosistema fallito può aver allocato qualcosa prima dell'errore: anche lui
         // va distrutto (per contratto il suo dispose regge un init a metà).
-        this.initialized.push(subsystem);
-        this.dispose();
+        if (this.isDisposed) {
+          // `dispose()` era già arrivato durante l'await (spesso è proprio la causa
+          // dell'errore, es. un caricamento interrotto): gli altri sono già stati distrutti.
+          subsystem.dispose();
+        } else {
+          this.initialized.push(subsystem);
+          this.dispose();
+        }
         throw new Error(`Subsystem "${subsystem.name}" failed to initialize`, { cause: error });
       }
       this.initialized.push(subsystem);

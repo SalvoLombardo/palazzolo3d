@@ -86,12 +86,16 @@ Script `scripts/optimize-assets.ts` (API Node di glTF Transform). Passi:
 1. `dedup`, `prune`: elimina dati duplicati o non usati.
 2. `weld`: unisce i vertici coincidenti (meno vertici, normali più pulite).
 3. `resize`: limita le texture al budget.
-4. **KTX2**: ETC1S per `baseColorTexture` ed `emissiveTexture`; UASTC per `normalTexture`, `occlusionTexture`, `metallicRoughnessTexture`. Richiede lo strumento `toktx`/KTX-Software installato (in CI tramite immagine/azione fissata). Controllo visivo obbligatorio al primo export di ogni asset.
+4. **KTX2**: ETC1S per `baseColorTexture` ed `emissiveTexture`; UASTC per `normalTexture`, `occlusionTexture`, `metallicRoughnessTexture`. Lo strumento è `ktx create` di KTX-Software, eseguito nell'immagine Docker `tools/ktx/Dockerfile` (versione fissata, pacchetto verificato con SHA-256): niente da installare sul Mac, stesso encoder in locale e in CI. Controllo visivo obbligatorio al primo export di ogni asset.
 5. **meshopt**: compressione di geometria (`EXT_meshopt_compression`) e quantizzazione (`KHR_mesh_quantization`).
 6. Validazione finale con **glTF-Validator** (zero errori ammessi) e misura di triangoli, materiali, dimensioni texture.
 7. Scrittura in `public/models/` e aggiornamento di `asset-manifest.json`.
 
-I decoder (meshopt, Basis Universal per KTX2) sono **serviti dal nostro dominio** (`public/decoders/`), non da CDN di terzi: privacy e CSP.
+I decoder (meshopt, Basis Universal per KTX2) sono **serviti dal nostro dominio**, non da CDN di terzi: privacy e CSP. Il decoder meshopt è WebAssembly incluso nel JavaScript del motore; il `.wasm` di Basis e il suo worker sono copiati da Vite in `/_astro/` con l'hash nel nome (cache immutabile). Il worker è un file generato da `scripts/build-basis-worker.ts` e ha una CSP propria: motivazioni in [ADR-0008](adr/0008-caricamento-degli-asset.md).
+
+### Modello di prova (M1.6)
+
+`public/models/test-pillar.glb` (13 KB) è un pilastro di 3 × 5 × 3 m in conci di calcare, con texture procedurale. Serve a collaudare l'intera catena (meshopt, KTX2 ETC1S con mipmap, caricamento, memoria) con un file nostro e senza problemi di licenza. Si rigenera con `node scripts/build-test-model.ts` (richiede Docker); l'output è deterministico (stesso hash a ogni esecuzione). La texture è ripetibile e scalata in metri (2,5 m per ripetizione), con l'origine del modello alla base: le stesse convenzioni dei modelli veri.
 
 ## Script Blender proposti (`blender/scripts/`)
 

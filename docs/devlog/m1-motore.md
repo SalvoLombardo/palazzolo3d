@@ -73,14 +73,43 @@ Il motore 3D prende forma: prima il nucleo che orchestra i sottosistemi, poi ren
   - **trappola di `OrbitControls`**: `dollyIn(s)` *moltiplica* la distanza per `s` (la rotella gli passa valori < 1), quindi `dollyIn(1.2)` allontanava la camera. L'ha scoperto il test unitario dello zoom.
   - **controprova sul `preventDefault`**: togliendolo, il test sullo scroll restava verde, perché in questo layout Chrome non scorre comunque. Ora il test legge direttamente `event.defaultPrevented`, e la controprova fallisce come deve.
 
+### 2026-12-04 — M1.6 AssetManager
+
+- **Modello di prova**:
+  - `public/models/test-pillar.glb`, un pilastro di 3 × 5 × 3 m in conci di calcare, 13 KB, compresso come lo saranno i modelli veri: geometria meshopt, texture KTX2 ETC1S con mipmap;
+  - texture e geometria sono procedurali (`scripts/lib/test-model.ts`), quindi nostre e senza problemi di licenza;
+  - l'encoder KTX2 (KTX-Software di Khronos) gira in Docker con versione e SHA-256 fissati: sul Mac non si installa nulla;
+  - l'output è deterministico: due generazioni danno lo stesso hash.
+- **`AssetManager`** (`src/engine/assets/`):
+  - cache per URL con *reference counting*: due richieste dello stesso modello sono un solo download;
+  - ogni utilizzatore riceve un handle e lo restituisce; all'ultimo `release()` geometrie, materiali e texture si liberano subito;
+  - la chiusura libera anche ciò che è ancora in caricamento;
+  - in scena vanno solo copie del modello, che condividono la memoria GPU con l'originale in cache.
+- **Il problema della CSP** ([ADR-0008](../adr/0008-caricamento-degli-asset.md)):
+  - la roadmap prevedeva di aggiungere `'wasm-unsafe-eval'` e `worker-src blob:`, ma non bastava;
+  - il decoder Basis distribuito con Three.js genera funzioni con `new Function(…)` dentro il suo worker, e un worker `blob:` eredita la CSP della pagina;
+  - invece di aprire `'unsafe-eval'` a tutto il sito, il worker è servito come file nostro (`/_astro/basis-worker.<hash>.js`) con una CSP propria: eval ammesso solo lì, `default-src 'none'`, quindi niente rete;
+  - il file non è scritto a mano: è ciò che `KTX2Loader` metterebbe nel blob, catturato eseguendolo in Node, e un test segnala quando va rigenerato;
+  - la pagina resta senza `'unsafe-eval'` e senza `blob:`.
+- **Verifiche**:
+  - meccanismo controllato su Chromium e WebKit (nuovo progetto `e2e-webkit` in CI: è il motore di tutti i browser su iPhone) e a mano su Firefox 159;
+  - test di memoria: 10 cicli carica/scarica riportano i contatori della GPU ai valori iniziali; togliendo `texture.dispose()` fallisce (controprova).
+- **Trovati strada facendo**:
+  - **la seconda texture**: la scena "senza texture" ne ha già una, la piccola tabella DFG che Three.js r187 usa per i materiali PBR; per questo il conteggio atteso è 2;
+  - **una pulizia mancante** in `SubsystemGroup`: se l'avvio di un sottosistema falliva *dopo* la chiusura (caso tipico: caricamento interrotto perché si lascia la pagina), quel sottosistema non veniva distrutto. Ora sì, con un test.
+- **Peso**: il chunk del motore passa da 136 a 190 KiB compressi (budget 250), per loader glTF, KTX2 e decoder meshopt. Il `.wasm` di Basis (239 KiB compressi) si scarica solo nella pagina Esplora.
+
+![Scena di prova con il pilastro KTX2 (immagine di riferimento del test visivo)](img/m1/test-scene-pillar.png)
+
 ## Concetti 3D introdotti
 
 - [Render loop](../glossary-3d.md#render-loop): `requestAnimationFrame`, `dt`, rendering on demand.
 - [Dispose](../glossary-3d.md#dispose): perché la memoria GPU va liberata a mano e in quale ordine.
 - [Scene graph](../glossary-3d.md#scene-graph), [trasformazioni](../glossary-3d.md#trasformazioni), [mesh, geometria, materiale](../glossary-3d.md#mesh-geometria-materiale), [luci](../glossary-3d.md#luci), [materiali PBR](../glossary-3d.md#materiali-pbr): la scena di prova (M1.3).
 - [Coordinate sferiche](../glossary-3d.md#coordinate-sferiche), [interpolazione ed easing](../glossary-3d.md#interpolazione-ed-easing): navigazione in orbita e transizioni (M1.4).
+- [glTF e GLB](../glossary-3d.md#gltf-e-glb), [compressione meshopt e KTX2](../glossary-3d.md#compressione-meshopt-e-ktx2), [texture e mipmap](../glossary-3d.md#texture-e-mipmap), [UV mapping](../glossary-3d.md#uv-mapping), [normali](../glossary-3d.md#normali), [vertici, triangoli e indici](../glossary-3d.md#vertici-triangoli-e-indici): il modello di prova e il suo caricamento (M1.6).
 - [Renderer](../glossary-3d.md#renderer), [spazio colore e tone mapping](../glossary-3d.md#spazio-colore-e-tone-mapping), [device pixel ratio](../glossary-3d.md#device-pixel-ratio), [camera](../glossary-3d.md#camera), [depth buffer](../glossary-3d.md#depth-buffer-e-z-fighting).
 
 ## Prossimi passi
 
-M1.6: AssetManager per i modelli GLB compressi (meshopt, KTX2) con decoder auto-ospitati, cache con reference counting e test di memoria; la CSP si allargherà solo di quanto serve ai decoder WebAssembly (`'wasm-unsafe-eval'`, `worker-src`).
+M1.7: pannello di debug con `?debug` (FPS, draw call, triangoli, memoria GPU: i contatori di `Engine.renderStats` sono già pronti), caricato a parte e assente dal bundle principale. Poi M1.8: schermata di caricamento accessibile e fallback senza WebGL2 con l'elenco dei luoghi.

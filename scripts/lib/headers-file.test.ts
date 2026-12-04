@@ -24,10 +24,12 @@ describe('parseHeadersFile', () => {
           ['X-Content-Type-Options', 'nosniff'],
           ['Referrer-Policy', 'strict-origin-when-cross-origin'],
         ],
+        detach: [],
       },
       {
         pattern: '/_astro/*',
         headers: [['Cache-Control', 'public, max-age=31536000, immutable']],
+        detach: [],
       },
     ]);
   });
@@ -70,6 +72,17 @@ describe('headersFor', () => {
     expect(headersFor(rules, '/_astro/a.js').get('x-frame')).toBe('global, assets');
   });
 
+  it('lets a later rule detach a header and replace it instead of joining it', () => {
+    const detaching = parseHeadersFile(
+      ['/*', '  CSP: strict', '  X: 1', '/worker.*', '  ! CSP', '  CSP: narrow'].join('\n'),
+    );
+    expect(detaching[1]?.detach).toEqual(['CSP']);
+    const worker = headersFor(detaching, '/worker.abc.js');
+    expect(worker.get('csp')).toBe('narrow');
+    expect(worker.get('x')).toBe('1');
+    expect(headersFor(detaching, '/page/').get('csp')).toBe('strict');
+  });
+
   it('treats regex metacharacters in patterns literally', () => {
     const literal = parseHeadersFile('/a.b\n  X: 1');
     expect(headersFor(literal, '/a.b').get('x')).toBe('1');
@@ -100,5 +113,26 @@ describe('public/_headers', () => {
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).not.toContain("'unsafe-inline'");
     expect(csp).not.toMatch(/'unsafe-eval'/);
+  });
+
+  it('allows workers only from our own files, never from blob: URLs (ADR-0008)', () => {
+    const csp = page.get('content-security-policy') ?? '';
+    expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval';");
+    expect(csp).toContain("worker-src 'self';");
+    expect(csp).not.toContain('blob:');
+  });
+
+  it('confines unsafe-eval to the Basis decoder worker, with no network access', () => {
+    const worker = headersFor(rules, '/_astro/basis-worker.AbC123.js');
+    expect(worker.get('content-security-policy')).toBe(
+      "default-src 'none'; script-src 'unsafe-eval'",
+    );
+    // Gli altri header di sicurezza e la cache immutabile restano.
+    expect(worker.get('x-content-type-options')).toBe('nosniff');
+    expect(worker.get('cache-control')).toContain('immutable');
+    // Nessun altro file riceve la politica permissiva.
+    expect(
+      headersFor(rules, '/_astro/basis_transcoder.abc.js').get('content-security-policy'),
+    ).toBe(page.get('content-security-policy'));
   });
 });

@@ -18,5 +18,6 @@ Rendering, camera, input, caricamento degli asset e gestione del mondo, costruit
 - [`world/`](world/) (M1.3): per ora la scena di prova (`testScene.ts`); da M2 zone e layer del mondo vero.
 
 - [`input/`](input/) (M1.5): azioni della camera indipendenti dal dispositivo (`actions.ts`) e mappatura dei tasti (`keyboard.ts`).
+- [`assets/`](assets/) (M1.6): cache dei modelli con reference counting (`AssetManager.ts`), loader glTF con meshopt e KTX2 (`gltf.ts`, ADR-0008), liberazione delle risorse GPU di un sottoalbero (`disposeObject.ts`). `generated/basis-worker.js` è generato da `scripts/build-basis-worker.ts`: non si modifica a mano.
 
-Le altre verranno create man mano nella roadmap (M1–M4): `assets/`, `procedural/`, `picking/`, `geo/`, `debug/`. Responsabilità di ciascuna: [architettura §5.1](../../docs/architecture.md#51-moduli-e-responsabilità).
+Le altre verranno create man mano nella roadmap (M1–M4): `procedural/`, `picking/`, `geo/`, `debug/`. Responsabilità di ciascuna: [architettura §5.1](../../docs/architecture.md#51-moduli-e-responsabilità).

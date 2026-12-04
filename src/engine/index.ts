@@ -18,9 +18,17 @@ export { EventBus, type Listener } from './core/EventBus.ts';
 export type { FrameScheduler, VisibilitySource } from './core/RenderLoop.ts';
 export type { Subsystem } from './core/Subsystem.ts';
 export { QUALITY_TIERS, type QualityTier } from './rendering/QualityTier.ts';
+export type { RenderStats } from './rendering/RendererSubsystem.ts';
+export type { AssetHandle, AssetLoader, AssetManager } from './assets/AssetManager.ts';
+export { instantiateModel, type ModelAsset } from './assets/gltf.ts';
 export type { Viewport } from './rendering/viewport.ts';
 export type { CameraSetup, CameraView, OrbitConstraints, Vec3Tuple } from './camera/cameraView.ts';
 export type { GoToOptions } from './camera/CameraControlsSubsystem.ts';
 export type { CameraAction } from './input/actions.ts';
 export { cameraActionForKey, type KeyInput } from './input/keyboard.ts';
-export { TEST_SCENE_BOOKMARKS, TEST_SCENE_CAMERA, testScene } from './world/testScene.ts';
+export {
+  TEST_SCENE_BOOKMARKS,
+  TEST_SCENE_CAMERA,
+  testScene,
+  type TestSceneOptions,
+} from './world/testScene.ts';

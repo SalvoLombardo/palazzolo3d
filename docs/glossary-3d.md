@@ -62,22 +62,22 @@ Una **mesh** = **geometria** (la forma: vertici e triangoli) + **materiale** (co
 ### Vertici, triangoli e indici
 
 La GPU disegna solo **triangoli**. Ogni triangolo ha 3 **vertici**; ogni vertice ha attributi (posizione, normale, UV, colore). Per non ripetere i vertici condivisi tra triangoli adiacenti si usa un **index buffer** (lista di indici che compongono i triangoli): come una tabella normalizzata con chiavi esterne invece di righe duplicate. In Three.js: `BufferGeometry` con `BufferAttribute` (array tipizzati, es. `Float32Array`).
-**Dove**: `src/engine/procedural/`, pipeline (`buildings.py`, `terrain.py`).
+**Dove**: `scripts/lib/test-model.ts` (pilastro di prova: 24 vertici, 36 indici), `src/engine/procedural/`, pipeline (`buildings.py`, `terrain.py`).
 
 ### Normali
 
 Un vettore perpendicolare alla superficie in ogni vertice; serve a calcolare quanta luce riceve. Normali sbagliate (invertite) = facce nere o invisibili. Spigoli vivi richiedono vertici duplicati con normali diverse; superfici morbide condividono le normali (*smooth shading*).
-**Dove**: generazione del terreno e degli edifici (pipeline), segnaposto procedurali.
+**Dove**: `scripts/lib/test-model.ts` (spigoli vivi: 4 vertici propri per faccia; senso antiorario dei triangoli visti da fuori), generazione del terreno e degli edifici (pipeline), segnaposto procedurali.
 
 ### UV mapping
 
 Le coordinate **UV** (da 0 a 1) dicono quale punto di una texture 2D va su ogni vertice della superficie 3D: come "srotolare" la superficie su un foglio. Necessarie per applicare immagini (pietra, coppi). Coordinate oltre 1 con texture *ripetibili* ripetono il motivo (utile per pareti lunghe).
-**Dove**: modelli Blender ([asset-pipeline.md](asset-pipeline.md)), materiali degli edifici in M5.
+**Dove**: `scripts/lib/test-model.ts` (UV in metri e texture ripetibile del pilastro di prova), modelli Blender ([asset-pipeline.md](asset-pipeline.md)), materiali degli edifici in M5.
 
 ### Texture e mipmap
 
 Una **texture** è un'immagine usata dalla GPU (colore, normali, rugosità). In memoria GPU occupa *larghezza × altezza × 4 byte* se non compressa — una 2048×2048 = 16 MB, anche se il JPEG pesava 500 KB. Le **mipmap** sono versioni ridotte precalcolate (1/2, 1/4…) usate per oggetti lontani: evitano sfarfallio e costano +33% di memoria. Analogia: miniature di un'immagine generate in anticipo.
-**Dove**: `src/engine/assets/` (loader KTX2), budget in [performance.md](performance.md).
+**Dove**: `src/engine/assets/gltf.ts` (loader KTX2), `scripts/build-test-model.ts` (texture KTX2 con mipmap generate da `ktx create`), `src/engine/assets/disposeObject.ts` (texture liberate con i materiali), budget in [performance.md](performance.md).
 
 ### Shader
 
@@ -104,7 +104,7 @@ Per sapere se un punto è in ombra, il renderer disegna la scena anche dal punto
 ### Spazio colore e tone mapping
 
 Le immagini sono in **sRGB** (spazio non lineare, adatto all'occhio); i calcoli di luce vanno fatti in spazio **lineare**. Three.js converte se si dichiara correttamente lo spazio colore di ogni texture (base color = sRGB, normal/ORM = lineare/"Non-Color" in Blender). Il **tone mapping** comprime luminosità molto alte in un intervallo visualizzabile (come un'esposizione fotografica). Usiamo **Neutral** (Khronos PBR Neutral), che altera il meno possibile tinta e saturazione: conta riconoscere il colore della pietra più dell'effetto cinematografico (ACES, AgX).
-**Dove**: `src/engine/rendering/createRenderer.ts`.
+**Dove**: `src/engine/rendering/createRenderer.ts`, `scripts/build-test-model.ts` (texture KTX2 dichiarata sRGB con `--assign-tf srgb`).
 
 ## Vista
 
@@ -150,19 +150,19 @@ Lanciare un raggio (dalla camera attraverso il punto toccato sullo schermo) e tr
 ### glTF e GLB
 
 **glTF 2.0** è lo standard Khronos per trasmettere scene 3D: JSON per la struttura + buffer binari per geometrie/texture. **GLB** è la versione in un unico file binario. È "il JPEG del 3D": Blender lo esporta, Three.js lo carica con `GLTFLoader`. Supporta estensioni (compressione, materiali avanzati).
-**Dove**: `src/engine/assets/`, `public/models/`, `public/world/`.
+**Dove**: `src/engine/assets/gltf.ts` (caricamento, una scena per file, copie con `instantiateModel`), `scripts/build-test-model.ts` (scrittura con glTF Transform), `public/models/test-pillar.glb`, poi `public/world/`.
 
 ### Compressione: meshopt e KTX2
 
 **meshopt** (`EXT_meshopt_compression`) comprime le geometrie e si decomprime molto velocemente nel browser. **KTX2/Basis Universal** è un formato di texture che resta **compresso anche nella memoria GPU** (a differenza di PNG/JPEG), riducendo memoria e tempo di caricamento; viene "transcodificato" al formato supportato dal dispositivo. Entrambi richiedono decoder WebAssembly.
-**Dove**: `scripts/optimize-assets.ts`, `src/engine/assets/`, CSP in [security.md](security.md#header-http).
+**Dove**: `scripts/build-test-model.ts` (compressione), `src/engine/assets/gltf.ts` (decoder; il worker Basis servito come file, [ADR-0008](adr/0008-caricamento-degli-asset.md)), CSP in [security.md](security.md#header-http); in futuro `scripts/optimize-assets.ts`.
 
 ## Prestazioni
 
 ### Draw call
 
 Ogni volta che la CPU chiede alla GPU di disegnare un gruppo di triangoli con un certo materiale è una **draw call**. Il costo non è tanto nei triangoli quanto nella preparazione di ogni chiamata. Analogia perfetta: il **problema N+1 delle query**. 1000 edifici come 1000 mesh = 1000 draw call (lento su mobile); uniti in una mesh = 1 draw call. Budget: ≤ 100 su mobile.
-**Dove**: merge in pipeline (`buildings.py`), verifica in E2E (`renderer.info.render.calls`).
+**Dove**: `src/engine/rendering/RendererSubsystem.ts` (`RenderStats`: draw call e triangoli dell'ultimo frame), merge in pipeline (`buildings.py`), verifica in E2E (`renderer.info.render.calls`).
 
 ### Instancing
 
@@ -182,7 +182,7 @@ Disegnare **molte copie della stessa geometria e materiale** con posizioni diver
 ### Dispose
 
 Le risorse GPU (geometrie, texture, materiali, render target) **non vengono liberate dal garbage collector** di JavaScript: bisogna chiamare `dispose()`. `scene.remove(obj)` toglie l'oggetto dalla scena ma lascia la memoria occupata. Analogia: connessioni a un database o file aperti — il GC non le chiude per te in modo affidabile; serve un `close()` esplicito (o un context manager). Con risorse condivise serve il **reference counting**: si libera solo quando nessuno le usa più.
-**Dove**: `src/engine/core/Subsystem.ts` (contratto), `src/engine/core/SubsystemGroup.ts` (ordine inverso, errori), `src/engine/world/testScene.ts` (libera geometrie e materiali di un sottoalbero, una volta sola ciascuno), `src/app/explore/session.ts` (motore liberato quando si lascia la pagina, anche se sta ancora caricando), `src/engine/assets/AssetManager.ts`, test di memoria.
+**Dove**: `src/engine/core/Subsystem.ts` (contratto), `src/engine/core/SubsystemGroup.ts` (ordine inverso, errori), `src/engine/world/testScene.ts` (libera geometrie e materiali di un sottoalbero, una volta sola ciascuno), `src/app/explore/session.ts` (motore liberato quando si lascia la pagina, anche se sta ancora caricando), `src/engine/assets/AssetManager.ts` (reference counting: l'ultimo `release()` libera il modello), `src/engine/assets/disposeObject.ts` (geometrie, materiali e texture), `src/engine/core/Engine.ts` (cache svuotata prima del renderer), test di memoria `tests/e2e/memory.spec.ts`.
 
 ### Precisione float32
 

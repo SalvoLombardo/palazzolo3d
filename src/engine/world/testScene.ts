@@ -11,10 +11,12 @@ import {
   PlaneGeometry,
   SphereGeometry,
   type BufferGeometry,
-  type Material,
   type Object3D,
 } from 'three';
 
+import type { AssetHandle } from '../assets/AssetManager.ts';
+import { disposeObjectTree } from '../assets/disposeObject.ts';
+import { instantiateModel, type ModelAsset } from '../assets/gltf.ts';
 import type { CameraSetup, CameraView } from '../camera/cameraView.ts';
 import type { EngineContext, SubsystemFactory } from '../core/Engine.ts';
 import type { Subsystem } from '../core/Subsystem.ts';
@@ -131,28 +133,21 @@ export function buildTestScene(): TestScene {
   return {
     root,
     dispose: () => {
-      disposeSubtree(root);
+      disposeObjectTree(root);
       root.removeFromParent();
     },
   };
 }
 
-/**
- * Libera geometrie e materiali di un sottoalbero. La memoria della GPU non è gestita dal
- * garbage collector di JavaScript: togliere un oggetto dalla scena non basta, va chiamato
- * `dispose()` su ciò che ha caricato sulla GPU. Vedi docs/glossary-3d.md#dispose.
- * Un `Set` evita di liberare due volte risorse condivise tra più mesh.
- */
-function disposeSubtree(root: Object3D): void {
-  const resources = new Set<BufferGeometry | Material>();
-  root.traverse((object) => {
-    if (object instanceof Mesh) {
-      resources.add(object.geometry as BufferGeometry);
-      const material = object.material as Material | Material[];
-      for (const item of Array.isArray(material) ? material : [material]) resources.add(item);
-    }
-  });
-  for (const resource of resources) resource.dispose();
+/** Dove sta il modello di prova: a sud del centro, ben visibile nell'inquadratura d'insieme. */
+const TEST_MODEL_POSITION = [-4, 0, 16] as const;
+
+export interface TestSceneOptions {
+  /**
+   * URL di un modello GLB da mettere in scena (il pilastro di prova, M1.6). Lo decide chi
+   * usa il motore: il motore non conosce gli indirizzi del sito.
+   */
+  readonly modelUrl?: string;
 }
 
 /**
@@ -163,21 +158,47 @@ function disposeSubtree(root: Object3D): void {
 class TestSceneSubsystem implements Subsystem {
   readonly name = 'test-scene';
   private readonly context: EngineContext;
+  private readonly options: TestSceneOptions;
   private testScene: TestScene | undefined;
+  private model:
+    { readonly handle: AssetHandle<ModelAsset>; readonly instance: Object3D } | undefined;
+  private disposed = false;
 
-  constructor(context: EngineContext) {
+  constructor(context: EngineContext, options: TestSceneOptions) {
     this.context = context;
+    this.options = options;
   }
 
-  init(): void {
+  async init(): Promise<void> {
     const { scene } = this.context;
     this.testScene = buildTestScene();
     scene.add(this.testScene.root);
     scene.background = new Color(SKY_COLOR);
     this.context.invalidate();
+
+    if (this.options.modelUrl === undefined) return;
+    // L'avvio aspetta il modello: la scena è "pronta" solo quando è completa (i test visivi
+    // e, da M1.8, la schermata di caricamento contano su questo).
+    const handle = await this.context.assets.acquire(this.options.modelUrl);
+    if (this.disposed) {
+      handle.release();
+      return;
+    }
+    // Una copia del modello in cache: nodi propri, geometrie e texture condivise.
+    const instance = instantiateModel(handle.asset);
+    instance.position.set(...TEST_MODEL_POSITION);
+    this.testScene.root.add(instance);
+    this.model = { handle, instance };
+    this.context.invalidate();
   }
 
   dispose(): void {
+    this.disposed = true;
+    // Prima il modello: le sue risorse sono condivise con la cache e le libera l'AssetManager.
+    // Se restasse nel sottoalbero, `disposeObjectTree` le distruggerebbe per tutti.
+    this.model?.instance.removeFromParent();
+    this.model?.handle.release();
+    this.model = undefined;
     this.testScene?.dispose();
     this.testScene = undefined;
     this.context.scene.background = null;
@@ -186,8 +207,8 @@ class TestSceneSubsystem implements Subsystem {
 
 /**
  * Da passare all'Engine:
- * `new Engine({ canvas, camera: TEST_SCENE_CAMERA, subsystems: [testScene()] })`.
+ * `new Engine({ canvas, camera: TEST_SCENE_CAMERA, subsystems: [testScene({ modelUrl })] })`.
  */
-export function testScene(): SubsystemFactory {
-  return (context) => new TestSceneSubsystem(context);
+export function testScene(options: TestSceneOptions = {}): SubsystemFactory {
+  return (context) => new TestSceneSubsystem(context, options);
 }

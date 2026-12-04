@@ -107,6 +107,7 @@ palazzolo3d/
 ├── pipeline/                # progetto Python (uv): OSM + DEM → GLB + manifest
 ├── blender/                 # script bpy (export standard, generatori di facciate)
 ├── scripts/                 # script Node: ottimizzazione asset, budget, export schemi
+├── tools/                   # immagini Docker di strumenti esterni (KTX-Software per le texture KTX2)
 ├── tests/
 │   ├── unit/                # Vitest
 │   ├── e2e/                 # Playwright: flussi, axe
@@ -162,9 +163,9 @@ Il motore definisce **i propri tipi di input** (es. `EngineWorldDescriptor`); è
 | `rendering/QualityTier` | Sceglie e adatta a runtime ombre, pixel ratio, distanza di vista in base ai frame misurati | [ombre](glossary-3d.md#ombre-e-shadow-map) |
 | `camera/` | `PerspectiveCamera` (`createCamera`); navigazione in orbita (`CameraControlsSubsystem`, `OrbitControls` di Three.js, [ADR-0007](adr/0007-controlli-della-camera.md)) con vincoli (distanza, angolo polare, bersaglio entro il luogo: niente camera sotto il suolo), inerzia, transizioni animate tra *bookmark* (`transition.ts`; taglio netto con `prefers-reduced-motion` o in modalità deterministica); viste come dati (`cameraView.ts`) | [camera](glossary-3d.md#camera), [frustum](glossary-3d.md#frustum-e-frustum-culling) |
 | `input/` | Normalizza tastiera e interfaccia in azioni della camera (`CameraAction`: `orbit`, `pan`, `zoom`; in seguito `select`, `next-poi`) eseguite da `Engine.perform()` con gli stessi limiti dei gesti; `cameraActionForKey` (funzione pura) traduce i tasti. Mouse e touch restano a `OrbitControls` (ADR-0007) | — |
-| `assets/AssetManager` | Carica GLB (meshopt) e texture KTX2; cache per URL; **reference counting**; `release()` chiama `dispose()` quando il conteggio arriva a 0 | [glTF](glossary-3d.md#gltf-e-glb), [dispose](glossary-3d.md#dispose) |
+| `assets/` | `AssetManager`: cache per URL con **reference counting** (handle con `release()`; all'ultimo rilascio le risorse GPU si liberano subito; `dispose()` libera anche ciò che è in caricamento), loader iniettato. `gltf.ts`: `GLTFLoader` con meshopt e KTX2, worker del decoder Basis servito come file proprio ([ADR-0008](adr/0008-caricamento-degli-asset.md)); `instantiateModel` crea copie che condividono geometrie e texture. `disposeObject.ts`: libera geometrie, materiali e texture di un sottoalbero | [glTF](glossary-3d.md#gltf-e-glb), [meshopt e KTX2](glossary-3d.md#compressione-meshopt-e-ktx2), [dispose](glossary-3d.md#dispose) |
 | `world/ZoneManager` | Decide quali zone caricare/scaricare in base alla camera, con isteresi | [LOD](glossary-3d.md#lod) |
-| `world/testScene` | Scena di prova (M1.3): piano, luce emisferica + sole, quattro solidi e un cono che indica il nord; sottosistema che la aggiunge e la libera. Sarà sostituita dal mondo vero da M2 | [mesh](glossary-3d.md#mesh-geometria-materiale), [luci](glossary-3d.md#luci) |
+| `world/testScene` | Scena di prova (M1.3): piano, luce emisferica + sole, quattro solidi e un cono che indica il nord; dal M1.6 anche un modello GLB compresso (il pilastro di prova), caricato tramite l'`AssetManager`; sottosistema che la aggiunge e la libera. Sarà sostituita dal mondo vero da M2 | [mesh](glossary-3d.md#mesh-geometria-materiale), [luci](glossary-3d.md#luci) |
 | `world/layers` | Terreno, edifici, strade, monumenti, arredi: ogni layer sa costruirsi da un descrittore e distruggersi | [mesh](glossary-3d.md#mesh-geometria-materiale), [instancing](glossary-3d.md#instancing) |
 | `procedural/` | Genera segnaposto low-poly da parametri (chiesa barocca, campanile, fontana) | [geometria](glossary-3d.md#mesh-geometria-materiale) |
 | `picking/` | Raycasting dal puntatore; mappa oggetto → id di POI | [raycasting](glossary-3d.md#raycasting) |
@@ -191,13 +192,13 @@ Regole del ciclo di vita (`SubsystemGroup`, testate in `SubsystemGroup.test.ts`)
 
 - `init` in ordine di registrazione, uno alla volta (anche se asincroni);
 - se un `init` fallisce si distruggono il sottosistema fallito e quelli già pronti, poi l'errore risale all'`Engine`, che si chiude;
-- se `dispose()` arriva durante l'inizializzazione (l'utente lascia la pagina mentre carica), l'inizializzazione si interrompe senza emettere `ready`;
-- i sottosistemi aggiuntivi si passano all'`Engine` come **factory** (`SubsystemFactory`): funzioni che ricevono un `EngineContext` (scena, camera, `invalidate()`) e restituiscono il sottosistema. Scena e camera nascono con l'`Engine`, quindi chi lo usa dichiara *cosa* aggiungere e l'`Engine` decide *quando* costruirlo; renderer e loop restano interni;
+- se `dispose()` arriva durante l'inizializzazione (l'utente lascia la pagina mentre carica), l'inizializzazione si interrompe senza emettere `ready`; se il sottosistema in corso fallisce proprio per la chiusura (es. caricamento interrotto) viene comunque distrutto, e `Engine.init()` si conclude senza errore;
+- i sottosistemi aggiuntivi si passano all'`Engine` come **factory** (`SubsystemFactory`): funzioni che ricevono un `EngineContext` (scena, camera, cache dei modelli `assets`, `invalidate()`) e restituiscono il sottosistema. Scena e camera nascono con l'`Engine`, quindi chi lo usa dichiara *cosa* aggiungere e l'`Engine` decide *quando* costruirlo; renderer e loop restano interni;
 - l'opzione `deterministic` (modalità test) congela il tempo (`dt = 0` a ogni frame) e fissa il device pixel ratio a 1: stessi pixel su ogni macchina e in ogni esecuzione ([testing.md §3](testing.md#3-regressione-visiva));
 - dopo ogni frame disegnato l'`Engine` emette `rendered`: `app/` lo usa per marcare il canvas con `data-ready` solo quando la scena si vede davvero;
 - il valore restituito da `update` alimenta il **rendering on demand** del `RenderLoop`: si ridisegna solo se qualcuno anima o ha chiamato `invalidate()`; con la pagina nascosta il loop è fermo.
 
-`Engine.dispose()` ferma il loop, chiama `dispose()` dei sottosistemi in ordine inverso rispetto all'inizializzazione, emette `disposed` e rimuove tutti i listener del bus. Un test verifica che dopo `dispose()` i contatori di `renderer.info.memory` (geometrie, texture) siano tornati a zero e che non restino listener sul `window`.
+`Engine.dispose()` ferma il loop, svuota la cache dei modelli (mentre il renderer è ancora vivo), chiama `dispose()` dei sottosistemi in ordine inverso rispetto all'inizializzazione, emette `disposed` e rimuove tutti i listener del bus. I contatori del renderer (`Engine.renderStats`: geometrie e texture sulla GPU, draw call, triangoli) servono al test di memoria `tests/e2e/memory.spec.ts`: dieci cicli carica/scarica di un modello devono riportarli ai valori iniziali.
 
 ### 5.3 Avvio della pagina "Esplora"
 

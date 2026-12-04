@@ -18,8 +18,8 @@ Qui vive il codice che sa **sia** cosa sono i luoghi di Palazzolo **sia** come s
   - `boot.ts`: JavaScript iniziale della pagina, minuscolo e senza motore; collega la sessione al DOM (`data-state`, messaggi, `pagehide`/`pageshow`);
   - `webgl.ts`: controllo del supporto WebGL2 prima di scaricare il motore;
   - `session.ts`: ciclo di vita della vista e gestione delle gare tra caricamento e chiusura (testato con dipendenze finte);
-  - `viewer.ts`: crea l'`Engine` con la scena di prova; caricato con import dinamico (con lui arriva Three.js);
+  - `viewer.ts`: crea l'`Engine` con la scena di prova e le passa l'indirizzo del modello di prova (`BASE_URL` + `models/test-pillar.glb`: il motore non conosce gli indirizzi del sito); caricato con import dinamico (con lui arriva Three.js);
   - `options.ts`: opzioni lette dall'URL (`?test`, `?test=live`);
   - `help.ts`: finestra di aiuto con i comandi (`<dialog>` modale nativo, tasto `?`, ritorno del focus);
   - `bookmarks.ts`: collega i pulsanti `data-bookmark` alle inquadrature della scena (solo chiavi note);
-  - `testProbe.ts`: sonda di sola lettura per gli e2e, scaricata solo con `?test`.
+  - `testProbe.ts`: sonda per gli e2e (stato del motore, contatori della GPU, ciclo carica/scarica del test di memoria), scaricata solo con `?test`.

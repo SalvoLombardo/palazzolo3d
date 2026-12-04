@@ -120,6 +120,27 @@ describe('SubsystemGroup', () => {
     expect(group.isReady).toBe(false);
   });
 
+  it('still disposes a subsystem whose init fails after the group was disposed', async () => {
+    const log: string[] = [];
+    let fail: (error: Error) => void = () => undefined;
+    const loading = fakeSubsystem('loading', log, {
+      init: () =>
+        new Promise<void>((_, reject) => {
+          fail = reject;
+        }),
+    });
+    const group = new SubsystemGroup([fakeSubsystem('a', log), loading]);
+
+    const pending = group.init();
+    await Promise.resolve();
+    group.dispose();
+    // Tipico: la chiusura interrompe un caricamento, che quindi fallisce.
+    fail(new Error('aborted'));
+
+    await expect(pending).rejects.toThrow('Subsystem "loading" failed to initialize');
+    expect(log).toEqual(['init:a', 'dispose:a', 'dispose:loading']);
+  });
+
   it('updates every subsystem and reports whether any is animating', async () => {
     const updated: string[] = [];
     const group = new SubsystemGroup([

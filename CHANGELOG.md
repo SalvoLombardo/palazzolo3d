@@ -32,10 +32,16 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 - Script di budget: nessun Three.js nel JavaScript iniziale di alcuna pagina; resoconto del peso di ogni file JavaScript.
 - Navigazione della camera in orbita (ADR-0007, `OrbitControls` di Three.js): mouse e touch, limiti di distanza, inclinazione e area, inerzia; transizioni animate tra inquadrature con taglio netto se `prefers-reduced-motion`; pulsanti "Vista d'insieme" e "Verso il nord" e istruzioni d'uso nella pagina Esplora; modalità `?test=live`; e2e dei gesti (anche touch a due dita) e test visivo del secondo bookmark.
 - Scena utilizzabile da tastiera (frecce, Maiusc + frecce / W A S D, `+`/`−`) quando ha il focus, tramite azioni della camera normalizzate (`Engine.perform`); finestra di aiuto con i comandi (`<dialog>` modale nativo, `?` per aprirla); e2e di navigazione solo da tastiera, gestione del focus e axe a finestra aperta.
+- Caricamento dei modelli GLB compressi (ADR-0008): `AssetManager` con cache e reference counting (un solo download per URL, risorse GPU liberate all'ultimo rilascio o alla chiusura, anche a caricamento in corso), `GLTFLoader` con meshopt e KTX2/Basis, decoder serviti dal nostro dominio con l'hash nel nome; il worker del decoder Basis è un file generato da Three.js con una CSP propria. Contatori del renderer (`Engine.renderStats`).
+- Modello di prova `public/models/test-pillar.glb` (pilastro in conci di calcare, 13 KB) generato in modo deterministico da `scripts/build-test-model.ts` con KTX-Software in Docker (`tools/ktx/`) e glTF Transform; mostrato nella scena di prova.
+- E2e del caricamento compresso e della CSP del decoder, test di memoria (10 cicli carica/scarica tornano ai contatori iniziali), progetto `e2e-webkit` in CI per il motore di Safari.
+- Dipendenze di sviluppo `@gltf-transform/core` e `@gltf-transform/extensions` 4.5.1, `meshoptimizer` 1.3.0 (MIT) per comporre i GLB.
 - Dipendenza `three` 0.187.0 (MIT), con i tipi `@types/three` in sviluppo.
 - `README.md`, `CLAUDE.md`, configurazione minima del repository (`.gitignore`, `.editorconfig`, `.gitattributes`).
 
 ### Modificato
 
+- CSP della pagina: `script-src 'self' 'wasm-unsafe-eval'` e `worker-src 'self'` (niente `blob:`, niente `'unsafe-eval'`); `'unsafe-eval'` confinato al worker del decoder Basis, senza accesso alla rete. Il server di test interpreta anche il distacco `! Header` di `_headers`.
+- `SubsystemGroup`: un sottosistema il cui avvio fallisce dopo la chiusura del gruppo viene comunque distrutto; `Engine.init()` si conclude senza errore se il motore è stato chiuso durante l'avvio.
 - Regressione visiva: tolleranza portata a **zero pixel diversi** (era lo 0,1% dei pixel, che lasciava passare modifiche reali); immagini di riferimento della home rigenerate in Docker.
 - `localeHomePath` sostituita da `localePath(locale, 'home')` del nuovo modulo dei percorsi.

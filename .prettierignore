@@ -13,3 +13,7 @@ pipeline/uv.lock
 # Testo ufficiale della licenza: non va toccato.
 LICENSE
 pipeline/.venv/
+
+# Codice di terzi generato (worker del decoder Basis, ADR-0008): va lasciato byte per byte
+# com'è, il test scripts/lib/basis-worker.test.ts lo confronta con Three.js.
+src/engine/assets/generated/

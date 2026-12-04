@@ -24,6 +24,12 @@ export interface ViewerElements {
   readonly keyboardTarget: HTMLElement;
 }
 
+/**
+ * Il pilastro di prova (M1.6), generato da `scripts/build-test-model.ts`. `BASE_URL` è la
+ * radice del sito decisa da Astro: il motore riceve l'indirizzo completo e non conosce il sito.
+ */
+const TEST_MODEL_URL = `${import.meta.env.BASE_URL}models/test-pillar.glb`;
+
 export async function createViewer(
   elements: ViewerElements,
   options: ExploreOptions,
@@ -38,7 +44,7 @@ export async function createViewer(
   const engine = new Engine({
     canvas,
     camera: TEST_SCENE_CAMERA,
-    subsystems: [testScene()],
+    subsystems: [testScene({ modelUrl: TEST_MODEL_URL })],
     deterministic: options.deterministic,
   });
 
