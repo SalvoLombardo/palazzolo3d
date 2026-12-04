@@ -1,5 +1,8 @@
+import { Group } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { AssetLoader } from '../assets/AssetManager.ts';
+import type { ModelAsset } from '../assets/gltf.ts';
 import type { CameraSetup } from '../camera/cameraView.ts';
 import { asHtmlElement, FakeControlElement } from '../camera/domFakes.fixture.ts';
 import { FakeRenderer, FakeSizeObserver } from '../rendering/renderingFakes.fixture.ts';
@@ -36,6 +39,29 @@ function setup(overrides: Partial<EngineOptions> = {}): Harness {
     },
   });
   return { engine, canvas, scheduler, visibility, sizes, renderer };
+}
+
+/** Loader di modelli finto: annota le operazioni nel diario; i caricamenti li completa il test. */
+function loggedModelLoader(log: string[]) {
+  const pending: PromiseWithResolvers<ModelAsset>[] = [];
+  const loader: AssetLoader<ModelAsset> = {
+    load: (url) => {
+      log.push(`load:${url}`);
+      const deferred = Promise.withResolvers<ModelAsset>();
+      pending.push(deferred);
+      return deferred.promise;
+    },
+    free: (asset) => {
+      log.push(`free:${asset.url}`);
+    },
+    dispose: () => {
+      log.push('dispose:model-loader');
+    },
+  };
+  const finish = (url: string): void => {
+    pending.shift()?.resolve({ url, template: new Group() });
+  };
+  return { loader, finish };
 }
 
 function logged(name: string, log: string[]): Subsystem {
@@ -118,6 +144,7 @@ describe('Engine', () => {
         createRenderer: () => {
           log.push('init:renderer');
           return {
+            info: renderer.info,
             render: () => undefined,
             setPixelRatio: () => undefined,
             setSize: () => undefined,
@@ -366,5 +393,112 @@ describe('Engine', () => {
     expect(scheduler.requests).toBe(0);
     expect(sizes.observedCount).toBe(0);
     await expect(engine.init()).rejects.toThrow('state "disposed"');
+  });
+
+  describe('model assets', () => {
+    it('creates the model loader lazily with the initialized renderer and shares the cache with subsystems', async () => {
+      const log: string[] = [];
+      const { loader, finish } = loggedModelLoader(log);
+      const createModelLoader = vi.fn(() => loader);
+      let context: EngineContext | undefined;
+      const { engine, renderer } = setup({
+        subsystems: [
+          (ctx) => {
+            context = ctx;
+            return logged('world', log);
+          },
+        ],
+        platform: { createModelLoader },
+      });
+      expect(context?.assets).toBe(engine.assets);
+
+      await engine.init();
+      expect(createModelLoader).not.toHaveBeenCalled();
+
+      const handle = engine.assets.acquire('pillar.glb');
+      finish('pillar.glb');
+      await handle;
+      expect(createModelLoader).toHaveBeenCalledExactlyOnceWith(renderer);
+    });
+
+    it('frees cached models before the subsystems and the renderer on dispose', async () => {
+      const log: string[] = [];
+      const { loader, finish } = loggedModelLoader(log);
+      const renderer = new FakeRenderer();
+      renderer.dispose = () => {
+        log.push('dispose:renderer');
+      };
+      const { engine } = setup({
+        subsystems: [() => logged('world', log)],
+        platform: { createModelLoader: () => loader, createRenderer: () => renderer },
+      });
+      await engine.init();
+      const pending = engine.assets.acquire('pillar.glb');
+      finish('pillar.glb');
+      await pending;
+
+      engine.dispose();
+      expect(log).toEqual([
+        'init:world',
+        'load:pillar.glb',
+        'free:pillar.glb',
+        'dispose:model-loader',
+        'dispose:world',
+        'dispose:renderer',
+      ]);
+    });
+
+    it('settles init quietly when disposed while a subsystem is still loading a model', async () => {
+      const log: string[] = [];
+      const { loader } = loggedModelLoader(log);
+      let released = false;
+      const { engine } = setup({
+        platform: { createModelLoader: () => loader },
+        subsystems: [
+          (ctx) => ({
+            name: 'world',
+            init: async () => {
+              const handle = await ctx.assets.acquire('slow.glb');
+              handle.release();
+            },
+            dispose: () => {
+              released = true;
+            },
+          }),
+        ],
+      });
+      const ready = vi.fn();
+      engine.events.on('ready', ready);
+
+      const init = engine.init();
+      // Si chiude solo quando il sottosistema sta davvero aspettando il modello.
+      await vi.waitFor(() => {
+        expect(log).toContain('load:slow.glb');
+      });
+      engine.dispose();
+
+      await expect(init).resolves.toBeUndefined();
+      expect(ready).not.toHaveBeenCalled();
+      expect(released).toBe(true);
+      expect(log).toEqual(['load:slow.glb', 'dispose:model-loader']);
+    });
+  });
+
+  it('exposes the renderer counters only while running', async () => {
+    const { engine, renderer } = setup();
+    expect(engine.renderStats).toBeUndefined();
+    await engine.init();
+    renderer.info.memory.geometries = 4;
+    renderer.info.memory.textures = 2;
+    renderer.info.render.calls = 7;
+    renderer.info.render.triangles = 1200;
+    expect(engine.renderStats).toEqual({
+      geometries: 4,
+      textures: 2,
+      drawCalls: 7,
+      triangles: 1200,
+    });
+    engine.dispose();
+    expect(engine.renderStats).toBeUndefined();
   });
 });

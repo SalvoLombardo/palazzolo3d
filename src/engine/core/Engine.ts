@@ -1,12 +1,19 @@
 import { Scene, type PerspectiveCamera } from 'three';
 
+import { AssetManager, type AssetLoader } from '../assets/AssetManager.ts';
+import { createGltfLoader, type ModelAsset } from '../assets/gltf.ts';
 import type { CameraSetup, CameraView } from '../camera/cameraView.ts';
 import { CameraControlsSubsystem, type GoToOptions } from '../camera/CameraControlsSubsystem.ts';
 import { applyAspect, createCamera } from '../camera/createCamera.ts';
 import type { CameraAction } from '../input/actions.ts';
 import { createRenderer } from '../rendering/createRenderer.ts';
 import { DEFAULT_QUALITY_TIER, type QualityTier } from '../rendering/QualityTier.ts';
-import { RendererSubsystem, type RendererFactory } from '../rendering/RendererSubsystem.ts';
+import {
+  RendererSubsystem,
+  type RendererFactory,
+  type RendererLike,
+  type RenderStats,
+} from '../rendering/RendererSubsystem.ts';
 import type { Viewport } from '../rendering/viewport.ts';
 import { ViewportSubsystem, type SizeObserver } from '../rendering/ViewportSubsystem.ts';
 import {
@@ -50,16 +57,19 @@ export interface EnginePlatform {
   readonly devicePixelRatio: () => number;
   readonly prefersReducedMotion: () => boolean;
   readonly createRenderer: RendererFactory;
+  /** Crea il loader dei modelli glTF (meshopt + KTX2); riceve il renderer già creato. */
+  readonly createModelLoader: (renderer: RendererLike) => AssetLoader<ModelAsset>;
 }
 
 /**
  * Ciò che un sottosistema aggiuntivo può usare dell'Engine: la scena in cui aggiungere i
- * propri oggetti, la camera e la richiesta di un nuovo frame. Niente renderer né loop:
- * restano dettagli interni.
+ * propri oggetti, la camera, la cache dei modelli e la richiesta di un nuovo frame. Niente
+ * renderer né loop: restano dettagli interni.
  */
 export interface EngineContext {
   readonly scene: Scene;
   readonly camera: PerspectiveCamera;
+  readonly assets: AssetManager<ModelAsset>;
   invalidate(): void;
 }
 
@@ -104,6 +114,7 @@ function browserPlatform(): EnginePlatform {
     devicePixelRatio: windowDevicePixelRatio(),
     prefersReducedMotion: prefersReducedMotionQuery(),
     createRenderer,
+    createModelLoader: createGltfLoader,
   };
 }
 
@@ -144,6 +155,11 @@ export class Engine {
   readonly scene = new Scene();
   readonly camera: PerspectiveCamera = createCamera();
   readonly quality: QualityTier;
+  /**
+   * Cache dei modelli glTF con conteggio dei riferimenti (ADR-0008): chi carica un modello
+   * riceve un handle e lo restituisce quando non gli serve più. Si usa dopo `init()`.
+   */
+  readonly assets: AssetManager<ModelAsset>;
 
   private readonly rendererSubsystem: RendererSubsystem;
   private readonly viewportSubsystem: ViewportSubsystem;
@@ -161,6 +177,10 @@ export class Engine {
       tier: this.quality,
       createRenderer: platform.createRenderer,
     });
+    // Il loader dei modelli nasce al primo caricamento, quando il renderer esiste già.
+    this.assets = new AssetManager(() =>
+      platform.createModelLoader(this.rendererSubsystem.renderer),
+    );
     this.viewportSubsystem = new ViewportSubsystem({
       element: options.canvas,
       tier: this.quality,
@@ -185,6 +205,7 @@ export class Engine {
     const context: EngineContext = {
       scene: this.scene,
       camera: this.camera,
+      assets: this.assets,
       invalidate: () => {
         this.invalidate();
       },
@@ -210,6 +231,19 @@ export class Engine {
     return this.state === 'running';
   }
 
+  /**
+   * Getter e non confronto diretto: dopo un `await` lo stato può essere cambiato da
+   * `dispose()`, ma TypeScript continuerebbe a considerarlo quello di prima dell'`await`.
+   */
+  private get isDisposed(): boolean {
+    return this.state === 'disposed';
+  }
+
+  /** Contatori del renderer (memoria GPU, draw call), o `undefined` se non è avviato. */
+  get renderStats(): RenderStats | undefined {
+    return this.rendererSubsystem.stats;
+  }
+
   /** Ultimo viewport misurato, o `undefined` se il canvas non ha ancora dimensioni. */
   get viewport(): Viewport | undefined {
     return this.viewportSubsystem.viewport;
@@ -223,6 +257,9 @@ export class Engine {
     try {
       await this.group.init();
     } catch (error) {
+      // `dispose()` durante l'avvio (l'utente ha lasciato la pagina): l'errore è solo una
+      // conseguenza della chiusura voluta (es. un caricamento interrotto), non un guasto.
+      if (this.isDisposed) return;
       // I sottosistemi sono già stati liberati dal gruppo; resta da chiudere il resto.
       this.dispose();
       throw error;
@@ -274,16 +311,27 @@ export class Engine {
     this.loop.invalidate();
   }
 
-  /** Ferma il loop e distrugge i sottosistemi in ordine inverso. Idempotente. */
+  /**
+   * Ferma il loop, libera i modelli in cache e distrugge i sottosistemi in ordine inverso.
+   * Idempotente.
+   *
+   * I modelli si liberano prima dei sottosistemi: il renderer (l'ultimo a chiudersi) deve
+   * essere ancora vivo quando geometrie e texture vengono tolte dalla GPU. Chi restituisce
+   * un handle dopo questo punto non provoca nulla: la cache è già vuota.
+   */
   dispose(): void {
     if (this.state === 'disposed') return;
     this.state = 'disposed';
     this.loop.dispose();
     try {
-      this.group.dispose();
+      this.assets.dispose();
     } finally {
-      this.events.emit('disposed');
-      this.events.clear();
+      try {
+        this.group.dispose();
+      } finally {
+        this.events.emit('disposed');
+        this.events.clear();
+      }
     }
   }
 

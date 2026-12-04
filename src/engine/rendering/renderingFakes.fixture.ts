@@ -10,6 +10,11 @@ export class FakeRenderer implements RendererLike {
   readonly calls: string[] = [];
   renders = 0;
   disposed = 0;
+  /** Contatori come quelli di `WebGLRenderer.info`, impostati a mano dai test. */
+  readonly info = {
+    memory: { geometries: 0, textures: 0 },
+    render: { calls: 0, triangles: 0 },
+  };
 
   render(): void {
     this.renders += 1;
