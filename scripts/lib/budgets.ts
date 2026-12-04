@@ -1,0 +1,152 @@
+import { gzipSync } from 'node:zlib';
+
+/**
+ * Verifica dei budget di peso sulla build (docs/performance.md).
+ *
+ * Il modulo lavora su una "fotografia" in memoria della cartella dist/ (percorso → byte),
+ * così la logica si testa senza toccare il disco. Lo script check-budgets.ts legge i file
+ * veri e stampa il resoconto.
+ *
+ * Cosa controlla:
+ * - per ogni pagina HTML, il JavaScript e il CSS che carica subito (gzip);
+ * - nessun singolo file JS oltre il budget dei "chunk" caricati in modo differito
+ *   (es. il motore 3D, importato dinamicamente solo nella pagina Esplora);
+ * - il peso totale della build;
+ * - nessuno script o stile inline: la CSP (`script-src 'self'`, `style-src 'self'`)
+ *   li bloccherebbe, quindi trovarli in build significa una pagina rotta in produzione.
+ */
+
+export interface PageBudget {
+  maxJsGzipKiB: number;
+  maxCssGzipKiB: number;
+}
+
+export interface Budgets {
+  pages: { default: PageBudget; overrides: ({ pathPrefix: string } & PageBudget)[] };
+  maxLazyChunkGzipKiB: number;
+  maxTotalDistMiB: number;
+  forbidInlineScripts: boolean;
+  forbidInlineStyles: boolean;
+}
+
+export type DistFiles = ReadonlyMap<string, Uint8Array>;
+
+export interface PageReport {
+  page: string;
+  jsGzipKiB: number;
+  cssGzipKiB: number;
+  budget: PageBudget;
+}
+
+export interface BudgetReport {
+  pages: PageReport[];
+  totalDistMiB: number;
+  violations: string[];
+}
+
+const KIB = 1024;
+
+function gzipKiB(bytes: Uint8Array): number {
+  return gzipSync(bytes, { level: 9 }).byteLength / KIB;
+}
+
+/** URL locali (`/_astro/x.js`) referenziati da un attributo in un tag che soddisfa `tagFilter`. */
+function referencedUrls(html: string, tag: RegExp, attribute: string): string[] {
+  const urls: string[] = [];
+  for (const match of html.matchAll(tag)) {
+    const value = new RegExp(`${attribute}="([^"]+)"`).exec(match[0])?.[1];
+    if (value?.startsWith('/')) urls.push(value);
+  }
+  return urls;
+}
+
+function budgetFor(page: string, budgets: Budgets): PageBudget {
+  const override = budgets.pages.overrides.find((o) => page.startsWith(o.pathPrefix));
+  return override ?? budgets.pages.default;
+}
+
+/** Converte `it/index.html` nel percorso URL `/it/`. */
+function pagePath(file: string): string {
+  return `/${file.replace(/index\.html$/, '')}`;
+}
+
+function isRedirectPage(html: string): boolean {
+  return /<meta http-equiv="refresh"/i.test(html);
+}
+
+export function checkBudgets(files: DistFiles, budgets: Budgets): BudgetReport {
+  const violations: string[] = [];
+  const pages: PageReport[] = [];
+  const decoder = new TextDecoder();
+  const sizeOf = (url: string): number => {
+    const bytes = files.get(url.replace(/^\//, ''));
+    if (bytes === undefined) {
+      violations.push(`Referenced file not found in dist: ${url}`);
+      return 0;
+    }
+    return gzipKiB(bytes);
+  };
+
+  for (const [file, bytes] of files) {
+    if (!file.endsWith('.html')) continue;
+    const html = decoder.decode(bytes);
+    if (isRedirectPage(html)) continue;
+    const page = pagePath(file);
+
+    const scripts = [
+      ...referencedUrls(html, /<script\b[^>]*\bsrc="[^"]+"[^>]*>/g, 'src'),
+      ...referencedUrls(html, /<link\b[^>]*rel="modulepreload"[^>]*>/g, 'href'),
+    ];
+    const styles = referencedUrls(html, /<link\b[^>]*rel="stylesheet"[^>]*>/g, 'href');
+
+    const report: PageReport = {
+      page,
+      jsGzipKiB: [...new Set(scripts)].reduce((sum, url) => sum + sizeOf(url), 0),
+      cssGzipKiB: [...new Set(styles)].reduce((sum, url) => sum + sizeOf(url), 0),
+      budget: budgetFor(page, budgets),
+    };
+    pages.push(report);
+
+    if (report.jsGzipKiB > report.budget.maxJsGzipKiB) {
+      violations.push(
+        `${page}: initial JS ${report.jsGzipKiB.toFixed(1)} KiB > ${report.budget.maxJsGzipKiB} KiB`,
+      );
+    }
+    if (report.cssGzipKiB > report.budget.maxCssGzipKiB) {
+      violations.push(
+        `${page}: CSS ${report.cssGzipKiB.toFixed(1)} KiB > ${report.budget.maxCssGzipKiB} KiB`,
+      );
+    }
+    // Script inline: <script> senza src (gli script JSON, es. JSON-LD, non sono eseguibili).
+    if (budgets.forbidInlineScripts) {
+      for (const match of html.matchAll(/<script\b([^>]*)>/g)) {
+        const attributes = match[1] ?? '';
+        if (!/\bsrc=/.test(attributes) && !/type="application\/(ld\+)?json"/.test(attributes)) {
+          violations.push(`${page}: inline <script> found (blocked by the CSP)`);
+        }
+      }
+    }
+    if (budgets.forbidInlineStyles && /<style\b|\sstyle="/.test(html)) {
+      violations.push(`${page}: inline style found (blocked by the CSP)`);
+    }
+  }
+
+  for (const [file, bytes] of files) {
+    if (!file.endsWith('.js')) continue;
+    const size = gzipKiB(bytes);
+    if (size > budgets.maxLazyChunkGzipKiB) {
+      violations.push(
+        `${file}: ${size.toFixed(1)} KiB > ${budgets.maxLazyChunkGzipKiB} KiB per chunk`,
+      );
+    }
+  }
+
+  const totalBytes = [...files.values()].reduce((sum, bytes) => sum + bytes.byteLength, 0);
+  const totalDistMiB = totalBytes / (KIB * KIB);
+  if (totalDistMiB > budgets.maxTotalDistMiB) {
+    violations.push(`dist/ total ${totalDistMiB.toFixed(2)} MiB > ${budgets.maxTotalDistMiB} MiB`);
+  }
+
+  pages.sort((a, b) => a.page.localeCompare(b.page));
+  return { pages, totalDistMiB, violations };
+}
