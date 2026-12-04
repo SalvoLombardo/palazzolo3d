@@ -20,6 +20,8 @@ export default getViteConfig({
       thresholds: {
         'src/i18n/**/*.ts': { lines: 80, functions: 80, branches: 80, statements: 80 },
         'src/engine/core/**/*.ts': { lines: 80, functions: 80, branches: 80, statements: 80 },
+        'src/engine/rendering/**/*.ts': { lines: 80, functions: 80, branches: 80, statements: 80 },
+        'src/engine/camera/**/*.ts': { lines: 80, functions: 80, branches: 80, statements: 80 },
         'src/engine/geo/**/*.ts': { lines: 80, functions: 80, branches: 80, statements: 80 },
         'src/engine/assets/**/*.ts': { lines: 80, functions: 80, branches: 80, statements: 80 },
         'src/engine/world/**/*.ts': { lines: 80, functions: 80, branches: 80, statements: 80 },

@@ -1,4 +1,17 @@
-import { browserFrameScheduler, documentVisibility } from './browser.ts';
+import { Scene, type PerspectiveCamera } from 'three';
+
+import { applyAspect, createCamera } from '../camera/createCamera.ts';
+import { createRenderer } from '../rendering/createRenderer.ts';
+import { DEFAULT_QUALITY_TIER, type QualityTier } from '../rendering/QualityTier.ts';
+import { RendererSubsystem, type RendererFactory } from '../rendering/RendererSubsystem.ts';
+import type { Viewport } from '../rendering/viewport.ts';
+import { ViewportSubsystem, type SizeObserver } from '../rendering/ViewportSubsystem.ts';
+import {
+  browserFrameScheduler,
+  documentVisibility,
+  resizeObserverSize,
+  windowDevicePixelRatio,
+} from './browser.ts';
 import { EventBus } from './EventBus.ts';
 import { RenderLoop, type FrameScheduler, type VisibilitySource } from './RenderLoop.ts';
 import type { Subsystem } from './Subsystem.ts';
@@ -8,54 +21,117 @@ import { SubsystemGroup } from './SubsystemGroup.ts';
 export interface EngineEvents {
   /** Sottosistemi pronti e primo frame richiesto. */
   ready: undefined;
+  /** Il canvas ha cambiato dimensioni (pixel CSS). */
+  resized: Viewport;
   /** Tutte le risorse sono state liberate. */
   disposed: undefined;
 }
 
+/**
+ * Tutto ciò che il motore chiede al browser. Nel browser si usano le implementazioni
+ * reali (`browser.ts`, `createRenderer.ts`); i test sostituiscono ciò che serve, così la
+ * logica del motore si verifica in Node, senza GPU.
+ */
+export interface EnginePlatform {
+  readonly scheduler: FrameScheduler;
+  readonly visibility: VisibilitySource;
+  readonly observeSize: SizeObserver;
+  readonly devicePixelRatio: () => number;
+  readonly createRenderer: RendererFactory;
+}
+
 export interface EngineOptions {
-  /** Sottosistemi in ordine di inizializzazione (vengono distrutti in ordine inverso). */
-  readonly subsystems: readonly Subsystem[];
-  /** Disegna un frame. In M1.2 sarà fornito dal sottosistema di rendering. */
-  readonly render: () => void;
-  /** Per i test; nel browser si usano `requestAnimationFrame` e `document`. */
-  readonly scheduler?: FrameScheduler;
-  readonly visibility?: VisibilitySource;
+  /** Il `<canvas>` in cui disegnare; le sue dimensioni visibili le decide il CSS. */
+  readonly canvas: HTMLCanvasElement;
+  readonly quality?: QualityTier;
+  /**
+   * Sottosistemi aggiuntivi, inizializzati dopo quelli di base (renderer, viewport) e
+   * distrutti prima. Temporaneo: camera, input e mondo diventeranno sottosistemi interni
+   * nelle prossime tappe.
+   */
+  readonly subsystems?: readonly Subsystem[];
+  readonly platform?: Partial<EnginePlatform>;
 }
 
 type EngineState = 'created' | 'initializing' | 'running' | 'disposed';
 
+function browserPlatform(): EnginePlatform {
+  return {
+    scheduler: browserFrameScheduler(),
+    visibility: documentVisibility(),
+    observeSize: resizeObserverSize(),
+    devicePixelRatio: windowDevicePixelRatio(),
+    createRenderer,
+  };
+}
+
 /**
- * Il punto d'ingresso del motore: possiede i sottosistemi, il render loop e il bus di
- * eventi, e ne orchestra il ciclo di vita.
+ * Il punto d'ingresso del motore: possiede scena, camera, sottosistemi, render loop e bus
+ * di eventi, e ne orchestra il ciclo di vita.
  *
- *   const engine = new Engine({ subsystems, render });
+ *   const engine = new Engine({ canvas });
  *   engine.events.on('ready', () => …);
  *   await engine.init();
  *   …
  *   engine.dispose();   // obbligatorio quando la vista 3D viene chiusa
- *
- * In M1.1 riceve sottosistemi e funzione di rendering dall'esterno; dalle tappe
- * successive creerà da sé renderer, camera e input a partire da canvas e descrittore
- * del mondo (docs/architecture.md#53-avvio-della-pagina-esplora).
  */
 export class Engine {
   readonly events = new EventBus<EngineEvents>();
+  /**
+   * Radice del grafo della scena: l'albero di tutti gli oggetti 3D. Vedi
+   * docs/glossary-3d.md#scene-graph. Esposta per i livelli del mondo e per i test;
+   * `app/` non la manipola direttamente.
+   */
+  readonly scene = new Scene();
+  readonly camera: PerspectiveCamera = createCamera();
+  readonly quality: QualityTier;
+
+  private readonly rendererSubsystem: RendererSubsystem;
+  private readonly viewportSubsystem: ViewportSubsystem;
   private readonly group: SubsystemGroup;
   private readonly loop: RenderLoop;
   private state: EngineState = 'created';
 
   constructor(options: EngineOptions) {
-    this.group = new SubsystemGroup(options.subsystems);
+    const platform: EnginePlatform = { ...browserPlatform(), ...options.platform };
+    this.quality = options.quality ?? DEFAULT_QUALITY_TIER;
+
+    this.rendererSubsystem = new RendererSubsystem({
+      canvas: options.canvas,
+      tier: this.quality,
+      createRenderer: platform.createRenderer,
+    });
+    this.viewportSubsystem = new ViewportSubsystem({
+      element: options.canvas,
+      tier: this.quality,
+      observeSize: platform.observeSize,
+      devicePixelRatio: platform.devicePixelRatio,
+      onChange: this.handleViewportChange,
+    });
+    // L'ordine conta: il renderer deve esistere prima che il viewport gli applichi le
+    // dimensioni; alla chiusura il renderer sarà l'ultimo a essere distrutto.
+    this.group = new SubsystemGroup([
+      this.rendererSubsystem,
+      this.viewportSubsystem,
+      ...(options.subsystems ?? []),
+    ]);
     this.loop = new RenderLoop({
-      scheduler: options.scheduler ?? browserFrameScheduler(),
-      visibility: options.visibility ?? documentVisibility(),
+      scheduler: platform.scheduler,
+      visibility: platform.visibility,
       update: (dtSeconds) => this.group.update(dtSeconds),
-      render: options.render,
+      render: () => {
+        this.rendererSubsystem.render(this.scene, this.camera);
+      },
     });
   }
 
   get isRunning(): boolean {
     return this.state === 'running';
+  }
+
+  /** Ultimo viewport misurato, o `undefined` se il canvas non ha ancora dimensioni. */
+  get viewport(): Viewport | undefined {
+    return this.viewportSubsystem.viewport;
   }
 
   async init(): Promise<void> {
@@ -95,4 +171,13 @@ export class Engine {
       this.events.clear();
     }
   }
+
+  private readonly handleViewportChange = (viewport: Viewport): void => {
+    this.rendererSubsystem.applyViewport(viewport);
+    applyAspect(this.camera, viewport.aspect);
+    // Dopo un ridimensionamento il contenuto del canvas va ridisegnato: il browser
+    // svuota il canvas quando cambiano i suoi attributi width/height.
+    this.invalidate();
+    this.events.emit('resized', viewport);
+  };
 }
