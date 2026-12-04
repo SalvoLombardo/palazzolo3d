@@ -157,6 +157,93 @@ describe('CameraControlsSubsystem', () => {
     expect(frames).toBeLessThan(1000);
   });
 
+  describe('discrete actions (keyboard, buttons)', () => {
+    /** Azimut in gradi della camera attorno al bersaglio, misurato nel piano del suolo. */
+    function azimuthDeg(view: CameraView | undefined): number {
+      if (view === undefined) throw new Error('no view');
+      const offset = vec(view.position).sub(vec(view.target));
+      return (Math.atan2(offset.x, offset.z) * 180) / Math.PI;
+    }
+
+    it('orbits left and right by a fixed step at the same distance', () => {
+      const { subsystem } = create();
+      const before = subsystem.view;
+
+      subsystem.perform({ type: 'orbit', direction: 'left' });
+      const left = subsystem.view;
+      subsystem.perform({ type: 'orbit', direction: 'right' });
+      subsystem.perform({ type: 'orbit', direction: 'right' });
+      const right = subsystem.view;
+
+      expect(azimuthDeg(left) - azimuthDeg(before)).toBeCloseTo(-8);
+      expect(azimuthDeg(right) - azimuthDeg(before)).toBeCloseTo(8);
+      expect(distance(right)).toBeCloseTo(distance(before));
+    });
+
+    it('orbits up (towards a view from above) and down, within the polar limit', () => {
+      const { subsystem } = create();
+      const before = polarDeg(subsystem.view);
+
+      subsystem.perform({ type: 'orbit', direction: 'up' });
+      expect(polarDeg(subsystem.view)).toBeCloseTo(before - 8);
+
+      for (let step = 0; step < 30; step += 1)
+        subsystem.perform({ type: 'orbit', direction: 'down' });
+      expect(polarDeg(subsystem.view)).toBeCloseTo(80);
+    });
+
+    it('zooms by 20% per step, within the distance limits', () => {
+      const { subsystem } = create();
+      const before = distance(subsystem.view);
+
+      subsystem.perform({ type: 'zoom', direction: 'in' });
+      expect(distance(subsystem.view)).toBeCloseTo(before / 1.2);
+
+      for (let step = 0; step < 30; step += 1)
+        subsystem.perform({ type: 'zoom', direction: 'out' });
+      expect(distance(subsystem.view)).toBeCloseTo(100);
+    });
+
+    it('pans forward along the ground in the viewing direction', () => {
+      // Camera a sud del bersaglio (z = +40) che guarda verso nord: avanti = verso −Z.
+      const { subsystem } = create();
+
+      subsystem.perform({ type: 'pan', direction: 'forward' });
+      const forward = subsystem.view?.target ?? [0, 0, 0];
+      expect(forward[2]).toBeLessThan(0);
+      expect(forward[1]).toBeCloseTo(0);
+      expect(forward[0]).toBeCloseTo(0);
+
+      subsystem.perform({ type: 'pan', direction: 'right' });
+      expect(subsystem.view?.target[0]).toBeGreaterThan(0);
+    });
+
+    it('stops a running transition and requests a frame', () => {
+      const { invalidate, subsystem } = create({ smoothMotion: true });
+      subsystem.goTo({ position: [30, 20, 0], target: [5, 0, -5] });
+      invalidate.mockClear();
+
+      subsystem.perform({ type: 'zoom', direction: 'in' });
+      for (let frame = 0; frame < 200 && subsystem.update(0.016); frame += 1);
+
+      expect(subsystem.view?.target[2]).toBeGreaterThan(-1);
+      expect(invalidate).toHaveBeenCalled();
+    });
+
+    it('fails explicitly before init', () => {
+      const subsystem = new CameraControlsSubsystem({
+        camera: new PerspectiveCamera(),
+        element: asHtmlElement(new FakeControlElement()),
+        setup,
+        smoothMotion: () => false,
+        invalidate: () => undefined,
+      });
+      expect(() => {
+        subsystem.perform({ type: 'zoom', direction: 'in' });
+      }).toThrow('not initialized');
+    });
+  });
+
   it('removes every listener and restores touch scrolling on dispose', () => {
     const { element, subsystem } = create();
     expect(element.listenerCount).toBeGreaterThan(0);

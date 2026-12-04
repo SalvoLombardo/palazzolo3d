@@ -3,6 +3,7 @@ import { Scene, type PerspectiveCamera } from 'three';
 import type { CameraSetup, CameraView } from '../camera/cameraView.ts';
 import { CameraControlsSubsystem, type GoToOptions } from '../camera/CameraControlsSubsystem.ts';
 import { applyAspect, createCamera } from '../camera/createCamera.ts';
+import type { CameraAction } from '../input/actions.ts';
 import { createRenderer } from '../rendering/createRenderer.ts';
 import { DEFAULT_QUALITY_TIER, type QualityTier } from '../rendering/QualityTier.ts';
 import { RendererSubsystem, type RendererFactory } from '../rendering/RendererSubsystem.ts';
@@ -252,6 +253,20 @@ export class Engine {
       throw new Error(`Engine.goTo() called in state "${this.state}"`);
     }
     this.cameraControls.goTo(view, options);
+  }
+
+  /**
+   * Esegue un'azione della camera (ruotare, spostarsi, zoom) prodotta da tastiera o
+   * interfaccia: vedi `input/actions.ts` e `input/keyboard.ts`.
+   */
+  perform(action: CameraAction): void {
+    if (this.cameraControls === undefined) {
+      throw new Error('Engine.perform() requires the "camera" option');
+    }
+    if (this.state !== 'running') {
+      throw new Error(`Engine.perform() called in state "${this.state}"`);
+    }
+    this.cameraControls.perform(action);
   }
 
   /** Chiede di ridisegnare la scena al prossimo frame (rendering on demand). */
