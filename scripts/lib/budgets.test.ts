@@ -10,6 +10,7 @@ const budgets: Budgets = {
     overrides: [{ pathPrefix: '/it/esplora/', maxJsGzipKiB: 50, maxCssGzipKiB: 1 }],
   },
   maxLazyChunkGzipKiB: 40,
+  forbiddenInitialJs: [{ marker: '__THREE__', name: 'Three.js' }],
   maxTotalDistMiB: 1,
   forbidInlineScripts: true,
   forbidInlineStyles: true,
@@ -59,6 +60,30 @@ describe('checkBudgets', () => {
       ['_astro/viewer.js', incompressible(5)],
     ]);
     expect(checkBudgets(files, budgets).violations).toEqual([]);
+  });
+
+  it('flags a forbidden library in the initial JavaScript of a page', () => {
+    const files = new Map([
+      ['it/index.html', page('<script type="module" src="/_astro/boot.js"></script>')],
+      ['_astro/boot.js', text('window.__THREE__="187";')],
+    ]);
+    expect(checkBudgets(files, budgets).violations).toEqual([
+      '/it/: initial JS /_astro/boot.js contains Three.js (load it lazily)',
+    ]);
+  });
+
+  it('allows a forbidden library in lazily loaded chunks and lists every chunk', () => {
+    const files = new Map([
+      ['it/index.html', page('<script type="module" src="/_astro/boot.js"></script>')],
+      ['_astro/boot.js', text('import("./viewer.js")')],
+      ['_astro/viewer.js', text('window.__THREE__="187";')],
+    ]);
+    const report = checkBudgets(files, budgets);
+    expect(report.violations).toEqual([]);
+    expect(report.chunks.map((chunk) => chunk.file).sort()).toEqual([
+      '_astro/boot.js',
+      '_astro/viewer.js',
+    ]);
   });
 
   it('flags lazy chunks over the per-chunk budget', () => {

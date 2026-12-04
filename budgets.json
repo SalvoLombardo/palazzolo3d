@@ -5,6 +5,7 @@
     "overrides": []
   },
   "maxLazyChunkGzipKiB": 250,
+  "forbiddenInitialJs": [{ "marker": "__THREE__", "name": "Three.js" }],
   "maxTotalDistMiB": 25,
   "forbidInlineScripts": true,
   "forbidInlineStyles": true
