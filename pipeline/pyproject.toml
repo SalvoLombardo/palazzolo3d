@@ -1,0 +1,66 @@
+[project]
+name = "palazzolo-pipeline"
+version = "0.1.0"
+description = "Data pipeline for Palazzolo Acreide 3D: OpenStreetMap + DEM to glTF"
+readme = "README.md"
+license = "EUPL-1.2"
+requires-python = ">=3.14,<3.15"
+# Nessuna dipendenza di runtime finché non servono davvero (principio delle dipendenze
+# minime, docs/security.md): pyproj, rasterio, shapely, numpy, trimesh arriveranno
+# con M2-M3, ciascuna motivata nella PR che la introduce.
+dependencies = []
+
+[project.scripts]
+palazzolo-pipeline = "palazzolo_pipeline.cli:main"
+
+[dependency-groups]
+dev = [
+  "mypy==2.4.1",
+  "pip-audit==2.10.1",
+  "pytest==9.2.0",
+  "ruff==0.17.6",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+
+# --- Lint e formattazione -------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = [
+  "E", "W",   # pycodestyle
+  "F",        # pyflakes
+  "I",        # ordinamento degli import
+  "B",        # bugbear: errori frequenti
+  "UP",       # sintassi moderna
+  "SIM",      # semplificazioni
+  "N",        # naming PEP 8
+  "RUF",      # regole specifiche di ruff
+  "PTH",      # pathlib invece di os.path
+  "S",        # bandit: problemi di sicurezza
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Nei test `assert` è lo strumento giusto.
+"tests/**" = ["S101"]
+
+# --- Tipi ------------------------------------------------------------------------------
+[tool.mypy]
+strict = true
+python_version = "3.14"
+warn_unreachable = true
+
+# --- Test ------------------------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers", "--strict-config", "-ra", "-m", "not network"]
+markers = [
+  "network: test che accedono a servizi esterni (esclusi di default, vedi docs/testing.md)",
+]

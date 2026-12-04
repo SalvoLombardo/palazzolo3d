@@ -29,6 +29,8 @@ export default defineConfig(
       'playwright-report/**',
       'test-results/**',
       'node_modules/**',
+      // Progetto Python: ha i suoi strumenti (ruff, mypy), e .venv contiene codice di terzi.
+      'pipeline/**',
     ],
   },
 
