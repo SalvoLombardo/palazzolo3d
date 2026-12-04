@@ -1,0 +1,64 @@
+---
+/**
+ * Struttura comune a tutte le pagine HTML: lingua del documento, metadati,
+ * link "Salta al contenuto", intestazione con selettore di lingua, piè di pagina.
+ * I landmark (header/main/footer) servono a chi naviga con un lettore di schermo
+ * (docs/accessibility.md, "Interfaccia e contenuti").
+ */
+import LanguageSwitcher from '../components/LanguageSwitcher.astro';
+import { useTranslations, type Locale } from '../i18n';
+import '../styles/global.css';
+
+interface Props {
+  locale: Locale;
+  /** Titolo specifico della pagina; il nome del sito viene aggiunto automaticamente. */
+  title?: string;
+  description?: string;
+  /** Percorso della stessa pagina in ogni lingua, per il selettore e per hreflang. */
+  alternates: Record<Locale, string>;
+}
+
+const { locale, title, description, alternates } = Astro.props;
+const t = useTranslations(locale);
+const siteName = t('site.name');
+const fullTitle = title === undefined || title === siteName ? siteName : `${title} · ${siteName}`;
+const metaDescription = description ?? t('site.description');
+const sourceUrl = 'https://github.com/SalvoLombardo/palazzolo3d';
+---
+
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={metaDescription} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {
+      // hreflang: indica ai motori di ricerca le versioni della pagina nelle altre lingue.
+      // Gli URL assoluti arriveranno quando sarà definito il dominio (opzione `site`, M0.5).
+      Object.entries(alternates).map(([lang, href]) => (
+        <link rel="alternate" hreflang={lang} href={href} />
+      ))
+    }
+  </head>
+  <body>
+    <a class="skip-link" href="#main">
+      {t('a11y.skipToContent')}
+    </a>
+    <header class="site-header">
+      <p class="site-name">
+        <a href={alternates[locale]}>{siteName}</a>
+      </p>
+      <LanguageSwitcher current={locale} alternates={alternates} />
+    </header>
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <p>
+        {t('footer.license')} <a href={sourceUrl}>{t('footer.source')}</a>
+      </p>
+    </footer>
+  </body>
+</html>

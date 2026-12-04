@@ -1,0 +1,34 @@
+---
+/**
+ * Selettore di lingua: semplici link (niente JavaScript, niente <select> che cambia
+ * pagina da solo). Ogni link è marcato con la lingua di destinazione (`lang`, `hreflang`),
+ * così un lettore di schermo pronuncia "English" con la pronuncia inglese.
+ */
+import { LOCALES, useTranslations, type Locale } from '../i18n';
+
+interface Props {
+  current: Locale;
+  alternates: Record<Locale, string>;
+}
+
+const { current, alternates } = Astro.props;
+const t = useTranslations(current);
+---
+
+<nav class="language-switcher" aria-label={t('nav.language')}>
+  <ul>
+    {LOCALES.map((locale) => (
+      <li>
+        {locale === current ? (
+          <span aria-current="page" lang={locale}>
+            {useTranslations(locale)('nav.languageName')}
+          </span>
+        ) : (
+          <a href={alternates[locale]} hreflang={locale} lang={locale}>
+            {useTranslations(locale)('nav.languageName')}
+          </a>
+        )}
+      </li>
+    ))}
+  </ul>
+</nav>

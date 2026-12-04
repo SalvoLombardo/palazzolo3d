@@ -18,7 +18,22 @@ Prima tappa: ricerca e documentazione, prima di scrivere codice applicativo. Nes
 - Approvati tutti gli ADR (0001–0006), licenza **EUPL-1.2** per il codice, repository **pubblico**: <https://github.com/SalvoLombardo/palazzolo3d>.
 - Verificando le versioni per lo scaffold sono emerse due sorprese, annotate in ADR-0001:
   - **TypeScript 7** (il compilatore nativo) è uscito, ma `typescript-eslint` e `@astrojs/check` supportano solo fino alla 6.0: restiamo su TypeScript 6.0 finché l'ecosistema non si adegua.
-  - `eslint-plugin-astro` richiede Node ≥ 24.16: Node fissato a **24.23** in `.nvmrc` (installato con nvm, senza toccare la versione predefinita del sistema).
+  - Node: avevo indicato la 24 come LTS, ma a dicembre 2026 la LTS attiva è la **26** (la 24 è in manutenzione). Me ne sono accorto perché l’immagine Docker di Playwright usa Node 26 e `engine-strict` ha bloccato l’installazione. Node fissato a **26.14** in `.nvmrc` (installato con nvm, senza toccare la versione predefinita del sistema).
+
+### 2026-12-04 — M0.2 Progetto web
+
+- **Astro 7** con output statico e rotte per lingua (`/it/`, `/en/`); la radice porta a `/it/`.
+- Lingue definite in un solo punto (`src/i18n/locales.ts`), usato anche dalla configurazione di Astro. Dizionari dell'interfaccia controllati dal compilatore: se manca una traduzione inglese, la build fallisce.
+- **ESLint** con le regole di progetto: confini tra motore, applicazione e pagine; divieto di `innerHTML` e simili. Un test verifica che queste regole scattino davvero, perché una regola d'architettura non testata rischia di smettere di funzionare senza che nessuno se ne accorga.
+- **Vitest** (33 test), **Playwright** (e2e su desktop e smartphone emulato, axe senza violazioni), **regressione visiva in Docker**.
+- Problemi incontrati:
+  - `eslint-plugin-jsx-a11y` non supporta ancora ESLint 10: usato il fork ufficiale della community `eslint-plugin-jsx-a11y-x`, che `eslint-plugin-astro` riconosce;
+  - il parser di Astro per ESLint non supporta il "project service" di typescript-eslint e nei template non conosce i tipi degli elementi JSX: nei `.astro` disattivate le sole regole `no-unsafe-*` (la logica va nei `.ts`);
+  - Node 24 → 26 (vedi sopra).
+
+Primo riscontro visivo, generato dal test di regressione nel container Docker:
+
+![Home provvisoria in italiano](img/m0/home-it.png)
 
 ## Cose emerse dalla ricerca che hanno cambiato il piano
 

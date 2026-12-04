@@ -1,0 +1,52 @@
+{
+  "name": "palazzolo3d",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Interactive 3D exploration of Palazzolo Acreide in the browser",
+  "license": "EUPL-1.2",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SalvoLombardo/palazzolo3d.git"
+  },
+  "engines": {
+    "node": ">=26.3.0 <27"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "typecheck": "astro check",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:e2e": "astro build && playwright test --project=e2e-desktop --project=e2e-mobile",
+    "test:visual": "bash scripts/test-visual.sh",
+    "test:visual:update": "bash scripts/test-visual.sh --update-snapshots",
+    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run test:e2e"
+  },
+  "dependencies": {
+    "astro": "7.4.14"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@axe-core/playwright": "4.14.1",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.2",
+    "@types/node": "26.6.11",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "eslint-plugin-astro": "3.2.3",
+    "eslint-plugin-jsx-a11y-x": "0.2.1",
+    "globals": "17.15.0",
+    "prettier": "3.10.2",
+    "prettier-plugin-astro": "1.1.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}

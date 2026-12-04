@@ -49,7 +49,7 @@ Nota: sarà il Comune (o il soggetto erogatore) a pubblicare la dichiarazione uf
 
 ### Automatica (CI)
 
-- axe-core su tutte le pagine (Playwright), zero violazioni `serious`/`critical`.
+- axe-core su tutte le pagine (Playwright), zero violazioni WCAG A/AA rilevabili.
 - Lighthouse accessibilità ≥ 0,95 (pagine non-3D: 1,0).
 - `content:check`: alt delle immagini, lingue complete.
 - Lint: regole per JSX/HTML accessibile dove applicabili (`eslint-plugin-astro` + regole a11y).

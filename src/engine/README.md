@@ -1,0 +1,15 @@
+# `src/engine/` — il motore 3D
+
+Rendering, camera, input, caricamento degli asset e gestione del mondo, costruiti su Three.js. **Non sa nulla di Palazzolo**: riceve una descrizione del mondo già validata e la mette in scena.
+
+## Regole
+
+- Importa solo `three` (e `three/addons/...`) e i propri moduli. Mai `app/`, `content/`, `pages/`, `i18n/` o Astro (lo verifica il lint).
+- Chi usa il motore lo fa **solo** tramite [`index.ts`](index.ts), la sua API pubblica.
+- Nessun testo visibile all'utente: le etichette arrivano già tradotte da `app/`.
+- Ogni sottosistema ha un ciclo di vita esplicito (`init` → `update(dt)` → `dispose`) e libera tutte le risorse GPU che crea (vedi [glossario: dispose](../../docs/glossary-3d.md#dispose)).
+- Il `WebGLRenderer` si crea solo in `rendering/createRenderer.ts` ([ADR-0002](../../docs/adr/0002-renderer-webgl2-con-percorso-webgpu.md)).
+
+## Sottocartelle previste
+
+Verranno create man mano nella roadmap (M1–M4): `core/`, `rendering/`, `camera/`, `input/`, `assets/`, `world/`, `procedural/`, `picking/`, `geo/`, `debug/`. Responsabilità di ciascuna: [architettura §5.1](../../docs/architecture.md#51-moduli-e-responsabilità).
