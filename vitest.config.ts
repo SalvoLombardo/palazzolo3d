@@ -12,12 +12,14 @@ export default getViteConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts', 'scripts/**/*.ts'],
-      exclude: ['**/*.test.ts', '**/*.d.ts'],
+      // I file `*.fixture.ts` sono finti usati dai test, non codice da coprire.
+      exclude: ['**/*.test.ts', '**/*.fixture.ts', '**/*.d.ts'],
       reporter: ['text', 'html', 'json-summary'],
-      // Soglie solo sui moduli di logica (docs/testing.md §1): coordinate, contenuti,
-      // asset, mondo e i18n. Il codice di sola presentazione non ha soglia.
+      // Soglie solo sui moduli di logica (docs/testing.md §1): nucleo del motore,
+      // coordinate, contenuti, asset, mondo e i18n. Il codice di sola presentazione non ha soglia.
       thresholds: {
         'src/i18n/**/*.ts': { lines: 80, functions: 80, branches: 80, statements: 80 },
+        'src/engine/core/**/*.ts': { lines: 80, functions: 80, branches: 80, statements: 80 },
         'src/engine/geo/**/*.ts': { lines: 80, functions: 80, branches: 80, statements: 80 },
         'src/engine/assets/**/*.ts': { lines: 80, functions: 80, branches: 80, statements: 80 },
         'src/engine/world/**/*.ts': { lines: 80, functions: 80, branches: 80, statements: 80 },
