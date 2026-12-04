@@ -1,0 +1,62 @@
+# Aggiornamenti automatici delle dipendenze: Dependabot apre una PR, la CI la verifica,
+# la revisione umana decide. Motivazione: docs/security.md#supply-chain.
+#
+# - cooldown: una nuova versione viene proposta solo dopo alcuni giorni dalla
+#   pubblicazione. Molti attacchi alla supply chain (pacchetti compromessi) vengono
+#   scoperti e ritirati entro pochi giorni: aspettare riduce il rischio di installarli.
+# - aggiornamenti raggruppati per ridurre il rumore; le patch di sicurezza arrivano
+#   comunque subito (security updates, abilitati nelle impostazioni del repository).
+# - @playwright/test: quando cambia versione va aggiornata a mano anche l'immagine Docker
+#   in .github/workflows/ci.yml (lo segnala tests/unit/ci-consistency.test.ts) e vanno
+#   rigenerate in Docker le immagini di riferimento visive (docs/testing.md).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      npm-dev-minor-patch:
+        dependency-type: development
+        update-types: [minor, patch]
+        exclude-patterns: ['@playwright/test', 'playwright']
+      npm-prod-minor-patch:
+        dependency-type: production
+        update-types: [minor, patch]
+
+  - package-ecosystem: uv
+    directory: /pipeline
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      python-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions:
+        patterns: ['*']

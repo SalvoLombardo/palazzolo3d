@@ -45,6 +45,8 @@ flowchart TB
 
 **Accessibilità automatica**: `@axe-core/playwright` su ogni pagina, **zero violazioni** dei criteri WCAG 2.0/2.1/2.2 A e AA rilevabili automaticamente (`tests/e2e/accessibility.spec.ts`). axe copre solo una parte dei criteri WCAG: il resto è nella checklist manuale di [accessibility.md](accessibility.md).
 
+**Server di test con gli header di produzione**: Playwright non usa `astro preview` ma `scripts/serve-dist.ts`, un piccolo server Node senza dipendenze che serve `dist/` sulla porta **4329** applicando le regole di `public/_headers` (interpretate da `scripts/lib/headers-file.ts`, lo stesso formato che legge Cloudflare). Così CSP e header di sicurezza si verificano in locale e in CI esattamente come in produzione (`tests/e2e/security-headers.spec.ts`, incluso uno script inline iniettato che la CSP deve bloccare). `reuseExistingServer: false`: un server dimenticato acceso su quella porta non può falsare i test.
+
 **Hook di test**: in modalità test (`?test`) il viewer espone un oggetto di sola lettura `window.__palazzolo3dTest` con stato e statistiche (inquadratura corrente, `renderer.info`). Non è incluso nella build di produzione (verificato da un test sul bundle).
 
 ## 3. Regressione visiva
@@ -60,8 +62,28 @@ Obiettivo: accorgersi automaticamente se una modifica cambia l'aspetto della sce
 
 ## 4. Budget e qualità della pagina
 
-- **Script di budget** (`scripts/check-budgets.ts`): pesi compressi (gzip/brotli) dei bundle JS/CSS per pagina, peso degli asset per zona, triangoli e texture dei GLB. Soglie in `budgets.json`, derivate da [performance.md](performance.md). Fallisce la CI se superate.
-- **Lighthouse CI** sulla build statica: accessibilità ≥ 0,95 su tutte le pagine (= 1,0 sulle pagine non-3D), best practices ≥ 0,95, prestazioni ≥ 0,9 sulle pagine non-3D. Sulla pagina Esplora si verificano peso e tempi del guscio (FCP/LCP), non gli FPS.
+- **Script di budget** (`scripts/check-budgets.ts`, logica in `scripts/lib/budgets.ts`): peso gzip di JS e CSS caricati da ogni pagina HTML, peso dei chunk caricati a richiesta, peso totale di `dist/`, divieto di script e stili inline (romperebbero la CSP). Soglie in `budgets.json`, derivate da [performance.md](performance.md). Fallisce la CI se superate. Da M2/M3 si aggiungono peso degli asset per zona, triangoli e texture dei GLB.
+- **Lighthouse CI** (`lighthouserc.json`) sulla build statica: accessibilità = 1,0 sulle pagine non-3D, best practices ≥ 0,95, prestazioni ≥ 0,9 (bloccanti); SEO solo come avviso finché il sito non ha un dominio definitivo (gli `hreflang` richiedono URL assoluti). Sulla pagina Esplora si verificheranno peso e tempi del guscio (FCP/LCP), non gli FPS. I report restano artefatti della CI: nessun caricamento su server pubblici di terzi.
+- **Link della documentazione** (`scripts/check-links.ts`): ogni link relativo nei file Markdown versionati deve puntare a un file e a un'ancora esistenti.
+- **Coerenza della configurazione** (`tests/unit/ci-consistency.test.ts`): versione dell'immagine Playwright della CI = versione di `@playwright/test`; tutte le Actions fissate a SHA; `.nvmrc` dentro il range `engines`; template della PR identico alla checklist di [contributing.md](contributing.md#checklist-di-self-review).
+
+<a id="ci"></a>
+
+## Integrazione continua (GitHub Actions)
+
+`.github/workflows/ci.yml` gira su ogni pull request e su ogni push su `main`. I job sono indipendenti e paralleli:
+
+| Job | Runner | Cosa verifica |
+|---|---|---|
+| `web` | ubuntu-24.04 | Prettier, ESLint, typecheck, Vitest con copertura, build, budget, link |
+| `pipeline` | ubuntu-24.04 | ruff (lint e formattazione), mypy strict, pytest |
+| `e2e` | **ubuntu-24.04-arm**, container Playwright fissato per digest | e2e desktop e mobile, axe, header, **regressione visiva** |
+| `lighthouse` | ubuntu-24.04 | Lighthouse CI sulle pagine statiche |
+| `security` | ubuntu-24.04 | `npm audit --audit-level=high`, `pip-audit`, zizmor sui workflow |
+
+Perché il job `e2e` gira su arm64: le immagini di riferimento visive sono generate in Docker su un Mac Apple Silicon, quindi in Linux arm64. La stessa immagine Docker su un'architettura diversa può produrre differenze di pochi pixel nel rendering dei font; usando la stessa architettura i confronti sono esatti. Se in futuro le immagini di riferimento si rigenereranno in CI, si potrà tornare a x86.
+
+Verifica una tantum del job `security` (M0.4.3, 2026-12-04): in un progetto di prova con `lodash@4.17.20` (vulnerabilità nota di gravità alta) `npm audit --audit-level=high` termina con codice 1, quindi il job fallisce.
 
 <a id="pipeline-python"></a>
 
@@ -79,15 +101,17 @@ Obiettivo: accorgersi automaticamente se una modifica cambia l'aspetto della sce
 
 A ogni milestone, protocollo di [performance.md](performance.md#protocollo-di-misura-su-dispositivo) e checklist di [accessibility.md](accessibility.md#checklist-di-verifica-manuale). Risultati nel devlog.
 
-## Comandi (previsti da M0)
+## Comandi
 
 | Comando | Cosa esegue |
 |---|---|
 | `npm test` | Vitest (unit) |
-| `npm run test:e2e` | Playwright e2e + axe (locale) |
+| `npm run test:coverage` | Vitest con soglie di copertura |
+| `npm run test:e2e` | Build + Playwright e2e + axe + header (locale) |
 | `npm run test:visual` | Regressione visiva in Docker |
 | `npm run test:visual:update` | Rigenera le immagini di riferimento in Docker |
-| `npm run check:budgets` | Script di budget sulla build |
-| `npm run content:check` | Validazione dei contenuti |
+| `npm run check:budgets` | Script di budget sulla build (`dist/` deve esistere) |
+| `npm run check:links` | Link relativi nella documentazione Markdown |
+| `npm run content:check` | Validazione dei contenuti (da M4.1) |
 | `uv run pytest` (in `pipeline/`) | Test della pipeline |
 | `npm run verify` | Tutto ciò che fa la CI, in locale (prima di aprire una PR) |

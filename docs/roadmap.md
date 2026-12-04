@@ -55,15 +55,15 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | M0.3.1 ✅ | Progetto `pipeline/` con uv, Python 3.14, ruff, mypy strict, pytest | `uv run palazzolo-pipeline --help` funziona | `uv run pytest` verde; `ruff check`, `mypy` puliti |
 | M0.3.2 ✅ | Struttura comandi (`fetch`, `build`, `validate`) e configurazione da file | Comandi presenti, senza logica | Test della CLI (parsing argomenti) |
 
-### M0.4 CI e sicurezza della supply chain
+### M0.4 CI e sicurezza della supply chain (in corso: manca M0.4.6)
 
 | # | Sottotappa | Completamento verificabile | Test |
 |---|---|---|---|
-| M0.4.1 | Workflow CI: lint, typecheck, unit TS e Python, build; Actions fissate a SHA; `permissions: contents: read` | CI verde su una PR | La CI stessa |
-| M0.4.2 | Job e2e nel container Playwright | Report Playwright come artefatto | — |
-| M0.4.3 | Dependabot (npm, uv/pip, github-actions), `npm audit`, `pip-audit`, zizmor, controllo link Markdown | Job "security" verde | Una dipendenza vulnerabile di prova fa fallire il job (verificato una volta, documentato) |
-| M0.4.4 | Script di budget (peso bundle e asset) + Lighthouse CI sulle pagine statiche | Report nel log CI; soglie in `budgets.json` | Il superamento di una soglia fa fallire la CI (test dello script) |
-| M0.4.5 | File `_headers` con CSP e header di sicurezza; CSP compatibile con Astro (nessuno script inline) | `dist/_headers` presente e valido | Test e2e: nessuna violazione CSP in console (server locale che applica gli header) |
+| M0.4.1 ✅ | Workflow CI: lint, typecheck, unit TS e Python, build; Actions fissate a SHA; `permissions: contents: read` | CI verde su una PR | La CI stessa |
+| M0.4.2 ✅ | Job e2e nel container Playwright | Report Playwright come artefatto | — |
+| M0.4.3 ✅ | Dependabot (npm, uv/pip, github-actions), `npm audit`, `pip-audit`, zizmor, controllo link Markdown | Job "security" verde | Una dipendenza vulnerabile di prova fa fallire il job (verificato una volta, documentato) |
+| M0.4.4 ✅ | Script di budget (peso bundle e asset) + Lighthouse CI sulle pagine statiche | Report nel log CI; soglie in `budgets.json` | Il superamento di una soglia fa fallire la CI (test dello script) |
+| M0.4.5 ✅ | File `_headers` con CSP e header di sicurezza; CSP compatibile con Astro (nessuno script inline) | `dist/_headers` presente e valido | Test e2e: nessuna violazione CSP in console (server locale che applica gli header) |
 | M0.4.6 🔴 | Protezione di `main`, secret scanning e push protection | Impostazioni attive su GitHub (azione tua o con `gh` dopo approvazione) | — |
 
 ### M0.5 Hosting e anteprime (ADR-0005 approvato; 🔴 serve la creazione dell’account Cloudflare)

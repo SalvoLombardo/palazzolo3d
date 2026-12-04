@@ -1,0 +1,11 @@
+{
+  "$comment": "Budget verificati da scripts/check-budgets.ts sulla build (dist/). Valori e motivazioni in docs/performance.md: ogni modifica va motivata lì. Le dimensioni sono compresse con gzip, in KiB (1 KiB = 1024 byte).",
+  "pages": {
+    "default": { "maxJsGzipKiB": 30, "maxCssGzipKiB": 20 },
+    "overrides": []
+  },
+  "maxLazyChunkGzipKiB": 250,
+  "maxTotalDistMiB": 25,
+  "forbidInlineScripts": true,
+  "forbidInlineStyles": true
+}
