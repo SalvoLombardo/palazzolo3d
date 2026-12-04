@@ -41,4 +41,4 @@ Esperienza web 3D (Three.js + TypeScript, guscio Astro statico, pipeline dati Py
 
 ## Comandi
 
-`nvm use` · `npm run dev` · `npm test` · `npm run test:e2e` · `npm run test:visual` (Docker) · `npm run lint` · `npm run typecheck` · `npm run verify` · in `pipeline/`: `uv run pytest`, `uv run ruff check .`, `uv run mypy palazzolo_pipeline tests`, `uv run palazzolo-pipeline …` · in arrivo: `npm run check:budgets` (M0.4), `npm run content:check` (M4.1)
+`nvm use` · `npm run dev` · `npm test` · `npm run test:e2e` · `npm run test:visual` (Docker) · `npm run lint` · `npm run typecheck` · `npm run verify` · in `pipeline/`: `uv run pytest`, `uv run ruff check .`, `uv run mypy palazzolo_pipeline tests`, `uv run palazzolo-pipeline …` · `npm run check:budgets` · `npm run check:links` · in arrivo: `npm run content:check` (M4.1)

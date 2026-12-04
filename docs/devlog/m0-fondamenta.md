@@ -42,6 +42,15 @@ Primo riscontro visivo, generato dal test di regressione nel container Docker:
 - CLI con `argparse` e codici di uscita espliciti; i comandi esistono e dicono in quale milestone arriverà la loro logica.
 - 22 test pytest; ruff (anche regole di sicurezza `S`), mypy strict, pip-audit puliti.
 
+### 2026-12-04 — M0.4 CI e sicurezza della supply chain
+
+- **Header di sicurezza** in `public/_headers`. Per verificarli senza aspettare l'hosting ho scritto un piccolo server Node (`scripts/serve-dist.ts`, nessuna dipendenza) che serve la build applicando le stesse regole; i test e2e controllano gli header e che la CSP blocchi davvero uno script inline iniettato. Un vecchio server rimasto acceso sulla porta 4321 veniva riutilizzato da Playwright e falsava i test: ora i test usano la porta 4329 e non riutilizzano server esistenti.
+- **Budget** (`budgets.json`): oggi le pagine caricano 0 KiB di JavaScript e 0,7 KiB di CSS compresso. Lo script fallisce anche se nella build compaiono script o stili inline, che la CSP bloccherebbe.
+- **Link della documentazione** controllati automaticamente (33 file, nessun link rotto).
+- **CI** in cinque job paralleli. Il job e2e gira su un runner **arm64** dentro l'immagine Docker di Playwright fissata per digest: le immagini di riferimento visive sono state generate in Docker su Apple Silicon (arm64), e la stessa architettura garantisce pixel identici.
+- **Supply chain**: Actions fissate a SHA (verificato anche da un test), zizmor senza segnalazioni, Dependabot con cooldown di 7 giorni. Verificato in un progetto di prova che una dipendenza vulnerabile fa fallire `npm audit --audit-level=high`.
+- Un test di coerenza segnala le configurazioni che devono restare allineate a mano: versione dell'immagine Playwright e della libreria, template della PR e checklist di `contributing.md`, `.nvmrc` ed `engines`.
+
 ## Cose emerse dalla ricerca che hanno cambiato il piano
 
 - **Il prodotto non è solo una scena 3D**: accessibilità, i18n e SEO richiedono pagine HTML statiche per ogni luogo. Da qui la proposta di Astro come guscio, con il motore 3D indipendente.

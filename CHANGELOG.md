@@ -19,4 +19,8 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 - Playwright: test end-to-end su desktop e mobile emulato, controlli axe (zero violazioni WCAG A/AA), regressione visiva in Docker.
 - Script `npm run verify` che esegue in locale tutti i controlli.
 - Progetto Python della pipeline dati (`pipeline/`, Python 3.14 con uv): configurazione TOML convalidata, comandi `fetch`, `build`, `validate` (ancora senza logica), ruff, mypy strict, pytest, pip-audit.
+- Header HTTP di sicurezza (`public/_headers`: CSP restrittiva, HSTS, nosniff, Referrer-Policy, Permissions-Policy, COOP/CORP) e cache immutabile per i file con hash; server di test (`scripts/serve-dist.ts`) che li applica, con test e2e che ne verificano la presenza e l'efficacia.
+- Script di budget (`npm run check:budgets`, soglie in `budgets.json`) e controllo dei link della documentazione (`npm run check:links`).
+- CI su GitHub Actions (`.github/workflows/ci.yml`): job web, pipeline, e2e con regressione visiva nel container Playwright, Lighthouse CI, sicurezza (npm audit, pip-audit, zizmor); Actions fissate a SHA e permessi minimi.
+- Dependabot per npm, uv e GitHub Actions con cooldown di 7 giorni; `SECURITY.md`; template delle PR con la checklist di self-review; test di coerenza tra configurazioni (`tests/unit/ci-consistency.test.ts`).
 - `README.md`, `CLAUDE.md`, configurazione minima del repository (`.gitignore`, `.editorconfig`, `.gitattributes`).

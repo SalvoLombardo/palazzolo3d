@@ -34,25 +34,36 @@
 
 ## 2. Header HTTP
 
-Definiti in un unico file versionato (`public/_headers`), verificati da test e2e sull'anteprima. Valori iniziali proposti (da affinare in M0.4.5 e M1.6.1):
+Definiti in un unico file versionato (`public/_headers`), applicati in locale e in CI dal server di test `scripts/serve-dist.ts` e verificati da `tests/e2e/security-headers.spec.ts` (da M0.5 anche sulla URL di anteprima). Il test verifica anche che uno script inline iniettato venga **bloccato** dalla CSP.
+
+**In vigore da M0.4.5** (sito senza JavaScript, solo HTML e CSS):
 
 ```text
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
-  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=86400
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-origin
+
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
 ```
+
+**Aggiunte previste**, ciascuna solo quando serve davvero e con test:
+
+- `script-src 'wasm-unsafe-eval'` (M1.6.1): i decoder **meshopt** e **Basis Universal (KTX2)** sono WebAssembly; non abilita `eval()` di JavaScript.
+- `worker-src 'self'` (eventualmente `blob:`) (M1.6.1): il loader KTX2 di Three.js crea Web Worker; se possibile si serviranno i worker come file statici evitando `blob:`.
+- `img-src blob:` e `media-src 'self'` se le texture o l'audio li richiederanno.
+- `upgrade-insecure-requests` e HSTS con `max-age=31536000; includeSubDomains` in produzione (M0.5/M8): in anteprima si usa un `max-age` breve; il *preload* solo quando il dominio è definitivo.
 
 Note per lo studio:
 
-- `'wasm-unsafe-eval'` serve perché i decoder **meshopt** e **Basis Universal (KTX2)** sono WebAssembly; non abilita `eval()` di JavaScript.
-- `worker-src blob:` serve perché il loader KTX2 di Three.js crea Web Worker da URL `blob:`. Da verificare in M1.6.1; se possibile si serviranno i worker come file statici e si toglierà `blob:`.
-- `style-src 'self'` senza `'unsafe-inline'`: Astro va configurato per non inserire stili inline (o si useranno gli hash). Verifica in M0.4.5.
-- HSTS: si parte con `max-age` breve in anteprima e si aumenta in produzione; il *preload* solo quando il dominio è definitivo.
+- `style-src 'self'` senza `'unsafe-inline'`: Astro è configurato con `build.inlineStylesheets: 'never'`, così tutto il CSS è in file esterni; lo script di budget fallisce se nella build compaiono `<script>` o `<style>` inline.
+- Cache `immutable` solo su `/_astro/*`: quei file hanno l'hash del contenuto nel nome, quindi una versione nuova ha sempre un URL nuovo. Le pagine HTML invece non vanno messe in cache a lungo, altrimenti un aggiornamento non arriverebbe.
+- Il file `_headers` stesso non viene servito (Cloudflare lo consuma; il server di test risponde 404, verificato dal test).
 - Obiettivo di irrobustimento successivo: **Trusted Types** (`require-trusted-types-for 'script'`), che rende impossibile per costruzione l'uso di `innerHTML` non controllato.
 
 ## 3. Segreti
@@ -70,11 +81,12 @@ Note per lo studio:
 - Lockfile committati (`package-lock.json`, `uv.lock`); in CI `npm ci` e `uv sync --frozen`.
 - **Dipendenze minime**: ogni nuova dipendenza va giustificata nella PR (cosa fa, alternative, peso, manutenzione, licenza). Preferire la libreria standard e il codice proprio per funzioni piccole.
 - Versioni esatte (`save-exact=true`).
-- **Dependabot** per `npm`, `uv`/`pip` e `github-actions`, con raggruppamento degli aggiornamenti minori.
-- `npm audit --audit-level=high` e `pip-audit` in CI (bloccanti per vulnerabilità alte/critiche in dipendenze di produzione).
-- **GitHub Actions**: fissate a SHA completo con commento della versione (`uses: actions/checkout@<sha> # v5.x.y`); policy del repository che impone il pinning; analisi con **zizmor**; `permissions: contents: read` di default, permessi aggiuntivi solo nel job che li richiede.
-- Script di installazione npm: valutare `ignore-scripts=true` in `.npmrc` con eccezioni esplicite (alcuni strumenti, come Playwright, scaricano binari in post-install: in quel caso si usa il comando di installazione dedicato).
-- Verifica delle licenze delle dipendenze in CI (solo licenze permissive compatibili; elenco nella pagina crediti).
+- **Dependabot** (`.github/dependabot.yml`) per `npm`, `uv` e `github-actions`, settimanale, con raggruppamento degli aggiornamenti minori e un **cooldown di 7 giorni**: una versione appena pubblicata non viene proposta subito, perché i pacchetti compromessi vengono di solito scoperti e ritirati in pochi giorni.
+- `npm audit --audit-level=high` e `pip-audit` nel job `security` della CI (bloccanti per vulnerabilità alte/critiche). Verificato una volta che una dipendenza vulnerabile fa fallire il job ([testing.md](testing.md#ci)).
+- **GitHub Actions**: fissate a SHA completo con commento della versione (`uses: actions/checkout@<sha> # v7.0.1`), verificato anche da `tests/unit/ci-consistency.test.ts`; immagine Docker dei test fissata per digest; `permissions: contents: read` di default, permessi aggiuntivi solo nel job che li richiede; `persist-credentials: false` nel checkout; analisi statica con **zizmor** in CI; policy del repository che impone il pinning (M0.4.6).
+- Script di installazione npm disattivati (`ignore-scripts=true` in `.npmrc`): un pacchetto non può eseguire codice durante `npm install`. Per i browser di Playwright in locale si usa il comando dedicato `npx playwright install`; in CI i browser sono già nell'immagine Docker.
+- Verifica delle licenze delle dipendenze in CI (solo licenze compatibili; elenco nella pagina crediti): prevista con la pagina crediti (M6.5).
+- Segnalazione delle vulnerabilità: [SECURITY.md](../SECURITY.md) (segnalazione privata di GitHub).
 
 ## 5. Contenuti come dati non fidati
 

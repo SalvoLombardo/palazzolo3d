@@ -50,7 +50,11 @@ npm run verify                    # tutti i controlli della CI, in locale
 | `npm test` / `npm run test:coverage` | Unit test (Vitest), con copertura |
 | `npm run test:e2e` | Build + test end-to-end e di accessibilità (Playwright + axe) |
 | `npm run test:visual` | Regressione visiva in Docker (`test:visual:update` rigenera i riferimenti) |
-| `npm run verify` | Formattazione, lint, tipi, unit con copertura, e2e |
+| `npm run check:budgets` | Pesi di JS/CSS per pagina e di `dist/` entro `budgets.json` (dopo la build) |
+| `npm run check:links` | Link relativi della documentazione Markdown |
+| `npm run verify` | Formattazione, lint, tipi, unit con copertura, e2e, budget, link |
+
+La CI (GitHub Actions) esegue gli stessi controlli più regressione visiva, Lighthouse e audit di sicurezza: vedi [docs/testing.md](docs/testing.md#ci). Per segnalare una vulnerabilità: [SECURITY.md](SECURITY.md).
 
 ## Documentazione
 
