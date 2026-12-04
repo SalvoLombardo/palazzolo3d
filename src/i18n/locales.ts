@@ -27,8 +27,3 @@ export function assertLocale(value: unknown): Locale {
   }
   return value;
 }
-
-/** Percorso della home di una lingua, es. `/en/`. */
-export function localeHomePath(locale: Locale): string {
-  return `/${locale}/`;
-}
