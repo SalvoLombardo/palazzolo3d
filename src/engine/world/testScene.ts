@@ -83,8 +83,15 @@ export function buildTestScene(): TestScene {
   const column = solid('column', new CylinderGeometry(1.4, 1.6, 14, 32), '#d8c7a3');
   column.position.set(8, 7, -8);
 
-  const dome = solid('dome', new SphereGeometry(4, 48, 24), '#b8865b', 0.7);
-  dome.position.set(14, 4, 10);
+  // Una cupola: la metà superiore di una sfera (angolo verticale da 0 a 90°). La sua base è
+  // già all'altezza dell'origine, quindi resta a quota 0.
+  const dome = solid(
+    'dome',
+    new SphereGeometry(5, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+    '#b8865b',
+    0.7,
+  );
+  dome.position.set(14, 0, 10);
 
   // Un cono rosso a nord (−Z, ADR-0003): se in un'inquadratura il nord non è dove ci si
   // aspetta, l'errore di orientamento salta all'occhio.
