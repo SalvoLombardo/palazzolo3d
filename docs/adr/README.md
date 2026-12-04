@@ -1,0 +1,22 @@
+# Architecture Decision Records (ADR)
+
+Un ADR registra **una** decisione architetturale: il contesto, le opzioni considerate, la scelta e le conseguenze. Serve a chi arriverà dopo (anche a noi tra sei mesi) per capire *perché* il progetto è fatto così, senza dover ricostruire ragionamenti dalle commit.
+
+## Regole
+
+- Un file per decisione, numerato in sequenza: `NNNN-titolo-in-kebab-case.md`.
+- Gli ADR non si riscrivono: se una decisione cambia si crea un nuovo ADR che **sostituisce** il precedente, e il vecchio viene marcato `Sostituito da ADR-XXXX`.
+- Stati possibili: `Proposto` → `Accettato` | `Rifiutato`; in seguito `Deprecato` o `Sostituito da ADR-XXXX`.
+- Le decisioni bloccanti o difficili da invertire (framework, servizi a pagamento, licenze) restano `Proposto` finché il proprietario del progetto non le approva.
+- Nuovo ADR: copia [`template.md`](template.md).
+
+## Indice
+
+| # | Titolo | Stato |
+|---|---|---|
+| [0001](0001-stack-tecnologico.md) | Stack tecnologico: Three.js + TypeScript, guscio statico Astro, Python per i dati | Proposto |
+| [0002](0002-renderer-webgl2-con-percorso-webgpu.md) | Renderer WebGL2 nel prototipo, percorso verso WebGPU | Proposto |
+| [0003](0003-sistema-di-coordinate.md) | Sistema di coordinate: UTM 33N → scena locale in metri, Y-up | Proposto |
+| [0004](0004-contenuti-data-driven-validati-da-schema.md) | Contenuti guidati da dati, validati con schema Zod esportato in JSON Schema | Proposto |
+| [0005](0005-hosting-statico-e-cdn.md) | Hosting statico su Cloudflare, build agnostica, percorso verso AWS | Proposto — richiede approvazione |
+| [0006](0006-strumenti-di-test.md) | Strumenti di test: Vitest, Playwright (e2e, visivo, axe), pytest, Lighthouse CI | Proposto |

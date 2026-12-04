@@ -1,0 +1,464 @@
+# Architettura
+
+> Stato: **proposta** in attesa di revisione. Le decisioni chiave sono negli [ADR](adr/README.md).
+> I concetti di grafica 3D citati rimandano al [glossario](glossary-3d.md).
+
+## Indice
+
+1. [Principi](#1-principi)
+2. [Vista di contesto](#2-vista-di-contesto)
+3. [Struttura del repository](#3-struttura-del-repository)
+4. [Strati e regole di dipendenza](#4-strati-e-regole-di-dipendenza)
+5. [Il motore](#5-il-motore)
+6. [Il modello del mondo: zone e layer](#6-il-modello-del-mondo-zone-e-layer)
+7. [Modello dei contenuti](#modello-dei-contenuti)
+8. [Segnaposto e sostituzione con modelli GLB](#8-segnaposto-e-sostituzione-con-modelli-glb)
+9. [Navigazione e input](#9-navigazione-e-input)
+10. [Interfaccia, overlay e accessibilità](#10-interfaccia-overlay-e-accessibilità)
+11. [Internazionalizzazione](#internazionalizzazione)
+12. [Build, CI e deploy](#12-build-ci-e-deploy)
+13. [Come si aggiunge un nuovo luogo](#13-come-si-aggiunge-un-nuovo-luogo)
+14. [Evoluzione futura](#14-evoluzione-futura)
+
+---
+
+## 1. Principi
+
+1. **La più semplice architettura che funziona, progettata per crescere**: sito statico + CDN. Nessun server nel prototipo.
+2. **Motore e contenuti separati**: il motore non sa nulla di Palazzolo; riceve un *manifest* di dati validato. Aggiungere un luogo = aggiungere dati e asset, non codice.
+3. **Pagine HTML come canale primario e completo**: tutto ciò che si impara nella scena 3D è disponibile anche in pagine accessibili. Il 3D è un *miglioramento progressivo*.
+4. **Dati non fidati per definizione**: ogni contenuto è validato in build e reso senza `innerHTML`.
+5. **Risorse GPU con proprietario esplicito**: ogni oggetto che alloca memoria GPU ha un `dispose()` e qualcuno responsabile di chiamarlo.
+6. **Budget misurati**: peso, draw call e memoria sono verificati automaticamente (vedi [performance.md](performance.md)).
+
+## 2. Vista di contesto
+
+```mermaid
+flowchart LR
+  subgraph Utenti
+    T[Turisti]
+    C[Cittadini]
+    S[Scuole]
+    AT[Utenti con tecnologie assistive]
+  end
+
+  subgraph Offline["Produzione (offline, sviluppatore)"]
+    OSM[(OpenStreetMap<br/>Overpass API)]
+    DEM[(DEM<br/>TINITALY / SITR)]
+    PIPE[Pipeline dati<br/>Python]
+    BL[Blender<br/>modelli monumenti]
+    AP[Pipeline asset<br/>glTF Transform]
+    CONT[Contenuti<br/>JSON + Markdown]
+  end
+
+  subgraph Repo["Repository GitHub"]
+    CI[GitHub Actions<br/>lint · test · build · audit]
+  end
+
+  CDN[CDN / hosting statico<br/>HTML · JS · GLB · KTX2]
+
+  OSM --> PIPE
+  DEM --> PIPE
+  PIPE -->|GLB terreno, edifici, strade<br/>+ manifest| Repo
+  BL --> AP -->|GLB ottimizzati| Repo
+  CONT --> Repo
+  Repo --> CI -->|deploy| CDN
+  CDN --> T & C & S & AT
+```
+
+Nel prototipo non esistono componenti a runtime oltre al CDN: tutto il lavoro "pesante" (proiezioni, estrusioni, compressione) avviene **prima**, in pipeline riproducibili.
+
+## 3. Struttura del repository
+
+Struttura prevista a fine M0 (oggi esiste solo la documentazione). È un **unico pacchetto npm** più un progetto Python: un monorepo con workspace sarebbe prematuro; i confini tra moduli sono garantiti dal lint, non dalle cartelle.
+
+```text
+palazzolo3d/
+├── src/
+│   ├── engine/              # MOTORE 3D — nessun import da app/, content/, pages/, astro
+│   │   ├── core/            # Engine, RenderLoop, Clock, EventBus, Lifecycle
+│   │   ├── rendering/       # createRenderer (unico punto WebGL), QualityTier, PostFX
+│   │   ├── camera/          # camera, controlli, transizioni, bookmark
+│   │   ├── input/           # puntatore/touch/tastiera normalizzati
+│   │   ├── assets/          # AssetManager: loader GLB/KTX2/meshopt, cache, refcount, dispose
+│   │   ├── world/           # World, ZoneManager (streaming), layer
+│   │   ├── procedural/      # segnaposto procedurali (chiese, campanili, arredi)
+│   │   ├── picking/         # selezione oggetti (raycasting) e mappa id → POI
+│   │   ├── geo/             # conversioni UTM ↔ scena (funzioni pure)
+│   │   ├── debug/           # lil-gui, statistiche (caricati solo in sviluppo / ?debug)
+│   │   └── index.ts         # API pubblica del motore (unico punto d'ingresso)
+│   ├── app/                 # COLLANTE: legge i contenuti, crea l'Engine, gestisce l'overlay DOM
+│   ├── content/
+│   │   └── schema/          # schemi Zod (fonte di verità dei contratti dati)
+│   ├── i18n/                # dizionari UI tipizzati (it, en) e utility
+│   ├── components/          # componenti Astro (HTML accessibile)
+│   ├── layouts/
+│   ├── pages/               # rotte Astro: /[lang]/…
+│   └── styles/
+├── content/                 # DATI: nessun codice
+│   ├── world.json           # origine della scena, zone, impostazioni globali
+│   └── places/<slug>/       # place.json + it.md + en.md + immagini
+├── public/                  # file serviti così come sono
+│   ├── models/              # GLB ottimizzati (monumenti)
+│   ├── world/               # GLB generati (terreno, edifici, strade) + manifest
+│   └── _headers             # header HTTP di sicurezza
+├── schemas/                 # JSON Schema esportati da Zod (letti dalla pipeline Python)
+├── assets-src/              # sorgenti degli asset (.blend, texture originali) — Git LFS
+├── pipeline/                # progetto Python (uv): OSM + DEM → GLB + manifest
+├── blender/                 # script bpy (export standard, generatori di facciate)
+├── scripts/                 # script Node: ottimizzazione asset, budget, export schemi
+├── tests/
+│   ├── unit/                # Vitest
+│   ├── e2e/                 # Playwright: flussi, axe
+│   ├── visual/              # Playwright: screenshot della scena
+│   └── fixtures/            # dati condivisi TS/Python (es. vettori di test geo)
+├── docs/
+└── .github/workflows/
+```
+
+## 4. Strati e regole di dipendenza
+
+```mermaid
+flowchart TD
+  PAGES["pages/ · components/ · layouts/<br/>(Astro, HTML statico)"]
+  APP["app/<br/>bootstrap viewer, overlay DOM, routing ↔ scena"]
+  ENGINE["engine/<br/>rendering, camera, input, asset, mondo"]
+  SCHEMA["content/schema/<br/>tipi e validazione"]
+  I18N["i18n/"]
+  THREE[(three)]
+  DATA[("content/ · public/world/<br/>dati")]
+
+  PAGES --> APP
+  PAGES --> SCHEMA
+  PAGES --> I18N
+  APP --> ENGINE
+  APP --> SCHEMA
+  APP --> I18N
+  ENGINE --> THREE
+  SCHEMA -. valida .-> DATA
+```
+
+Regole (verificate in CI con `no-restricted-imports` di ESLint):
+
+| Modulo | Può importare | Non può importare |
+|---|---|---|
+| `engine/` | `three`, `three/addons`, moduli interni di `engine/` | `app/`, `content/`, `pages/`, `i18n/`, `astro:*`, qualsiasi accesso al DOM fuori da `engine/input` e dal canvas ricevuto |
+| `app/` | `engine/index.ts` (solo API pubblica), `content/schema`, `i18n` | moduli interni del motore (`engine/assets/...` ecc.) |
+| `pages/`, `components/` | `app/` (solo il punto di ingresso del viewer), `content/schema`, `i18n` | `engine/` direttamente |
+
+Il motore definisce **i propri tipi di input** (es. `EngineWorldDescriptor`); è `app/` che traduce i contenuti validati in quei tipi. Così lo schema dei contenuti può evolvere (es. per un CMS) senza toccare il motore, e il motore può essere riusato per un altro borgo.
+
+## 5. Il motore
+
+### 5.1 Moduli e responsabilità
+
+| Modulo | Responsabilità | Concetti 3D (glossario) |
+|---|---|---|
+| `core/Engine` | Crea e possiede i sottosistemi; espone l'API pubblica; orchestra `init` / `dispose` | [scene graph](glossary-3d.md#scene-graph) |
+| `core/RenderLoop` | Un solo `requestAnimationFrame`; calcola `dt`; chiama `update(dt)` dei sottosistemi e poi `render`; **renderizza solo quando serve** (rendering on demand) per risparmiare batteria | [render loop](glossary-3d.md#render-loop) |
+| `core/EventBus` | Eventi tipizzati tra sottosistemi e verso `app/` (`poi:selected`, `zone:loaded`, `quality:changed`) | — |
+| `rendering/createRenderer` | Unico punto che crea il `WebGLRenderer`; imposta color management, tone mapping, pixel ratio | [renderer](glossary-3d.md#renderer), [pixel ratio](glossary-3d.md#device-pixel-ratio) |
+| `rendering/QualityTier` | Sceglie e adatta a runtime ombre, pixel ratio, distanza di vista in base ai frame misurati | [ombre](glossary-3d.md#ombre-e-shadow-map) |
+| `camera/` | `PerspectiveCamera`, controlli, transizioni animate tra *bookmark* (disattivate con `prefers-reduced-motion`), vincoli (niente camera sotto il terreno) | [camera](glossary-3d.md#camera), [frustum](glossary-3d.md#frustum-e-frustum-culling) |
+| `input/` | Normalizza mouse, touch e tastiera in azioni (`orbit`, `pan`, `zoom`, `select`, `next-poi`) | — |
+| `assets/AssetManager` | Carica GLB (meshopt) e texture KTX2; cache per URL; **reference counting**; `release()` chiama `dispose()` quando il conteggio arriva a 0 | [glTF](glossary-3d.md#gltf-e-glb), [dispose](glossary-3d.md#dispose) |
+| `world/ZoneManager` | Decide quali zone caricare/scaricare in base alla camera, con isteresi | [LOD](glossary-3d.md#lod) |
+| `world/layers` | Terreno, edifici, strade, monumenti, arredi: ogni layer sa costruirsi da un descrittore e distruggersi | [mesh](glossary-3d.md#mesh-geometria-materiale), [instancing](glossary-3d.md#instancing) |
+| `procedural/` | Genera segnaposto low-poly da parametri (chiesa barocca, campanile, fontana) | [geometria](glossary-3d.md#mesh-geometria-materiale) |
+| `picking/` | Raycasting dal puntatore; mappa oggetto → id di POI | [raycasting](glossary-3d.md#raycasting) |
+| `geo/` | `utmToScene`, `sceneToUtm`, `azimuthToRotationY` — funzioni pure | [sistema di coordinate](glossary-3d.md#sistema-di-coordinate) |
+| `debug/` | lil-gui + pannello statistiche (FPS, draw call, triangoli, memoria): import dinamico solo con `?debug` o in sviluppo | [draw call](glossary-3d.md#draw-call) |
+
+### 5.2 Ciclo di vita
+
+Ogni sottosistema implementa la stessa interfaccia minima (bozza, sarà raffinata in M1):
+
+```ts
+// Bozza indicativa dell'interfaccia comune dei sottosistemi.
+interface Subsystem {
+  /** Alloca risorse. Può essere asincrono (caricamenti). */
+  init(): Promise<void> | void;
+  /** Chiamato a ogni frame con il tempo trascorso in secondi. */
+  update?(dt: number): void;
+  /** Libera TUTTE le risorse GPU e gli event listener. Idempotente. */
+  dispose(): void;
+}
+```
+
+`Engine.dispose()` chiama `dispose()` dei sottosistemi in ordine inverso rispetto all'inizializzazione. Un test verifica che dopo `dispose()` i contatori di `renderer.info.memory` (geometrie, texture) siano tornati a zero e che non restino listener sul `window`.
+
+### 5.3 Avvio della pagina "Esplora"
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant B as Browser
+  participant P as Pagina Astro (HTML)
+  participant A as app/viewer
+  participant E as Engine
+  participant AM as AssetManager
+  participant ZM as ZoneManager
+
+  B->>P: GET /it/esplora/
+  P-->>B: HTML + CSS + schermata di caricamento accessibile
+  B->>A: import dinamico del viewer (solo se WebGL2 disponibile)
+  A->>A: legge manifest del mondo (JSON validato in build)
+  A->>E: new Engine(canvas, descriptor, options)
+  E->>E: init renderer, camera, input, loop
+  E->>ZM: posizione iniziale camera (bookmark o deep link)
+  ZM->>AM: carica zona iniziale (terreno → edifici → monumento)
+  AM-->>ZM: risorse pronte (progressivo)
+  ZM-->>E: zone:loaded
+  E-->>A: evento "ready" (+ attributo data-ready sul canvas)
+  A->>B: nasconde il caricamento, annuncia "Scena pronta" (live region)
+  loop ogni frame (solo se qualcosa cambia)
+    E->>E: update(dt) sottosistemi → render
+  end
+```
+
+Se WebGL2 non è disponibile (o l'utente lo preferisce), la pagina mostra direttamente l'elenco dei luoghi con link alle pagine non-3D: nessun vicolo cieco.
+
+## 6. Il modello del mondo: zone e layer
+
+Il mondo è diviso in **zone**: aree geografiche (tipicamente una per piazza, più segmenti per il Corso) con un proprio insieme di file. Una zona contiene **layer**:
+
+| Layer | Origine | Forma in scena |
+|---|---|---|
+| `terrain` | DEM → pipeline | 1 mesh TIN per zona (con "gonne" sui bordi per evitare fessure tra zone) |
+| `buildings` | OSM → pipeline | geometrie unite per zona e per materiale (poche draw call) |
+| `roads` | OSM → pipeline | nastri drappeggiati sul terreno |
+| `monuments` | contenuti + Blender | GLB del monumento **o** segnaposto procedurale |
+| `props` | contenuti/OSM | lampioni, panchine, alberi con `InstancedMesh` |
+
+```mermaid
+stateDiagram-v2
+  [*] --> Unloaded
+  Unloaded --> Loading: camera entra nel raggio di caricamento
+  Loading --> Loaded: risorse pronte
+  Loading --> Unloaded: camera esce prima del completamento (annulla)
+  Loaded --> Visible: camera nel raggio di visibilità
+  Visible --> Loaded: camera esce dal raggio di visibilità
+  Loaded --> Unloading: camera oltre il raggio di scaricamento (isteresi)
+  Unloading --> Unloaded: dispose() completato
+```
+
+Il raggio di scaricamento è **maggiore** del raggio di caricamento (isteresi): chi si muove avanti e indietro al confine non provoca carica/scarica continui. Nel prototipo (3 zone piccole) tutte le zone potrebbero stare in memoria insieme; lo streaming esiste comunque, perché il prodotto completo ne avrà bisogno e va testato da subito.
+
+Il **manifest del mondo** (`public/world/manifest.json`, generato dalla pipeline e validato da `WorldManifestSchema`) elenca zone, bounding box in coordinate di scena, file per layer con hash e dimensioni, fonti dei dati e versione della pipeline.
+
+## Modello dei contenuti
+
+```mermaid
+classDiagram
+  class World {
+    +origin: UtmPoint
+    +referenceElevation: number
+    +zones: Zone[]
+    +defaultBookmark: CameraBookmark
+  }
+  class Zone {
+    +id: string
+    +bounds: SceneBox
+    +layers: LayerFiles
+  }
+  class Place {
+    +slug: string
+    +zone: Zone.id
+    +order: number
+    +location: GeoPoint
+    +bookmarks: CameraBookmark[]
+    +monument: MonumentRef
+    +images: Image[]
+  }
+  class LocalizedPlaceText {
+    +lang: it / en
+    +title: string
+    +summary: string
+    +body: Markdown
+  }
+  class Poi {
+    +id: string
+    +place: Place.slug
+    +position: GeoPoint or SceneOffset
+    +kind: monument / detail / viewpoint
+  }
+  class MonumentRef {
+    +assetId: string
+    +anchor: GeoPoint
+    +headingDeg: number
+    +placeholder: PlaceholderSpec
+  }
+  class PlaceholderSpec {
+    +kind: church-baroque / bell-tower / ...
+    +params: object
+  }
+  class CameraBookmark {
+    +id: string
+    +position: SceneVec3
+    +target: SceneVec3
+  }
+
+  World "1" --> "*" Zone
+  Zone "1" --> "*" Place
+  Place "1" --> "*" LocalizedPlaceText
+  Place "1" --> "*" Poi
+  Place "1" --> "0..1" MonumentRef
+  MonumentRef --> PlaceholderSpec
+  Place --> "*" CameraBookmark
+```
+
+Esempio indicativo di `content/places/san-sebastiano/place.json` (i valori sono segnaposto, verranno fissati in M4):
+
+```json
+{
+  "$schema": "../../../schemas/place.schema.json",
+  "slug": "san-sebastiano",
+  "zone": "piazza-del-popolo",
+  "order": 1,
+  "location": { "lat": 37.0, "lon": 14.9 },
+  "monument": {
+    "assetId": "san-sebastiano",
+    "anchor": { "lat": 37.0, "lon": 14.9 },
+    "headingDeg": 0,
+    "placeholder": {
+      "kind": "church-baroque",
+      "params": { "width": 20, "depth": 40, "facadeHeight": 25, "bellTower": true }
+    }
+  },
+  "bookmarks": [
+    { "id": "overview", "position": [0, 30, 60], "target": [0, 10, 0] }
+  ],
+  "pois": [
+    { "id": "facciata", "kind": "detail", "offset": [0, 12, 2] }
+  ]
+}
+```
+
+I testi stanno in `it.md` / `en.md` con frontmatter (`title`, `summary`, `alt` delle immagini) e corpo Markdown. Validazione e regole in [ADR-0004](adr/0004-contenuti-data-driven-validati-da-schema.md).
+
+## 8. Segnaposto e sostituzione con modelli GLB
+
+Obiettivo: quando un modello Blender è pronto, lo si mette nella cartella giusta e il sito lo usa **senza modifiche al codice**.
+
+```mermaid
+flowchart LR
+  BLEND["assets-src/monuments/san-sebastiano.blend"] -->|blender/scripts/export_monument.py| RAW["GLB grezzo"]
+  RAW -->|scripts/optimize-assets.ts<br/>meshopt + KTX2 + validazione budget| OPT["public/models/san-sebastiano.glb"]
+  OPT --> MAN["asset-manifest.json<br/>(generato in build)"]
+  MAN --> APP["app/ → descrittore del mondo"]
+  APP --> ENG{"Engine: assetId<br/>presente nel manifest?"}
+  ENG -->|sì| GLB["carica GLB"]
+  ENG -->|no| PH["genera segnaposto procedurale<br/>da PlaceholderSpec"]
+```
+
+- Il **manifest degli asset** è generato in build elencando i file in `public/models/` con hash, peso e numero di triangoli: il motore sa *prima* di fare richieste se un modello esiste (niente 404 in console, niente eccezioni alla CSP).
+- Segnaposto e modello condividono lo stesso **punto di ancoraggio** e lo stesso **azimut**: il modello Blender va modellato con l'origine nel punto di ancoraggio (convenzioni in [asset-pipeline.md](asset-pipeline.md)).
+- Durante il caricamento del GLB si mostra il segnaposto, poi lo si sostituisce (e se ne chiama `dispose()`).
+
+## 9. Navigazione e input
+
+Modalità previste (scelta della libreria di controlli in M1, con ADR dedicato):
+
+1. **Orbita attorno al luogo** (prototipo): rotazione, zoom e pan vincolati attorno al monumento corrente. Intuitiva su touch (un dito ruota, due dita zoom/pan).
+2. **Salto tra luoghi e POI**: pulsanti "precedente/successivo" ed elenco luoghi; transizione animata della camera lungo il Corso (o taglio netto con `prefers-reduced-motion`). È anche la modalità **completamente utilizzabile da tastiera**.
+3. **Passeggiata a livello strada** (prodotto completo): camera in prima persona con collisione sul terreno.
+
+Scorciatoie da tastiera previste: frecce/WASD per orbitare, `+`/`-` zoom, `Tab` tra i POI, `Invio` apre la scheda, `Esc` chiude, `[`/`]` luogo precedente/successivo. Elencate in una finestra di aiuto accessibile.
+
+## 10. Interfaccia, overlay e accessibilità
+
+- L'overlay (schede POI, pulsanti, aiuto) è **HTML normale** sopra il canvas, non disegnato nella scena: è accessibile, traducibile e stilizzabile con CSS.
+- Il canvas ha un'etichetta descrittiva; accanto esiste un **DOM parallelo** con l'elenco dei POI visibili come pulsanti reali (focus, ruolo, nome): selezionare un pulsante sposta la camera e viceversa.
+- Cambi di stato importanti (scena pronta, luogo raggiunto, scheda aperta) annunciati da una *live region* `aria-live="polite"`.
+- Le schede POI sono costruite con API DOM (`textContent`, `createElement`) da dati già validati, oppure contengono HTML **generato e sanificato in build** dalle pagine statiche; mai `innerHTML` con stringhe provenienti dai contenuti.
+- Ogni scheda ha un link "Leggi la pagina completa" verso la versione non-3D.
+
+Dettagli in [accessibility.md](accessibility.md).
+
+## Internazionalizzazione
+
+- Lingue iniziali: **it** (predefinita) ed **en**. Rotte prefissate: `/it/…`, `/en/…`; la radice `/` porta alla versione italiana e offre il collegamento all'inglese (nessun redirect automatico basato sul browser: è prevedibile e accessibile).
+- Rotte previste:
+
+| Pagina | Italiano | Inglese |
+|---|---|---|
+| Home | `/it/` | `/en/` |
+| Esplora in 3D | `/it/esplora/` | `/en/explore/` |
+| Elenco luoghi | `/it/luoghi/` | `/en/places/` |
+| Luogo | `/it/luoghi/<slug>/` | `/en/places/<slug>/` |
+| Crediti e attribuzioni | `/it/crediti/` | `/en/credits/` |
+| Privacy | `/it/privacy/` | `/en/privacy/` |
+| Dichiarazione di accessibilità | `/it/accessibilita/` | `/en/accessibility/` |
+
+- **Stringhe dell'interfaccia**: `src/i18n/it.ts` è il dizionario di riferimento; `en.ts` deve avere esattamente le stesse chiavi (`satisfies Record<keyof typeof it, string>`): il compilatore segnala le traduzioni mancanti.
+- **Contenuti**: un file per lingua per ogni luogo; la validazione fallisce se manca una lingua obbligatoria.
+- Il motore **non contiene testo** visibile: riceve etichette già tradotte da `app/`.
+- Nuove lingue: aggiungere il codice in configurazione, il dizionario UI e i file di contenuto. Nessuna modifica al motore.
+
+## 12. Build, CI e deploy
+
+```mermaid
+flowchart LR
+  PR[Pull request] --> L[lint + typecheck]
+  L --> U[unit test<br/>Vitest · pytest]
+  U --> V[validazione contenuti<br/>+ schemi aggiornati]
+  V --> B[build Astro]
+  B --> BUD[budget peso<br/>bundle + asset]
+  B --> E2E[e2e + axe<br/>Playwright]
+  B --> VIS[regressione visiva<br/>Playwright Docker]
+  B --> LH[Lighthouse CI]
+  L --> AUD[npm audit · pip-audit<br/>zizmor · secret scan]
+  BUD & E2E & VIS & LH & AUD --> PREV[deploy anteprima]
+  PREV --> MERGE[merge su main] --> PROD[deploy produzione]
+```
+
+Dettagli in [testing.md](testing.md), [security.md](security.md) e [contributing.md](contributing.md).
+
+## 13. Come si aggiunge un nuovo luogo
+
+1. Se il luogo è in un'area non coperta, aggiungere la **zona** in `content/world.json` (bounding box) e rieseguire la pipeline dati (`uv run palazzolo-pipeline build --zone <id>`).
+2. Creare `content/places/<slug>/` con `place.json` (posizione, segnaposto, bookmark, POI), `it.md`, `en.md`, immagini con testo alternativo.
+3. `npm run content:check` — validazione schema, traduzioni, riferimenti.
+4. (Facoltativo, anche dopo) aggiungere il modello Blender in `assets-src/monuments/<asset-id>.blend` ed eseguire `npm run assets:build`.
+5. Aggiungere un'inquadratura di test visivo per il luogo (un bookmark marcato `"visualTest": true`) e generare il riferimento con `npm run test:visual:update`.
+
+Nessun passaggio richiede di modificare `src/engine/`.
+
+## 14. Evoluzione futura
+
+```mermaid
+flowchart TB
+  subgraph Oggi["Prototipo"]
+    S1[Sito statico + CDN]
+  end
+  subgraph Prodotto["Prodotto"]
+    CMS[CMS headless<br/>redazione contenuti]
+    BUILD[Build automatica<br/>su pubblicazione]
+    AUDIO[Audioguide<br/>file audio + trascrizioni]
+    TOUR[Tour guidati<br/>sequenze di bookmark]
+    AN[Analytics cookieless<br/>self-hosted UE]
+    API[API leggera<br/>FastAPI · facoltativa]
+  end
+  subgraph Infra["Infrastruttura"]
+    AWS[AWS S3 + CloudFront<br/>eu-south-1, IaC]
+  end
+  S1 --> CMS --> BUILD --> S1
+  S1 --> AUDIO
+  S1 --> TOUR
+  S1 -.-> AN
+  S1 -.-> API
+  S1 --> AWS
+```
+
+| Evoluzione | Impatto sull'architettura |
+|---|---|
+| **Nuovi luoghi e zone** | Solo dati e asset (§13). |
+| **Più lingue** | Configurazione + dizionari + contenuti. |
+| **CMS headless** (es. Directus, Strapi, Decap) | Il CMS produce contenuti conformi agli stessi schemi; un *loader* Astro li legge in build, oppure il CMS committa file nel repository (approccio git-based, più semplice). Il motore non cambia. |
+| **Tour guidati** | Nuovo tipo di contenuto `Tour` (sequenza di bookmark + testi/audio); il motore espone già le transizioni tra bookmark. |
+| **Audioguide** | File audio statici con trascrizione obbligatoria (accessibilità); player HTML nell'overlay. |
+| **Analytics** | Solo cookieless, self-hosted in UE, previa valutazione privacy con il Comune; caricato con CSP aggiornata. |
+| **Backend** (es. FastAPI per CMS self-hosted, feedback accessibilità, analytics) | Requisiti di sicurezza già fissati in [security.md](security.md#requisiti-per-un-futuro-backend): autenticazione forte per l'area redazionale, rate limiting, validazione input, OWASP Top 10/ASVS, log senza dati personali, hosting UE. |
+| **AWS** | Percorso in [ADR-0005](adr/0005-hosting-statico-e-cdn.md). |
+| **WebGPU** | Modifica locale al modulo `rendering/` ([ADR-0002](adr/0002-renderer-webgl2-con-percorso-webgpu.md)). |
+| **Mondo più esteso** (frazioni, Akrai) | Più zone; se le distanze superano qualche decina di km: origine per zona / *floating origin* ([ADR-0003](adr/0003-sistema-di-coordinate.md)). |

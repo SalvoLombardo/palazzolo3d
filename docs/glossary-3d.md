@@ -1,0 +1,195 @@
+# Glossario di grafica 3D (per sviluppatori backend)
+
+> Ogni voce spiega il concetto con analogie dal mondo backend quando aiutano, dice **perché conta in questo progetto** e indica **dove compare** nel codice. I percorsi dei file sono quelli previsti dall'[architettura](architecture.md#3-struttura-del-repository): la colonna verrà aggiornata man mano che il codice viene scritto.
+>
+> Voci in ordine di "percorso di studio": dalle basi (cos'è una scena) alle ottimizzazioni.
+
+## Indice
+
+- Basi: [GPU, WebGL e WebGPU](#gpu-webgl-e-webgpu) · [Renderer](#renderer) · [Scene graph](#scene-graph) · [Trasformazioni](#trasformazioni) · [Sistema di coordinate](#sistema-di-coordinate) · [Render loop](#render-loop)
+- Oggetti: [Mesh, geometria, materiale](#mesh-geometria-materiale) · [Vertici, triangoli e indici](#vertici-triangoli-e-indici) · [Normali](#normali) · [UV mapping](#uv-mapping) · [Texture e mipmap](#texture-e-mipmap) · [Shader](#shader)
+- Luce e colore: [Luci](#luci) · [Materiali PBR](#materiali-pbr) · [Ombre e shadow map](#ombre-e-shadow-map) · [Spazio colore e tone mapping](#spazio-colore-e-tone-mapping)
+- Vista: [Camera](#camera) · [Frustum e frustum culling](#frustum-e-frustum-culling) · [Depth buffer e z-fighting](#depth-buffer-e-z-fighting) · [Device pixel ratio](#device-pixel-ratio) · [Raycasting](#raycasting)
+- Asset: [glTF e GLB](#gltf-e-glb) · [Compressione: meshopt e KTX2](#compressione-meshopt-e-ktx2)
+- Prestazioni: [Draw call](#draw-call) · [Instancing](#instancing) · [Merge e BatchedMesh](#merge-e-batchedmesh) · [LOD](#lod) · [Dispose](#dispose) · [Precisione float32](#precisione-float32)
+- Dati geografici: [DEM, DTM, DSM](#dem-dtm-dsm) · [TIN](#tin) · [Proiezione UTM](#proiezione-utm)
+
+---
+
+## Basi
+
+### GPU, WebGL e WebGPU
+
+La **GPU** è un processore specializzato nel fare la stessa operazione su milioni di dati in parallelo (vertici, pixel). Il browser vi accede tramite un'API: **WebGL2** (basata su OpenGL ES 3.0, universale) o **WebGPU** (più moderna, più vicina alle API native Vulkan/Metal/D3D12). Analogia: la GPU è un database colonnare molto veloce ma con un protocollo di comunicazione costoso; WebGL/WebGPU sono i driver.
+**Nel progetto**: usiamo WebGL2 tramite Three.js ([ADR-0002](adr/0002-renderer-webgl2-con-percorso-webgpu.md)).
+**Dove**: `src/engine/rendering/createRenderer.ts`.
+
+### Renderer
+
+L'oggetto che prende la scena e la camera e produce un'immagine nel `<canvas>`, traducendo tutto in comandi per la GPU. In Three.js: `WebGLRenderer`. Gestisce anche dimensioni del canvas, color management, ombre.
+**Dove**: `src/engine/rendering/createRenderer.ts`.
+
+### Scene graph
+
+La scena è un **albero** di oggetti (`Object3D`): ogni nodo ha una posizione/rotazione/scala **relativa al genitore**. Muovendo il genitore si muovono tutti i figli. Analogia: un filesystem dove spostare una cartella sposta tutto il contenuto, o il DOM. Esempio: il nodo "Chiesa di San Sebastiano" ha figli "facciata", "campanile"; ruotando la chiesa per orientarla verso la piazza ruotano anche i figli.
+**Nel progetto**: ogni zona è un sottoalbero, ogni layer un nodo figlio: scaricare una zona = staccare il sottoalbero e liberarne le risorse.
+**Dove**: `src/engine/world/`, `src/engine/core/Engine.ts`.
+
+### Trasformazioni
+
+Posizione (traslazione), rotazione e scala di un oggetto, combinate in una **matrice 4×4**. La matrice "mondo" di un oggetto è il prodotto delle matrici di tutti gli antenati. Three.js ricalcola le matrici a ogni frame (si può disattivare per oggetti statici con `matrixAutoUpdate = false`, utile per gli edifici). Le rotazioni si esprimono con angoli di Eulero (intuitivi) o **quaternioni** (senza ambiguità, usati per interpolare la camera).
+**Dove**: `src/engine/geo/` (azimut → rotazione Y), `src/engine/camera/`.
+
+### Sistema di coordinate
+
+Three.js usa un sistema **destrorso** con **Y verso l'alto**: X a destra, Y in alto, Z verso l'osservatore. Noi abbiamo deciso: 1 unità = 1 metro, X = Est, Y = quota, **Z = Sud** (quindi il Nord è −Z). I dati geografici arrivano in UTM (metri) e vengono convertiti sottraendo un'origine locale.
+**Perché conta**: è la fonte più comune di bug "il modello è ruotato/specchiato/sottoterra".
+**Dove**: [ADR-0003](adr/0003-sistema-di-coordinate.md), `src/engine/geo/`, `pipeline/palazzolo_pipeline/geo.py`.
+
+### Render loop
+
+Il ciclo che a ogni frame (fino a 60–120 volte al secondo) aggiorna lo stato (camera, animazioni) e ridisegna. Si basa su `requestAnimationFrame`, che il browser chiama prima di ogni aggiornamento dello schermo. Analogia: un event loop con un "tick" a frequenza fissa; ogni tick ha ~16 ms di budget (a 60 FPS) — sforare significa scatti.
+**Nel progetto**: rendering *on demand* (si ridisegna solo se qualcosa è cambiato) per risparmiare batteria.
+**Dove**: `src/engine/core/RenderLoop.ts`.
+
+## Oggetti
+
+### Mesh, geometria, materiale
+
+Una **mesh** = **geometria** (la forma: vertici e triangoli) + **materiale** (come la superficie reagisce alla luce: colore, ruvidità, texture). Separarli permette di riusare: 100 lampioni possono condividere una geometria e un materiale. Analogia: geometria = dati, materiale = template di presentazione.
+**Dove**: ovunque in `src/engine/world/` e `src/engine/procedural/`.
+
+### Vertici, triangoli e indici
+
+La GPU disegna solo **triangoli**. Ogni triangolo ha 3 **vertici**; ogni vertice ha attributi (posizione, normale, UV, colore). Per non ripetere i vertici condivisi tra triangoli adiacenti si usa un **index buffer** (lista di indici che compongono i triangoli): come una tabella normalizzata con chiavi esterne invece di righe duplicate. In Three.js: `BufferGeometry` con `BufferAttribute` (array tipizzati, es. `Float32Array`).
+**Dove**: `src/engine/procedural/`, pipeline (`buildings.py`, `terrain.py`).
+
+### Normali
+
+Un vettore perpendicolare alla superficie in ogni vertice; serve a calcolare quanta luce riceve. Normali sbagliate (invertite) = facce nere o invisibili. Spigoli vivi richiedono vertici duplicati con normali diverse; superfici morbide condividono le normali (*smooth shading*).
+**Dove**: generazione del terreno e degli edifici (pipeline), segnaposto procedurali.
+
+### UV mapping
+
+Le coordinate **UV** (da 0 a 1) dicono quale punto di una texture 2D va su ogni vertice della superficie 3D: come "srotolare" la superficie su un foglio. Necessarie per applicare immagini (pietra, coppi). Coordinate oltre 1 con texture *ripetibili* ripetono il motivo (utile per pareti lunghe).
+**Dove**: modelli Blender ([asset-pipeline.md](asset-pipeline.md)), materiali degli edifici in M5.
+
+### Texture e mipmap
+
+Una **texture** è un'immagine usata dalla GPU (colore, normali, rugosità). In memoria GPU occupa *larghezza × altezza × 4 byte* se non compressa — una 2048×2048 = 16 MB, anche se il JPEG pesava 500 KB. Le **mipmap** sono versioni ridotte precalcolate (1/2, 1/4…) usate per oggetti lontani: evitano sfarfallio e costano +33% di memoria. Analogia: miniature di un'immagine generate in anticipo.
+**Dove**: `src/engine/assets/` (loader KTX2), budget in [performance.md](performance.md).
+
+### Shader
+
+Piccoli programmi eseguiti dalla GPU: il **vertex shader** posiziona ogni vertice sullo schermo, il **fragment shader** calcola il colore di ogni pixel. Three.js li genera automaticamente dai materiali; scriverli a mano (GLSL/WGSL/TSL) serve solo per effetti speciali. Nel prototipo li evitiamo per facilitare un'eventuale migrazione a WebGPU.
+
+## Luce e colore
+
+### Luci
+
+Tipi principali: **ambientale/emisferica** (luce diffusa dal cielo, senza direzione, economica), **direzionale** (il sole: raggi paralleli, può proiettare ombre), **puntiforme** e **spot** (costose, da evitare su mobile in grande numero).
+**Nel progetto**: una luce emisferica + un sole direzionale.
+**Dove**: `src/engine/world/lighting.ts` (M5).
+
+### Materiali PBR
+
+*Physically Based Rendering*: materiali descritti da parametri fisici (colore base, metallicità, rugosità) che reagiscono in modo realistico a qualunque luce. È il modello di glTF e di `MeshStandardMaterial`. Le texture **ORM** impacchettano in un'immagine i canali Occlusion, Roughness, Metalness.
+**Dove**: materiali dei GLB, libreria materiali ([asset-pipeline.md](asset-pipeline.md#nomi)).
+
+### Ombre e shadow map
+
+Per sapere se un punto è in ombra, il renderer disegna la scena anche dal punto di vista della luce in una **shadow map** (una texture di profondità). Costo: un rendering in più per ogni luce che proietta ombre, e risoluzione limitata (ombre "seghettate" se l'area coperta è grande). Su mobile: area piccola, risoluzione bassa, o ombre **precalcolate** (*baked*) nelle texture.
+**Dove**: `src/engine/rendering/QualityTier.ts`, M5.
+
+### Spazio colore e tone mapping
+
+Le immagini sono in **sRGB** (spazio non lineare, adatto all'occhio); i calcoli di luce vanno fatti in spazio **lineare**. Three.js converte se si dichiara correttamente lo spazio colore di ogni texture (base color = sRGB, normal/ORM = lineare/"Non-Color" in Blender). Il **tone mapping** comprime luminosità molto alte in un intervallo visualizzabile (come un'esposizione fotografica).
+**Dove**: `src/engine/rendering/createRenderer.ts`.
+
+## Vista
+
+### Camera
+
+Definisce da dove e come si guarda la scena. **Prospettica** (`PerspectiveCamera`: oggetti lontani più piccoli, come l'occhio) o **ortografica** (nessuna prospettiva, come una pianta). Parametri: campo visivo (FOV), rapporto d'aspetto, piani *near* e *far* (oltre i quali nulla è disegnato).
+**Dove**: `src/engine/camera/`.
+
+### Frustum e frustum culling
+
+Il **frustum** è il volume visibile dalla camera (una piramide tronca tra *near* e *far*). Il **frustum culling** scarta gli oggetti fuori da questo volume prima di disegnarli: Three.js lo fa automaticamente per ogni mesh usando la sua *bounding sphere*. Per questo unire *troppo* (un'unica mesh enorme) può peggiorare: non viene mai scartata.
+**Dove**: `src/engine/world/` (dimensione delle zone e dei blocchi uniti).
+
+### Depth buffer e z-fighting
+
+Il **depth buffer** memorizza per ogni pixel la distanza della superficie più vicina, così le superfici dietro restano nascoste. Due superfici quasi coincidenti (strada e terreno) "litigano" e sfarfallano: **z-fighting**. Soluzioni: sollevare leggermente la strada, `polygonOffset`, rapporto *near/far* non eccessivo.
+**Dove**: strade (`roads.py`, layer `roads`), configurazione della camera.
+
+### Device pixel ratio
+
+Rapporto tra pixel fisici e pixel CSS (2–3 sui telefoni). Renderizzare a piena densità su un telefono con DPR 3 significa 9 volte i pixel di DPR 1: è il primo parametro da limitare per le prestazioni.
+**Dove**: `src/engine/rendering/QualityTier.ts`.
+
+### Raycasting
+
+Lanciare un raggio (dalla camera attraverso il punto toccato sullo schermo) e trovare quali oggetti interseca. Serve per selezionare oggetti col mouse/tocco e per misurare la quota del terreno sotto un punto. Analogia: una query spaziale "cosa c'è lungo questa linea?".
+**Dove**: `src/engine/picking/`, vincoli della camera.
+
+## Asset
+
+### glTF e GLB
+
+**glTF 2.0** è lo standard Khronos per trasmettere scene 3D: JSON per la struttura + buffer binari per geometrie/texture. **GLB** è la versione in un unico file binario. È "il JPEG del 3D": Blender lo esporta, Three.js lo carica con `GLTFLoader`. Supporta estensioni (compressione, materiali avanzati).
+**Dove**: `src/engine/assets/`, `public/models/`, `public/world/`.
+
+### Compressione: meshopt e KTX2
+
+**meshopt** (`EXT_meshopt_compression`) comprime le geometrie e si decomprime molto velocemente nel browser. **KTX2/Basis Universal** è un formato di texture che resta **compresso anche nella memoria GPU** (a differenza di PNG/JPEG), riducendo memoria e tempo di caricamento; viene "transcodificato" al formato supportato dal dispositivo. Entrambi richiedono decoder WebAssembly.
+**Dove**: `scripts/optimize-assets.ts`, `src/engine/assets/`, CSP in [security.md](security.md#header-http).
+
+## Prestazioni
+
+### Draw call
+
+Ogni volta che la CPU chiede alla GPU di disegnare un gruppo di triangoli con un certo materiale è una **draw call**. Il costo non è tanto nei triangoli quanto nella preparazione di ogni chiamata. Analogia perfetta: il **problema N+1 delle query**. 1000 edifici come 1000 mesh = 1000 draw call (lento su mobile); uniti in una mesh = 1 draw call. Budget: ≤ 100 su mobile.
+**Dove**: merge in pipeline (`buildings.py`), verifica in E2E (`renderer.info.render.calls`).
+
+### Instancing
+
+Disegnare **molte copie della stessa geometria e materiale** con posizioni diverse in **una sola draw call** (`InstancedMesh`): la GPU riceve una geometria e una lista di matrici. Analogia: un *prepared statement* eseguito con molti set di parametri in batch. Ideale per lampioni, panchine, alberi.
+**Dove**: layer `props` (M5).
+
+### Merge e BatchedMesh
+
+**Merge**: unire più geometrie *diverse* con lo stesso materiale in un'unica geometria statica (una draw call, ma non si possono più muovere singolarmente). **BatchedMesh**: via di mezzo di Three.js — geometrie diverse, stesso materiale, una draw call, ma ogni elemento resta indirizzabile e scartabile singolarmente dal culling.
+**Dove**: edifici per zona (pipeline), eventuali elementi in M5.
+
+### LOD
+
+*Level of Detail*: più versioni dello stesso oggetto con dettaglio decrescente, scelte in base alla distanza dalla camera (`THREE.LOD`). Analogia: servire una miniatura invece dell'immagine originale quando è piccola sullo schermo. Va usato dove misurato utile (monumenti complessi), non ovunque.
+**Dove**: monumenti (`-lod0/1/2` in Blender), `src/engine/world/`; anche le zone sono una forma di LOD "a blocchi".
+
+### Dispose
+
+Le risorse GPU (geometrie, texture, materiali, render target) **non vengono liberate dal garbage collector** di JavaScript: bisogna chiamare `dispose()`. `scene.remove(obj)` toglie l'oggetto dalla scena ma lascia la memoria occupata. Analogia: connessioni a un database o file aperti — il GC non le chiude per te in modo affidabile; serve un `close()` esplicito (o un context manager). Con risorse condivise serve il **reference counting**: si libera solo quando nessuno le usa più.
+**Dove**: `src/engine/assets/AssetManager.ts`, ogni `dispose()` dei sottosistemi, test di memoria.
+
+### Precisione float32
+
+La GPU usa numeri `float32` (~7 cifre significative). Coordinate grandi come quelle UTM (4 100 000 m) perdono i decimali: vertici che tremano. Per questo lavoriamo in coordinate locali vicine all'origine.
+**Dove**: [ADR-0003](adr/0003-sistema-di-coordinate.md).
+
+## Dati geografici
+
+### DEM, DTM, DSM
+
+**DEM** (*Digital Elevation Model*): griglia di quote, termine generico. **DTM** (*Terrain*): quota del suolo nudo, senza edifici né alberi — quello che ci serve. **DSM** (*Surface*): include edifici e vegetazione (Copernicus GLO-30 è un DSM). La **risoluzione** (10 m, 2 m) è la distanza tra due punti della griglia.
+**Dove**: [data-pipeline.md](data-pipeline.md), `pipeline/palazzolo_pipeline/terrain.py`.
+
+### TIN
+
+*Triangulated Irregular Network*: superficie fatta di triangoli di dimensione variabile, più fitti dove il terreno cambia e più radi dove è piatto. Rispetto a una griglia regolare usa molti meno triangoli a parità di errore.
+**Dove**: `pipeline/palazzolo_pipeline/terrain.py`.
+
+### Proiezione UTM
+
+La Terra è (quasi) una sfera; le mappe sono piane. Una **proiezione** trasforma longitudine/latitudine in coordinate piane in metri. **UTM** divide il mondo in fusi di 6°; Palazzolo è nel fuso **33N** (EPSG:32633). In un'area di pochi km la distorsione è trascurabile e si può misurare in metri con semplici sottrazioni.
+**Dove**: [ADR-0003](adr/0003-sistema-di-coordinate.md), `pipeline/palazzolo_pipeline/geo.py`.

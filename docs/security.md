@@ -1,0 +1,115 @@
+# Sicurezza
+
+> Si applica fin dal prototipo. Anche un sito statico ha superfici di attacco: dipendenze, contenuti, hosting, CI, account.
+
+## 1. Threat model leggero
+
+### Beni da proteggere
+
+| Bene | Perché conta |
+|---|---|
+| **Integrità del sito** | Un sito defacciato o che distribuisce malware danneggia il Comune e lo studio |
+| **Fiducia/reputazione istituzionale** | È un prodotto destinato alla PA |
+| **Privacy dei visitatori** | Obblighi GDPR; nessun dato personale dovrebbe uscire verso terzi |
+| **Segreti della CI** (token di deploy) | Chi li ottiene può pubblicare qualsiasi cosa |
+| **Account** (GitHub, hosting, dominio/DNS) | Controllo totale del progetto |
+| **Integrità dei dati e delle attribuzioni** | Violare le licenze (ODbL, CC BY) è un rischio legale |
+
+### Superfici e minacce (STRIDE semplificato)
+
+| # | Superficie | Minaccia | Mitigazioni |
+|---|---|---|---|
+| T1 | Dipendenze npm/PyPI | Pacchetto compromesso o malevolo (script di installazione, codice iniettato nel bundle) | Lockfile; `npm ci`; dipendenze minime e motivate; Dependabot; `npm audit`/`pip-audit`; revisione dei diff delle dipendenze nelle PR; valutare `ignore-scripts` (§4) |
+| T2 | GitHub Actions | Azione di terzi compromessa (tag spostati), injection da titoli/branch delle PR | Actions fissate a SHA completo; zizmor; `permissions` minimi; nessun `pull_request_target` con checkout del codice della PR; nessun input non fidato interpolato in `run:` |
+| T3 | Contenuti (Markdown/JSON) | XSS tramite testo malevolo (oggi da PR, domani da CMS) | Validazione con schema; niente HTML grezzo nel Markdown; sanificazione in build; niente `innerHTML` a runtime; CSP restrittiva come seconda linea |
+| T4 | Asset GLB/KTX2 | File malformato che sfrutta bug dei parser/decoder | Solo asset dal nostro repository, generati dalla nostra pipeline e validati (glTF-Validator); decoder aggiornati |
+| T5 | Hosting | Takeover dell'account, deploy non autorizzato | 2FA obbligatoria; token di deploy a privilegi minimi, con scadenza; deploy solo da CI su `main` |
+| T6 | DNS/dominio | Dirottamento del dominio, sottodomini orfani | 2FA sul registrar; HSTS; rimozione record DNS non usati |
+| T7 | Browser dell'utente | Clickjacking, mixed content, sniffing di MIME, fughe di referrer | Header di sicurezza (§2) |
+| T8 | Risorse di terze parti | Tracciamento involontario (font/CDN esterni), script di terzi compromessi | Tutto auto-ospitato; CSP `default-src 'self'` |
+| T9 | Repository | Segreti committati per errore | Secret scanning + push protection; `.gitignore`; nessun segreto necessario in locale per il prototipo |
+| T10 | Disponibilità | Picchi di traffico / DoS | CDN; sito statico (nessuna risorsa da esaurire lato server) |
+
+<a id="header-http"></a>
+
+## 2. Header HTTP
+
+Definiti in un unico file versionato (`public/_headers`), verificati da test e2e sull'anteprima. Valori iniziali proposti (da affinare in M0.4.5 e M1.6.1):
+
+```text
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+```
+
+Note per lo studio:
+
+- `'wasm-unsafe-eval'` serve perché i decoder **meshopt** e **Basis Universal (KTX2)** sono WebAssembly; non abilita `eval()` di JavaScript.
+- `worker-src blob:` serve perché il loader KTX2 di Three.js crea Web Worker da URL `blob:`. Da verificare in M1.6.1; se possibile si serviranno i worker come file statici e si toglierà `blob:`.
+- `style-src 'self'` senza `'unsafe-inline'`: Astro va configurato per non inserire stili inline (o si useranno gli hash). Verifica in M0.4.5.
+- HSTS: si parte con `max-age` breve in anteprima e si aumenta in produzione; il *preload* solo quando il dominio è definitivo.
+- Obiettivo di irrobustimento successivo: **Trusted Types** (`require-trusted-types-for 'script'`), che rende impossibile per costruzione l'uso di `innerHTML` non controllato.
+
+## 3. Segreti
+
+- **Nessun segreto nel repository**, mai. Il prototipo non ne richiede in locale.
+- Segreti della CI (es. token Cloudflare) in **GitHub Secrets**, preferibilmente legati a un *environment* (`production`, `preview`) con regole di protezione.
+- Token con **privilegi minimi** (solo deploy di quel progetto) e scadenza; rotazione documentata.
+- **Secret scanning** e **push protection** attivi sul repository.
+- `.gitignore` copre `.env*`, chiavi, file di credenziali; file `.env.example` senza valori reali se mai servisse.
+
+<a id="supply-chain"></a>
+
+## 4. Supply chain
+
+- Lockfile committati (`package-lock.json`, `uv.lock`); in CI `npm ci` e `uv sync --frozen`.
+- **Dipendenze minime**: ogni nuova dipendenza va giustificata nella PR (cosa fa, alternative, peso, manutenzione, licenza). Preferire la libreria standard e il codice proprio per funzioni piccole.
+- Versioni esatte (`save-exact=true`).
+- **Dependabot** per `npm`, `uv`/`pip` e `github-actions`, con raggruppamento degli aggiornamenti minori.
+- `npm audit --audit-level=high` e `pip-audit` in CI (bloccanti per vulnerabilità alte/critiche in dipendenze di produzione).
+- **GitHub Actions**: fissate a SHA completo con commento della versione (`uses: actions/checkout@<sha> # v5.x.y`); policy del repository che impone il pinning; analisi con **zizmor**; `permissions: contents: read` di default, permessi aggiuntivi solo nel job che li richiede.
+- Script di installazione npm: valutare `ignore-scripts=true` in `.npmrc` con eccezioni esplicite (alcuni strumenti, come Playwright, scaricano binari in post-install: in quel caso si usa il comando di installazione dedicato).
+- Verifica delle licenze delle dipendenze in CI (solo licenze permissive compatibili; elenco nella pagina crediti).
+
+## 5. Contenuti come dati non fidati
+
+- Tutti i file di contenuto sono validati con schema in build ([ADR-0004](adr/0004-contenuti-data-driven-validati-da-schema.md)).
+- Markdown → HTML **in build**, con HTML grezzo disabilitato e sanificazione (allow-list di tag e attributi); link esterni con `rel="noopener noreferrer"`.
+- A runtime: testo inserito con `textContent`, elementi creati con `document.createElement`; **vietato** `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` con dati non costanti (regola ESLint `no-restricted-properties` / `no-unsanitized`).
+- URL nei contenuti validati (solo `https:` o percorsi relativi).
+
+<a id="privacy-by-design"></a>
+
+## 6. Privacy by design
+
+- **Nessun tracciamento nel prototipo**: nessun cookie, nessun analytics, nessun pixel.
+- **Nessuna risorsa di terzi**: font (Titillium Web, OFL) auto-ospitati, decoder auto-ospitati, nessuna mappa o video incorporato da terzi.
+- I log del CDN contengono IP (dato personale): si documenta nell'informativa il fornitore e la conservazione; nessun uso da parte nostra.
+- `localStorage` usato solo per preferenze tecniche (es. lingua, qualità grafica), senza identificativi: non richiede consenso, va citato nell'informativa.
+- Futuro analytics: solo soluzioni senza cookie, IP anonimizzati, self-hosted in UE, dopo valutazione con il Comune (titolare del trattamento) e aggiornamento dell'informativa.
+
+<a id="requisiti-per-un-futuro-backend"></a>
+
+## 7. Requisiti per un futuro backend
+
+Se si aggiungeranno CMS self-hosted, raccolta di feedback (es. il meccanismo obbligatorio della dichiarazione di accessibilità) o analytics:
+
+- riferimento: **OWASP Top 10** e **OWASP ASVS** livello 2;
+- autenticazione forte per l'area redazionale (SSO del Comune/SPID per gli operatori se richiesto, altrimenti MFA obbligatoria), sessioni sicure, principio del privilegio minimo per i ruoli;
+- **rate limiting** e protezione anti-abuso sugli endpoint pubblici (es. form di feedback: limiti per IP, honeypot, nessun CAPTCHA di terzi che tracci);
+- validazione di ogni input con schema (gli stessi JSON Schema), output encoding, query parametrizzate;
+- CORS ristretto ai domini del sito; CSP aggiornata con l'endpoint (`connect-src`);
+- segreti in un secret manager (AWS Secrets Manager / SSM Parameter Store), mai in variabili committate;
+- log strutturati senza dati personali in chiaro, conservazione limitata; backup cifrati;
+- hosting in UE; valutazione dei requisiti ACN per i servizi cloud della PA;
+- dipendenze e immagini container scansionate (pip-audit, Trivy/Grype) e aggiornate;
+- DPIA se si trattano dati personali in modo non banale.
+
+## 8. Checklist di sicurezza per la review
+
+Inclusa nella checklist di [contributing.md](contributing.md#checklist-di-self-review).

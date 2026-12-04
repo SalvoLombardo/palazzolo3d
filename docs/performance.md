@@ -1,0 +1,82 @@
+# Prestazioni
+
+> I budget sono **requisiti**, non auspici: dove possibile sono verificati automaticamente in CI (`budgets.json`). I valori iniziali derivano dalla ricerca ([best-practices §5](research/best-practices.md#5-prestazioni-su-mobile-di-fascia-media)) e saranno ricalibrati con le misure reali in M7: ogni modifica a un budget va motivata in questo file.
+
+## Dispositivi di riferimento
+
+| Classe | Esempi | Ruolo |
+|---|---|---|
+| **Mobile fascia media (target principale)** | Android di fascia media 2023-2025 (classe Samsung Galaxy A3x/A5x, Xiaomi Redmi Note), iPhone 12/13 | I budget sono tarati su questa classe |
+| Mobile fascia bassa | Android economico 2021-2022 | Deve funzionare con il tier "basso" o offrire il fallback |
+| Desktop/laptop | MacBook M2 (macchina di sviluppo), PC con grafica integrata | 60 FPS |
+| Rete | 4G "lento" (≈ 9 Mbps giù, 150 ms RTT — profilo Lighthouse mobile) | Budget di caricamento |
+
+## Budget di caricamento
+
+| Voce | Budget | Misura |
+|---|---|---|
+| Pagine non-3D: JS totale | ≤ 30 KB (gzip) — idealmente 0 | Script di budget |
+| Pagine non-3D: LCP (4G simulato) | ≤ 2,5 s | Lighthouse CI |
+| Pagina Esplora: JS iniziale (guscio, senza il motore) | ≤ 30 KB gzip | Script di budget |
+| Motore + Three.js (import dinamico) | ≤ 250 KB gzip | Script di budget |
+| Prima scena utilizzabile (JS + zona iniziale) | ≤ 5 MB trasferiti | E2E con conteggio dei byte |
+| Tempo alla prima scena utilizzabile (4G, mobile medio) | ≤ 8 s | Misura su dispositivo |
+| Singola zona aggiuntiva | ≤ 3 MB | Script di budget sul manifest |
+| Totale prototipo (tutte le zone) | ≤ 20 MB | Script di budget |
+| Monumento principale | ≤ 3 MB (vedi [asset-pipeline.md](asset-pipeline.md#budget-per-asset)) | `assets:build` |
+
+## Budget di rendering (mobile di fascia media, tier "medio")
+
+| Voce | Budget | Misura |
+|---|---|---|
+| FPS | ≥ 30 stabili (p95 del tempo di frame ≤ 33 ms); 60 su desktop | Su dispositivo (protocollo sotto) |
+| Draw call per frame | ≤ 100 (tier medio), ≤ 60 (tier basso) | E2E alle inquadrature di riferimento (`renderer.info.render.calls`) |
+| Triangoli visibili | ≤ 300 000 (medio), ≤ 150 000 (basso) | E2E (`renderer.info.render.triangles`) |
+| Memoria texture GPU stimata | ≤ 128 MB | Script (somma delle texture caricate, con mipmap) |
+| Heap JS | ≤ 150 MB | DevTools su dispositivo |
+| Pixel ratio massimo | 2 (alto), 1,5 (medio), 1 (basso) | Configurazione dei tier |
+| Shadow map | 2048² (alto), 1024² (medio), nessuna/precalcolate (basso) | Configurazione dei tier |
+
+## Tier di qualità
+
+Scelta iniziale in base a segnali semplici (dimensione dello schermo, `navigator.hardwareConcurrency`, estensioni WebGL disponibili), poi **adattamento a runtime**: se il tempo di frame medio supera la soglia per alcuni secondi si scende di un livello (prima il pixel ratio, poi le ombre, poi la distanza di vista); si risale con prudenza. L'utente può forzare il livello dalle impostazioni (preferenza salvata in `localStorage`). Niente riconoscimento del modello di telefono: fragile e invadente.
+
+## Tecniche adottate
+
+- Import dinamico del motore solo nella pagina Esplora.
+- Rendering **on demand**: niente frame se nulla cambia (risparmio batteria, meno calore).
+- Merge statico degli edifici per zona/materiale; `InstancedMesh` per elementi ripetuti; `BatchedMesh` se servono geometrie diverse con lo stesso materiale.
+- Compressione meshopt e KTX2; asset con hash nel nome e cache `immutable`.
+- Streaming per zone con isteresi; caricamento progressivo (terreno → edifici → monumento → arredi).
+- LOD per i monumenti, solo se le misure lo giustificano.
+- Materiali condivisi (pochi cambi di stato della GPU).
+- Pausa del loop quando la scheda non è visibile.
+
+## Come si misura
+
+### In CI (deterministico)
+
+- `npm run check:budgets`: pesi dei bundle e degli asset, triangoli e texture dei GLB.
+- E2E: byte trasferiti per la prima scena, draw call e triangoli alle inquadrature di riferimento.
+- Lighthouse CI: metriche delle pagine statiche e del guscio di Esplora.
+
+<a id="protocollo-di-misura-su-dispositivo"></a>
+
+### Su dispositivo
+
+Le prestazioni reali di rendering non si possono misurare in CI (nessuna GPU). Protocollo a ogni milestone da M1:
+
+1. Build di produzione sull'URL di anteprima.
+2. Dispositivo carico (> 50%), non in risparmio energetico, temperatura ambiente, app in background chiuse.
+3. Rete: Wi-Fi e 4G reale (annotare quale).
+4. Aprire `/<lingua>/esplora/?debug&bench`: la modalità `bench` percorre automaticamente le inquadrature di riferimento per 60 s e registra tempo di frame (media, p95, p99), draw call, triangoli, memoria.
+5. Ripetere 3 volte; riportare la mediana nel devlog e in tabella qui sotto.
+6. Debug remoto: Chrome DevTools via USB per Android, Safari Web Inspector per iOS.
+
+### Risultati
+
+| Data | Versione | Dispositivo | Tier | FPS medio | p95 frame (ms) | Draw call | Triangoli | Prima scena (s) |
+|---|---|---|---|---|---|---|---|---|
+| — | — | — | — | — | — | — | — | — |
+
+*(da compilare da M1)*

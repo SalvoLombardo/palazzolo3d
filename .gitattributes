@@ -1,0 +1,19 @@
+# Fine riga normalizzati a LF nel repository
+* text=auto eol=lf
+
+# File binari: nessuna conversione né diff testuale
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.webp binary
+*.glb  binary
+*.ktx2 binary
+*.tif  binary
+*.tiff binary
+*.wasm binary
+
+# Git LFS per i sorgenti degli asset (.blend, texture originali):
+# da attivare in M4 dopo conferma (vedi docs/asset-pipeline.md#sorgenti-degli-asset-e-git-lfs)
+# assets-src/**/*.blend filter=lfs diff=lfs merge=lfs -text
+# assets-src/**/*.png   filter=lfs diff=lfs merge=lfs -text
+# assets-src/**/*.exr   filter=lfs diff=lfs merge=lfs -text

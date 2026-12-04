@@ -1,0 +1,48 @@
+# --- Node / frontend ---
+node_modules/
+dist/
+.astro/
+coverage/
+*.tsbuildinfo
+
+# Playwright: report e risultati locali (le immagini di riferimento in tests/visual/ SI versionano)
+playwright-report/
+test-results/
+blob-report/
+.lighthouseci/
+
+# --- Python / pipeline ---
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+
+# Dati grezzi e di lavoro della pipeline: riscaricabili, verificati da manifest.lock.json
+pipeline/data/raw/
+pipeline/data/work/
+
+# --- Blender ---
+*.blend1
+*.blend2
+
+# --- Segreti: mai nel repository ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.dev.vars
+
+# --- Sistema ed editor ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# --- Claude Code: impostazioni locali personali ---
+.claude/settings.local.json

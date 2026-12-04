@@ -1,0 +1,72 @@
+# Accessibilità
+
+> Ricerca di riferimento: [best-practices §7](research/best-practices.md#7-accessibilità-per-la-pa-italiana).
+
+## Requisiti
+
+| Requisito | Livello | Fonte |
+|---|---|---|
+| **WCAG 2.1 livello AA** | Obbligatorio | Legge 4/2004, Linee guida AgID, EN 301 549 v3.2.1 |
+| Criteri aggiunti in **WCAG 2.2 AA** (2.4.11 focus non oscurato, 2.5.7 movimenti di trascinamento, 2.5.8 dimensione minima dei target, 3.2.6 aiuto coerente, 3.3.7 inserimento ridondante, 3.3.8 autenticazione accessibile) | Adottati da subito | EN 301 549 v4.1.1 (in fase di recepimento), ISO/IEC 40500:2025 |
+| **Dichiarazione di accessibilità** su modello AgID con meccanismo di feedback | Obbligatoria per il prodotto; bozza nella demo (M8) | Linee guida AgID, Allegato 1 |
+| Coerenza con le Linee guida di design della PA (Designers Italia) | Raccomandato | AgID, art. 53 CAD |
+
+Nota: sarà il Comune (o il soggetto erogatore) a pubblicare la dichiarazione ufficiale; noi forniamo il prodotto conforme e la bozza compilata.
+
+## Strategia: due canali equivalenti
+
+1. **Pagine HTML (canale primario e completo)**: ogni luogo ha una pagina con testi, immagini con testo alternativo, elenco dei punti di interesse, pianta statica descritta. Tutto ciò che si può scoprire nella scena 3D è qui. Queste pagine devono essere pienamente conformi.
+2. **Scena 3D (canale aggiuntivo)**: resa il più accessibile possibile, ma non è l'unico modo di accedere a nessuna informazione. Questo è ciò che rende sostenibile la conformità: un canvas 3D non può essere reso equivalente per una persona cieca, mentre il contenuto sì.
+
+## Scelte per la scena 3D
+
+| Area | Scelta |
+|---|---|
+| **Semantica del canvas** | `<canvas>` con `role="img"` e `aria-label` descrittivo che cambia con il luogo corrente (es. "Vista 3D di Piazza del Popolo con la Chiesa di San Sebastiano"); niente `role="application"` |
+| **DOM parallelo** | Elenco dei POI del luogo corrente come veri `<button>` in una regione etichettata ("Punti di interesse"); il focus su un pulsante evidenzia il POI nella scena, Invio sposta la camera e apre la scheda |
+| **Tastiera** | Tutte le funzioni utilizzabili da tastiera; scorciatoie documentate in una finestra di aiuto; nessuna trappola del focus (tranne nei dialog modali, con `Esc`) |
+| **Focus visibile** | Contorno ad alto contrasto su tutti gli elementi interattivi; mai nascosto dall'overlay (WCAG 2.4.11) |
+| **Annunci** | Live region `polite` per: scena pronta, luogo raggiunto, POI selezionato, errori di caricamento |
+| **Movimento** | `prefers-reduced-motion`: transizioni di camera sostituite da tagli netti, nessuna animazione decorativa; nessun lampeggiamento (> 3 volte al secondo vietato) |
+| **Gesti** | Ogni gesto multi-dito o di trascinamento ha un'alternativa con pulsanti a singolo tocco (zoom +/−, rotazione, "centra") — WCAG 2.5.1 e 2.5.7 |
+| **Target** | Pulsanti ≥ 44×44 px su touch (supera il minimo 24×24 di WCAG 2.5.8) |
+| **Contrasto** | Testo ≥ 4,5:1, componenti UI ≥ 3:1; le etichette sopra la scena hanno sempre uno sfondo opaco |
+| **Zoom e reflow** | L'overlay funziona a zoom 200% e con reflow a 320 px CSS di larghezza (WCAG 1.4.10) |
+| **Caricamento** | Barra di progresso con `role="progressbar"` e valori; messaggio alternativo se il caricamento fallisce, con link alle pagine testuali |
+| **Fallback** | Senza WebGL2, o su scelta dell'utente ("Versione testuale"), si arriva ai contenuti equivalenti in un clic |
+| **Lingua** | `lang` corretto su ogni pagina e sui frammenti in altra lingua |
+| **Audio futuro** | Audioguide sempre con trascrizione; nessuna riproduzione automatica |
+
+## Interfaccia e contenuti
+
+- Font: **Titillium Web** (design system PA), dimensione base ≥ 16 px, interlinea ≥ 1,5.
+- Struttura con landmark (`header`, `nav`, `main`, `footer`), titoli gerarchici, link "Salta al contenuto".
+- Immagini: `alt` obbligatorio (validato in `content:check`); immagini decorative con `alt=""`.
+- Linguaggio chiaro; termini tecnici di architettura spiegati (glossario per i visitatori, prodotto completo).
+- Link con testo significativo (niente "clicca qui").
+
+## Verifica
+
+### Automatica (CI)
+
+- axe-core su tutte le pagine (Playwright), zero violazioni `serious`/`critical`.
+- Lighthouse accessibilità ≥ 0,95 (pagine non-3D: 1,0).
+- `content:check`: alt delle immagini, lingue complete.
+- Lint: regole per JSX/HTML accessibile dove applicabili (`eslint-plugin-astro` + regole a11y).
+
+<a id="checklist-di-verifica-manuale"></a>
+
+### Checklist di verifica manuale
+
+A ogni milestone da M4 e in modo completo in M7:
+
+- [ ] Navigazione completa da sola tastiera (pagine e scena), ordine del focus logico, focus sempre visibile.
+- [ ] Lettore di schermo: **NVDA + Firefox/Chrome** su Windows, **VoiceOver + Safari** su macOS e iOS, **TalkBack** su Android: pagine dei luoghi, home, pagina Esplora (annunci, elenco POI, schede).
+- [ ] Zoom 200% e reflow a 320 px.
+- [ ] `prefers-reduced-motion` attivo: nessuna animazione di camera.
+- [ ] Contrasto verificato (anche sopra la scena).
+- [ ] Modalità contrasto elevato di Windows / colori forzati.
+- [ ] Utilizzo con una sola mano su telefono; target ampi.
+- [ ] Tutti i criteri WCAG 2.1 AA della lista di autovalutazione AgID esaminati e annotati.
+
+Quando possibile, coinvolgere persone con disabilità nei test (es. tramite associazioni locali): da proporre allo studio per il prodotto completo.

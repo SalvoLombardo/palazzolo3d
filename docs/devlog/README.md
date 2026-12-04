@@ -1,0 +1,24 @@
+# Diario di sviluppo
+
+Una voce per milestone: cosa è stato fatto, cosa si è imparato, problemi incontrati, decisioni prese, e **riscontri visivi** (screenshot in `img/<milestone>/`, brevi video o GIF). Serve sia come memoria del progetto sia come materiale per la presentazione allo studio.
+
+## Formato di una voce
+
+```markdown
+# M<N> — <titolo> (vX.Y.Z, AAAA-MM-GG)
+
+## In sintesi
+## Cosa è stato fatto (tappe completate, link alle PR)
+## Riscontri visivi (screenshot con didascalia e inquadratura)
+## Misure (prestazioni su dispositivo, budget)
+## Cosa ho imparato / concetti 3D introdotti (link al glossario)
+## Problemi e soluzioni
+## Decisioni (link agli ADR)
+## Prossimi passi
+```
+
+## Voci
+
+| Milestone | Voce | Stato |
+|---|---|---|
+| M0 — Fondamenta | [m0-fondamenta.md](m0-fondamenta.md) | In corso |

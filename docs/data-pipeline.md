@@ -1,0 +1,168 @@
+# Pipeline dei dati geografici
+
+> Stato: **progetto** (implementazione da M0.3 e M2–M3). Sistema di coordinate in [ADR-0003](adr/0003-sistema-di-coordinate.md).
+
+## Obiettivo
+
+Trasformare dati pubblici (DEM per il terreno, OpenStreetMap per edifici e strade) in file GLB pronti per il browser, **in modo riproducibile**: chiunque, rieseguendo la pipeline con gli stessi input, deve ottenere file identici byte per byte.
+
+## Panoramica
+
+```mermaid
+flowchart LR
+  subgraph Fonti
+    TIN[(TINITALY 1.1<br/>10 m · CC BY 4.0)]
+    SITR[(DTM SITR 2 m<br/>licenza da verificare)]
+    OVP[(Overpass API<br/>query con data fissa)]
+  end
+
+  subgraph fetch["1 · fetch"]
+    RAW[data/raw/<br/>file originali<br/>+ sha256]
+  end
+
+  subgraph prepare["2 · prepare"]
+    DEMW[DEM di lavoro<br/>EPSG:32633 · GeoTIFF]
+    GJ[GeoJSON puliti<br/>EPSG:32633]
+  end
+
+  subgraph build["3 · build"]
+    TER[terreno TIN<br/>per zona]
+    BLD[edifici estrusi<br/>per zona e materiale]
+    RD[strade drappeggiate]
+  end
+
+  subgraph out["4 · export"]
+    GLB[public/world/*.glb]
+    MAN[public/world/manifest.json]
+    ODBL[output/odbl/*.geojson<br/>ODbL]
+  end
+
+  TIN --> RAW
+  SITR -.-> RAW
+  OVP --> RAW
+  RAW --> DEMW & GJ
+  DEMW --> TER
+  DEMW --> BLD
+  GJ --> BLD & RD
+  DEMW --> RD
+  TER & BLD & RD --> GLB --> MAN
+  GJ --> ODBL
+```
+
+## Strumenti
+
+| Strumento | Ruolo | Perché |
+|---|---|---|
+| Python 3.13 + **uv** | Ambiente e dipendenze, `uv.lock` | Riproducibilità, velocità; competenza esistente |
+| **pyproj** | Riproiezioni (PROJ) | Standard de facto |
+| **rasterio** (GDAL) | Lettura/scrittura raster, ricampionamento | Standard de facto per GeoTIFF |
+| **shapely** 2 | Geometrie vettoriali: validità, buffer, semplificazione | Veloce (vettorizzato), API chiara |
+| **numpy** | Calcoli su griglie | — |
+| **pydelatin** (o equivalente) | Triangolazione adattiva del terreno (TIN) | Meno triangoli a parità di errore |
+| **trimesh** | Estrusione, unione, export GLB | Export glTF integrato |
+| **jsonschema** | Validazione del manifest con gli schemi esportati da Zod | Contratto unico TS/Python ([ADR-0004](adr/0004-contenuti-data-driven-validati-da-schema.md)) |
+| **pytest** (+ hypothesis) | Test | Vedi [testing.md](testing.md) |
+| **ruff**, **mypy** (strict) | Lint, formattazione, tipi | Stessa disciplina del codice TS |
+
+Le versioni esatte sono fissate in `pipeline/uv.lock`. La lista è indicativa: ogni libreria aggiunta va motivata nella PR (principio delle dipendenze minime). Alternative valutate e scartate per ora: OSMnx (comodo ma porta con sé molte dipendenze, ci serve una piccola parte), GDAL da riga di comando (meno testabile del codice Python).
+
+## Struttura prevista
+
+```text
+pipeline/
+├── pyproject.toml
+├── uv.lock
+├── config/
+│   └── palazzolo.toml          # AOI, zone, fonti, parametri (altezza di piano, tolleranze…)
+├── palazzolo_pipeline/
+│   ├── cli.py                  # comandi: fetch, prepare, build, validate
+│   ├── geo.py                  # conversioni (stessa convenzione di src/engine/geo)
+│   ├── sources/
+│   │   ├── tinitaly.py
+│   │   ├── sitr.py
+│   │   └── overpass.py
+│   ├── terrain.py
+│   ├── buildings.py
+│   ├── roads.py
+│   ├── export_gltf.py
+│   └── manifest.py
+├── data/                       # NON versionato (.gitignore), tranne manifest.lock.json
+│   ├── raw/
+│   ├── work/
+│   └── manifest.lock.json      # sha256 e data di ogni file scaricato — versionato
+├── output/
+│   └── odbl/                   # GeoJSON derivati da OSM — versionati, licenza ODbL
+└── tests/
+    └── fixtures/               # piccoli DEM sintetici, estratti OSM minimi
+```
+
+Comandi previsti:
+
+```bash
+uv run palazzolo-pipeline fetch           # scarica le fonti, verifica i checksum
+uv run palazzolo-pipeline build           # tutte le zone
+uv run palazzolo-pipeline build --zone piazza-del-popolo
+uv run palazzolo-pipeline validate        # valida output e manifest contro gli schemi
+```
+
+## Riproducibilità
+
+1. **Input fissati**: ogni file scaricato è registrato in `data/manifest.lock.json` con URL, data e sha256. Se il checksum cambia (la fonte è stata aggiornata), la pipeline si ferma e chiede un aggiornamento esplicito del lock.
+2. **OSM con data fissa**: la query Overpass usa l'impostazione `[date:"AAAA-MM-GGT00:00:00Z"]` (dati *come erano* in quella data). Aggiornare OSM = cambiare la data in configurazione, in una PR dedicata con confronto visivo.
+3. **Ordinamento e arrotondamento**: le feature sono ordinate per id; le coordinate arrotondate al centimetro prima dell'export; nessun timestamp dentro i GLB.
+4. **Versione della pipeline** scritta nel manifest del mondo.
+5. **Test di determinismo**: due esecuzioni sugli stessi input producono file con lo stesso hash.
+
+**Cosa si versiona**: codice, configurazione, `manifest.lock.json`, GeoJSON ODbL, e i **GLB generati** in `public/world/` (pochi MB in totale per il prototipo: averli nel repository rende la build del sito indipendente dalla pipeline e dai servizi esterni). Se il peso crescesse oltre ~50 MB si passerà a Git LFS o a un bucket di artefatti (nuovo ADR).
+
+## Formati intermedi
+
+| Fase | Formato | Perché |
+|---|---|---|
+| DEM di lavoro | GeoTIFF Float32, EPSG:32633, compressione DEFLATE | Standard, ispezionabile con QGIS |
+| Vettoriali | GeoJSON (EPSG:32633 per il lavoro; EPSG:4326 per gli export ODbL, come richiesto dalla specifica GeoJSON) | Leggibile, diff-abile, apribile in QGIS |
+| Mesh | GLB (glTF binario), coordinate di scena, metri, Y-up | Formato finale per il browser |
+| Manifest | JSON validato con JSON Schema | Contratto con il sito |
+
+Consiglio pratico: installare **QGIS** per ispezionare visivamente i file intermedi; molti problemi (poligoni rovinati, sfasamenti di proiezione) si vedono subito su una mappa.
+
+## Terreno: dettagli
+
+1. Riproiezione del DEM da EPSG:32632 (TINITALY) a EPSG:32633, ricampionamento bilineare.
+2. Ritaglio sulla bounding box della zona più un margine.
+3. Triangolazione adattiva: errore massimo più basso nelle piazze (es. 0,25 m) e più alto in periferia (es. 2 m).
+4. **Gonne** (*skirts*): una striscia di triangoli verticali sul bordo di ogni zona, che nasconde eventuali fessure tra zone adiacenti con triangolazioni diverse.
+5. Conversione in coordinate di scena (sottrazione dell'origine, mappatura assi di ADR-0003), normali calcolate, export GLB.
+
+**Limite noto**: un DEM a 10 m non rappresenta gradini, marciapiedi e scalinate (es. le scalinate delle chiese). Questi elementi vanno modellati negli asset dei monumenti o con piccoli interventi locali sul terreno (fase M5 o prodotto). Il DTM SITR a 2 m migliora molto la situazione nelle piazze.
+
+## Edifici: dettagli
+
+- Fonte: elementi OSM `building=*` (way e relation multipoligono), con cortili interni.
+- Altezza (in ordine di priorità): `height` → `building:levels × 3,3 m` (+ `roof:levels`) → default per tipo di edificio (es. `church` 15 m, residenziale 2 piani). La **fonte** dell'altezza usata viene registrata per ogni edificio.
+- Base: quota **minima** del terreno sotto l'impronta; le pareti scendono di 1–2 m sotto il terreno (fondazione invisibile) così sui pendii nessun edificio resta sospeso.
+- Gli edifici che saranno sostituiti da monumenti (es. le chiese dei luoghi) vengono **esclusi** in base al loro `osm_id` elencato nei contenuti, per non sovrapporre volume OSM e modello.
+- Tetti: piani nel prototipo M3; a falde semplici per impronte quasi rettangolari in M5.
+- Unione per zona e per materiale; un attributo per vertice conserva l'indice dell'edificio (per selezione/evidenziazione future).
+
+## Licenze e attribuzioni
+
+Registro unico (fonte di verità), da cui verrà generata la pagina dei crediti (M6.5):
+
+| Fonte | Licenza | Attribuzione richiesta | Uso nel progetto | Stato |
+|---|---|---|---|---|
+| OpenStreetMap | ODbL 1.0 | "© OpenStreetMap contributors", con link a <https://www.openstreetmap.org/copyright>, visibile senza interazione | Edifici, strade, arredi | Previsto (M3) |
+| TINITALY 1.1 (INGV) | CC BY 4.0 | Tarquini S., Isola I., Favalli M., Battistini A., Dotta G. (2023). TINITALY, a digital elevation model of Italy with a 10 meters cell size (Version 1.1). INGV. <https://doi.org/10.13127/tinitaly/1.1> | Terreno | Previsto (M2) |
+| DTM SITR Regione Siciliana (ATA 2012-13) | **Da verificare** (presumibilmente CC BY 4.0) | Da definire sul metadato | Terreno di dettaglio | 🔴 verifica in M2.2.3 |
+| Copernicus DEM GLO-30 | Licenza Copernicus WorldDEM-30 | "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved" (testo esatto da verificare sulla licenza al momento dell'uso) | Solo riserva | Non usato |
+
+**ODbL e share-alike.** Le nostre geometrie degli edifici sono costruite direttamente da dati OSM: potrebbero essere considerate un *Derivative Database*. Per essere conformi in ogni interpretazione:
+
+- pubblichiamo i GeoJSON derivati in `pipeline/output/odbl/` sotto **ODbL 1.0**, con un file `LICENSE` e l'attribuzione;
+- il resto del progetto (codice, modelli Blender originali, testi) mantiene la propria licenza: i *Produced Work* (la scena renderizzata) possono avere licenza diversa, purché con attribuzione.
+
+**Dati da non usare** senza verifica: Google/Apple Maps e Street View (vietato derivarne geometrie), ortofoto con licenze non aperte, modelli 3D di altri senza licenza esplicita.
+
+## Test della pipeline
+
+Elencati in [testing.md](testing.md#pipeline-python). In sintesi: fixture sintetiche piccole (DEM a piano inclinato noto, estratto OSM di 3–4 edifici con casi limite), test di proprietà sulle proiezioni, test di determinismo, validazione dello schema del manifest.

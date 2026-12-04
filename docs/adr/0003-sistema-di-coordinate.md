@@ -1,0 +1,46 @@
+# ADR-0003: Sistema di coordinate
+
+- **Stato:** Proposto
+- **Data:** 2026-12-04
+- **Collegati:** [data-pipeline.md](../data-pipeline.md), [glossario: sistemi di coordinate](../glossary-3d.md#sistema-di-coordinate)
+
+## Contesto
+
+Dati con sistemi di riferimento diversi devono finire nella stessa scena:
+
+- OpenStreetMap: longitudine/latitudine **WGS84** (EPSG:4326), gradi;
+- TINITALY: **UTM fuso 32N** WGS84 (EPSG:32632), metri;
+- DTM SITR: sistema nazionale/regionale (da verificare sul metadato, probabilmente UTM fuso 33N);
+- Three.js: spazio cartesiano **destrorso, Y verso l'alto**, unità arbitrarie;
+- glTF/Blender: metri; Blender Z-up, glTF Y-up (l'esportatore converte).
+
+Problema numerico: le coordinate UTM valgono centinaia di migliaia (Est) e milioni (Nord) di metri. La GPU lavora in `float32` (circa 7 cifre significative): a 4 100 000 m la precisione è dell'ordine del **mezzo metro**, quindi vertici che "tremano" (*jitter*) e z-fighting. Serve un'origine locale vicina all'area.
+
+Palazzolo Acreide (≈ 14,90° E) cade nel **fuso UTM 33** (12°–18° E).
+
+## Opzioni considerate
+
+1. **Lavorare in WGS84 e convertire in browser**: costoso, impreciso per distanze/aree, logica geodetica nel client.
+2. **UTM 33N (EPSG:32633) + origine locale fissa, conversione in pipeline**: tutti i dati vengono riproiettati offline in metri; il client vede solo coordinate locali piccole.
+3. **Sistema ufficiale italiano RDN2008 / UTM 33N (EPSG:6708)**: più "corretto" per la cartografia nazionale; differenza con WGS84 dell'ordine del metro, irrilevante per una visualizzazione e fonte di confusione con OSM (WGS84).
+4. **Piano tangente locale ENU** (East-North-Up) centrato sull'origine: geodeticamente il più pulito, ma meno strumenti pronti e nessun vantaggio reale su un'area di pochi km.
+
+## Decisione
+
+**Opzione 2.**
+
+- **CRS di lavoro**: WGS 84 / UTM fuso 33N, **EPSG:32633**. Tutta la pipeline Python riproietta i dati qui.
+- **Origine della scena**: un punto fisso definito nel file di configurazione del mondo (`content/world.json`), proposto al centro di Piazza del Popolo, con coordinate UTM arrotondate al metro e una quota di riferimento (es. 650 m s.l.m.). Valori esatti fissati in M2 dai dati OSM/DEM.
+- **Mappatura assi** (UTM → scena Three.js):
+  - `x_scena = Est − Est_origine` (verso Est)
+  - `y_scena = quota − quota_origine` (verso l'alto)
+  - `z_scena = −(Nord − Nord_origine)` (verso **Sud**: Three.js è destrorso con Y in alto, quindi se X punta a Est, il Nord è −Z)
+- **Unità**: 1 unità di scena = **1 metro**. Gli angoli di orientamento nei contenuti sono in gradi, **azimut geografico** (0° = Nord, senso orario), convertiti nel motore.
+- **Unico punto di verità per la conversione**: in TypeScript `src/engine/geo/` (funzioni pure, testate) e in Python `pipeline/palazzolo_pipeline/geo.py` (stessa convenzione, testata con gli **stessi vettori di test** in un file JSON condiviso `tests/fixtures/geo-vectors.json`).
+
+## Conseguenze
+
+- Il client non contiene librerie di proiezione (nessun `proj4` nel bundle): converte solo da UTM a locale con sottrazioni. Per posizionare un POI dato in lat/lon, la conversione avviene in **build** (pipeline o script di validazione dei contenuti).
+- Precisione sub-millimetrica nell'area (coordinate locali entro ±5 km).
+- Se il mondo si estendesse molto oltre l'area (decine di km), servirà un *floating origin* o più origini per zona: segnale per un nuovo ADR.
+- La convenzione Nord = −Z è controintuitiva: è documentata nel glossario e coperta da test ("un punto a Nord dell'origine ha z < 0").
