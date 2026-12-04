@@ -22,6 +22,29 @@ export function failOnConsoleErrors(): void {
   });
 }
 
+/**
+ * Simula un browser senza WebGL2: `getContext('webgl2')` restituisce null. Va chiamata prima
+ * di `page.goto`, perché lo script iniziale gira prima di quelli della pagina.
+ */
+export async function simulateMissingWebGL2(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- richiamato con .call(this)
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      type: string,
+      ...rest: unknown[]
+    ) {
+      if (type === 'webgl2') return null;
+      return (original as (...args: unknown[]) => RenderingContext | null).call(
+        this,
+        type,
+        ...rest,
+      );
+    } as typeof HTMLCanvasElement.prototype.getContext;
+  });
+}
+
 export const viewerCanvas = (page: Page): Locator => page.locator('canvas[data-viewer-canvas]');
 
 /** Apre la pagina Esplora e attende il primo frame disegnato. */

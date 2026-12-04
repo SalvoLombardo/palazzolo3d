@@ -1,6 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { failOnConsoleErrors, snapshot, viewerCanvas as canvas } from './support/explore.ts';
+import {
+  failOnConsoleErrors,
+  simulateMissingWebGL2,
+  snapshot,
+  viewerCanvas as canvas,
+} from './support/explore.ts';
 
 /**
  * Pagina Esplora: il motore 3D viene scaricato solo qui, disegna la scena e segue le
@@ -95,29 +100,14 @@ test('resizing the viewport resizes the canvas and updates the camera aspect', a
 });
 
 test('without WebGL2 the page explains why and downloads no engine', async ({ page }) => {
-  // Simula un browser senza WebGL2: `getContext('webgl2')` restituisce null.
-  await page.addInitScript(() => {
-    // eslint-disable-next-line @typescript-eslint/unbound-method -- richiamato con .call(this)
-    const original = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (
-      this: HTMLCanvasElement,
-      type: string,
-      ...rest: unknown[]
-    ) {
-      if (type === 'webgl2') return null;
-      return (original as (...args: unknown[]) => RenderingContext | null).call(
-        this,
-        type,
-        ...rest,
-      );
-    } as typeof HTMLCanvasElement.prototype.getContext;
-  });
+  await simulateMissingWebGL2(page);
   const scripts = trackScripts(page);
   await page.goto('/it/esplora/');
 
   await expect(page.locator('[data-viewer]')).toHaveAttribute('data-state', 'unsupported');
-  await expect(page.getByText('serve WebGL2')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Torna alla home' })).toBeVisible();
+  const message = page.locator('[data-viewer-message="unsupported"]');
+  await expect(message).toContainText('serve WebGL2');
+  await expect(message.getByRole('link', { name: 'Torna alla home' })).toBeVisible();
   await page.waitForLoadState('networkidle');
   expect(scripts).toHaveLength(1);
 });
