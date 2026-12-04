@@ -1,6 +1,5 @@
 import { Engine, testScene } from '../../engine';
 import type { ExploreOptions } from './options.ts';
-import { installTestProbe } from './testProbe.ts';
 
 /**
  * Il viewer 3D della pagina Esplora: crea l'Engine sul canvas e lo collega alla pagina.
@@ -15,7 +14,15 @@ export interface Viewer {
   dispose(): void;
 }
 
-export function createViewer(canvas: HTMLCanvasElement, options: ExploreOptions): Viewer {
+export async function createViewer(
+  canvas: HTMLCanvasElement,
+  options: ExploreOptions,
+): Promise<Viewer> {
+  // La sonda dei test è un chunk a parte, scaricato solo con `?test`: chi visita il sito
+  // non riceve codice di test. Si carica PRIMA di avviare il motore, così quando compare
+  // `data-ready` la sonda è già disponibile.
+  const testProbe = options.testMode ? await import('./testProbe.ts') : undefined;
+
   const engine = new Engine({
     canvas,
     subsystems: [testScene()],
@@ -27,7 +34,7 @@ export function createViewer(canvas: HTMLCanvasElement, options: ExploreOptions)
   engine.events.once('rendered', () => {
     canvas.dataset.ready = '';
   });
-  const removeProbe = options.testMode ? installTestProbe(engine, canvas) : undefined;
+  const removeProbe = testProbe?.installTestProbe(engine, canvas);
 
   return {
     ready: engine.init(),

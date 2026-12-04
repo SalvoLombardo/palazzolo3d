@@ -58,8 +58,11 @@ for (const [path, title] of [
     await expect(canvas(page)).toHaveAttribute('data-ready', '');
     await expect(page.locator('[data-viewer]')).toHaveAttribute('data-state', 'ready');
     await expect(page.locator('[data-viewer-message]:visible')).toHaveCount(0);
-    // Il guscio della pagina e, dopo, il chunk del motore (import dinamico).
+    // Il guscio della pagina e, dopo, il chunk del motore (import dinamico). Senza `?test`
+    // la sonda dei test non viene né scaricata né installata.
     expect(scripts.length).toBeGreaterThanOrEqual(2);
+    expect(scripts.some((script) => script.includes('testProbe'))).toBe(false);
+    expect(await page.evaluate(() => '__palazzolo3dTest' in window)).toBe(false);
   });
 }
 
