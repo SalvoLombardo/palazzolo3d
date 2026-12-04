@@ -45,6 +45,7 @@ Le **transizioni tra bookmark** sono un modulo nostro di funzioni pure (interpol
 - Negative / costi accettati:
   - scriviamo transizioni e limite del bersaglio, circa un centinaio di righe con i test;
   - `OrbitControls` è codice di esempio di Three.js: le sue API possono cambiare tra le release. Il rischio è contenuto perché la versione di `three` è fissata e ogni aggiornamento passa dalla CI (e2e dei gesti).
+- Limite noto: "mai sotto il suolo" oggi è garantito da bersaglio a terra (quota 0, pan parallelo al suolo) più angolo polare massimo sotto 90°. Con il terreno vero (DEM, da M2) e le piazze in pendenza servirà un vincolo sulla quota del terreno sotto la camera (raycast o campionamento del DEM), da aggiungere nel sottosistema senza cambiare libreria.
 - Cosa ci farebbe rivedere la decisione:
   - se la passeggiata a livello strada (prodotto completo) richiedesse controlli in prima persona con collisioni: si valuterà un sottosistema dedicato, non una modifica di questo;
   - se i gesti touch di `OrbitControls` risultassero inadeguati nei test su dispositivi reali (M1.4.2): in quel caso `camera-controls` è il primo candidato, dietro la stessa API di azioni.
