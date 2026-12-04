@@ -96,9 +96,9 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | M1.4.1 ✅ | ADR-0007: libreria dei controlli (OrbitControls/MapControls vs camera-controls) | ADR accettato ([ADR-0007](adr/0007-controlli-della-camera.md)) | — |
 | M1.4.2 ✅ | Controlli orbita desktop e touch con vincoli (distanza, angolo, niente sotto il suolo) | Navigazione fluida su desktop e su telefono (emulato ✅; reale: verifica manuale del proprietario, vedi devlog M1) | E2E con emulazione mobile: gesti → camera cambia entro i vincoli |
 | M1.4.3 ✅ | Bookmark della camera e transizioni; `prefers-reduced-motion` → taglio netto | Salto animato tra due bookmark | Unit: interpolazione; E2E: con reduced motion niente animazione |
-| **M1.5** | **Input e tastiera** | | |
-| M1.5.1 | Normalizzazione input in azioni; scorciatoie da tastiera | Scena utilizzabile solo da tastiera | E2E: frecce/`+`/`-` muovono la camera |
-| M1.5.2 | Finestra di aiuto accessibile con le scorciatoie | Dialog con focus intrappolato e `Esc` | E2E + axe |
+| **M1.5** ✅ | **Input e tastiera** | | |
+| M1.5.1 ✅ | Normalizzazione input in azioni; scorciatoie da tastiera | Scena utilizzabile solo da tastiera | E2E: frecce/`+`/`-` muovono la camera |
+| M1.5.2 ✅ | Finestra di aiuto accessibile con le scorciatoie | Dialog con focus intrappolato e `Esc` | E2E + axe |
 | **M1.6** | **AssetManager** | | |
 | M1.6.1 | Loader GLB con meshopt e KTX2 (decoder auto-ospitati in `public/`) | Carica un GLB di prova compresso | E2E: GLB caricato; nessuna violazione CSP (`wasm-unsafe-eval`, `worker-src blob:`) |
 | M1.6.2 | Cache e reference counting, `release` → `dispose` | Due richieste dello stesso URL = un download | Unit con loader finto: conteggi e dispose |

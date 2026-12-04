@@ -58,6 +58,21 @@ Il motore 3D prende forma: prima il nucleo che orchestra i sottosistemi, poi ren
 
 ![Bookmark "nord" della scena di prova (immagine di riferimento del test visivo)](img/m1/test-scene-north.png)
 
+### 2026-12-04 — M1.5 Input e tastiera
+
+- **Azioni della camera** (`src/engine/input/`):
+  - tastiera e interfaccia si traducono in tre azioni, `orbit`, `pan` e `zoom`, eseguite da `Engine.perform()` con gli stessi limiti e la stessa inerzia dei gesti;
+  - la mappatura dei tasti è una funzione pura: frecce ruotano, Maiusc + frecce o W A S D spostano, `+`/`−` zoom;
+  - con Ctrl, Alt o Cmd non si intercetta nulla: sono scorciatoie del browser.
+- **Scena focalizzabile**: il contenitore del canvas entra nell'ordine di tabulazione solo a scena pronta (`role="group"`, nome descrittivo, istruzioni collegate). Le scorciatoie valgono solo lì (WCAG 2.1.4), quindi altrove le frecce scorrono la pagina come sempre.
+- **Finestra di aiuto**:
+  - `<dialog>` nativo aperto come modale, con il pulsante "Comandi" o con `?` sulla scena;
+  - il resto della pagina diventa inerte e `Esc` chiude, senza codice nostro;
+  - il focus torna da dove si era partiti.
+- **Trovati dai test**:
+  - **trappola di `OrbitControls`**: `dollyIn(s)` *moltiplica* la distanza per `s` (la rotella gli passa valori < 1), quindi `dollyIn(1.2)` allontanava la camera. L'ha scoperto il test unitario dello zoom.
+  - **controprova sul `preventDefault`**: togliendolo, il test sullo scroll restava verde, perché in questo layout Chrome non scorre comunque. Ora il test legge direttamente `event.defaultPrevented`, e la controprova fallisce come deve.
+
 ## Concetti 3D introdotti
 
 - [Render loop](../glossary-3d.md#render-loop): `requestAnimationFrame`, `dt`, rendering on demand.
@@ -68,4 +83,4 @@ Il motore 3D prende forma: prima il nucleo che orchestra i sottosistemi, poi ren
 
 ## Prossimi passi
 
-M1.5: input normalizzato in azioni e scorciatoie da tastiera (frecce, `+`/`-`), finestra di aiuto accessibile con le scorciatoie.
+M1.6: AssetManager per i modelli GLB compressi (meshopt, KTX2) con decoder auto-ospitati, cache con reference counting e test di memoria; la CSP si allargherà solo di quanto serve ai decoder WebAssembly (`'wasm-unsafe-eval'`, `worker-src`).
