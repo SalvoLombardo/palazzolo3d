@@ -1,4 +1,4 @@
-import { Engine, TEST_SCENE_CAMERA, testScene } from '../../engine';
+import { cameraActionForKey, Engine, TEST_SCENE_CAMERA, testScene } from '../../engine';
 import { bookmarkFor } from './bookmarks.ts';
 import type { ExploreOptions } from './options.ts';
 
@@ -20,13 +20,15 @@ export interface ViewerElements {
   readonly canvas: HTMLCanvasElement;
   /** Pulsanti con `data-bookmark="<id>"`: portano la camera all'inquadratura indicata. */
   readonly bookmarkButtons: readonly HTMLButtonElement[];
+  /** Elemento focalizzabile che riceve i tasti di navigazione (il contenitore della scena). */
+  readonly keyboardTarget: HTMLElement;
 }
 
 export async function createViewer(
   elements: ViewerElements,
   options: ExploreOptions,
 ): Promise<Viewer> {
-  const { canvas, bookmarkButtons } = elements;
+  const { canvas, bookmarkButtons, keyboardTarget } = elements;
 
   // La sonda dei test è un chunk a parte, scaricato solo con `?test`: chi visita il sito
   // non riceve codice di test. Si carica PRIMA di avviare il motore, così quando compare
@@ -56,10 +58,21 @@ export async function createViewer(
   };
   for (const button of bookmarkButtons) button.addEventListener('click', onBookmarkClick);
 
+  // Tastiera: solo quando la scena ha il focus (WCAG 2.1.4), così le frecce continuano a
+  // scorrere la pagina altrove. `preventDefault` solo per i tasti usati dalla scena.
+  const onKeyDown = (event: KeyboardEvent): void => {
+    const action = cameraActionForKey(event);
+    if (action === undefined || !engine.isRunning) return;
+    event.preventDefault();
+    engine.perform(action);
+  };
+  keyboardTarget.addEventListener('keydown', onKeyDown);
+
   return {
     ready: engine.init(),
     dispose: () => {
       for (const button of bookmarkButtons) button.removeEventListener('click', onBookmarkClick);
+      keyboardTarget.removeEventListener('keydown', onKeyDown);
       removeProbe?.();
       delete canvas.dataset.ready;
       engine.dispose();
