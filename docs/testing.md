@@ -26,9 +26,9 @@ flowchart TB
 - `ZoneManager` (percorso simulato della camera → sequenza di eventi attesa);
 - script Node (budget, manifest degli asset, export degli schemi).
 
-**Come**: file `*.test.ts` accanto al codice o in `tests/unit/`. Gli oggetti Three.js "matematici" (`Vector3`, `Matrix4`, `BufferGeometry`) funzionano in Node senza GPU e si testano normalmente.
+**Come**: file `*.test.ts` accanto al codice o in `tests/unit/`. Le dipendenze dal browser (`requestAnimationFrame`, visibilità della pagina) sono iniettate come interfacce: i test usano versioni finte in file `*.fixture.ts` (es. `src/engine/core/frameFakes.fixture.ts`), esclusi dalla copertura e mai importati dal codice di produzione. Gli oggetti Three.js "matematici" (`Vector3`, `Matrix4`, `BufferGeometry`) funzionano in Node senza GPU e si testano normalmente.
 
-**Soglie**: coverage minima 80% su `src/engine/geo`, `src/content/schema`, `src/engine/assets`, `src/engine/world`; nessuna soglia sul codice di sola presentazione.
+**Soglie**: coverage minima 80% su `src/engine/core`, `src/engine/geo`, `src/content/schema`, `src/engine/assets`, `src/engine/world`; nessuna soglia sul codice di sola presentazione.
 
 ## 2. End-to-end (Playwright)
 

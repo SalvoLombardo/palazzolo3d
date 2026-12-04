@@ -171,21 +171,28 @@ Il motore definisce **i propri tipi di input** (es. `EngineWorldDescriptor`); è
 
 ### 5.2 Ciclo di vita
 
-Ogni sottosistema implementa la stessa interfaccia minima (bozza, sarà raffinata in M1):
+Ogni sottosistema implementa la stessa interfaccia minima (`src/engine/core/Subsystem.ts`, M1.1):
 
 ```ts
-// Bozza indicativa dell'interfaccia comune dei sottosistemi.
 interface Subsystem {
+  readonly name: string;
   /** Alloca risorse. Può essere asincrono (caricamenti). */
-  init(): Promise<void> | void;
-  /** Chiamato a ogni frame con il tempo trascorso in secondi. */
-  update?(dt: number): void;
-  /** Libera TUTTE le risorse GPU e gli event listener. Idempotente. */
+  init?(): void | Promise<void>;
+  /** Avanza di dt secondi; true = "sto ancora animando, servono altri frame". */
+  update?(dtSeconds: number): boolean;
+  /** Libera TUTTE le risorse GPU e gli event listener. Idempotente, regge un init fallito. */
   dispose(): void;
 }
 ```
 
-`Engine.dispose()` chiama `dispose()` dei sottosistemi in ordine inverso rispetto all'inizializzazione. Un test verifica che dopo `dispose()` i contatori di `renderer.info.memory` (geometrie, texture) siano tornati a zero e che non restino listener sul `window`.
+Regole del ciclo di vita (`SubsystemGroup`, testate in `SubsystemGroup.test.ts`):
+
+- `init` in ordine di registrazione, uno alla volta (anche se asincroni);
+- se un `init` fallisce si distruggono il sottosistema fallito e quelli già pronti, poi l'errore risale all'`Engine`, che si chiude;
+- se `dispose()` arriva durante l'inizializzazione (l'utente lascia la pagina mentre carica), l'inizializzazione si interrompe senza emettere `ready`;
+- il valore restituito da `update` alimenta il **rendering on demand** del `RenderLoop`: si ridisegna solo se qualcuno anima o ha chiamato `invalidate()`; con la pagina nascosta il loop è fermo.
+
+`Engine.dispose()` ferma il loop, chiama `dispose()` dei sottosistemi in ordine inverso rispetto all'inizializzazione, emette `disposed` e rimuove tutti i listener del bus. Un test verifica che dopo `dispose()` i contatori di `renderer.info.memory` (geometrie, texture) siano tornati a zero e che non restino listener sul `window`.
 
 ### 5.3 Avvio della pagina "Esplora"
 

@@ -12,4 +12,6 @@ Rendering, camera, input, caricamento degli asset e gestione del mondo, costruit
 
 ## Sottocartelle previste
 
-Verranno create man mano nella roadmap (M1–M4): `core/`, `rendering/`, `camera/`, `input/`, `assets/`, `world/`, `procedural/`, `picking/`, `geo/`, `debug/`. Responsabilità di ciascuna: [architettura §5.1](../../docs/architecture.md#51-moduli-e-responsabilità).
+- [`core/`](core/) (M1.1): `Engine`, ciclo di vita dei sottosistemi (`Subsystem`, `SubsystemGroup`), `EventBus` tipizzato, `RenderLoop` con rendering on demand e adattatori del browser (`browser.ts`).
+
+Le altre verranno create man mano nella roadmap (M1–M4): `rendering/`, `camera/`, `input/`, `assets/`, `world/`, `procedural/`, `picking/`, `geo/`, `debug/`. Responsabilità di ciascuna: [architettura §5.1](../../docs/architecture.md#51-moduli-e-responsabilità).
