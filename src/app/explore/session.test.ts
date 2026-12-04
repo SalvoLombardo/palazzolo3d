@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { ExploreSession, type ExploreSessionOptions, type ExploreState } from './session.ts';
+import {
+  ExploreSession,
+  type ExploreSessionOptions,
+  type ExploreState,
+  type LoadingStep,
+} from './session.ts';
 import type { Viewer } from './viewer.ts';
 
 /** Una promessa risolvibile dall'esterno: il test decide quando "arriva" il risultato. */
@@ -32,18 +37,21 @@ function fakeViewer(ready: Promise<void> = Promise.resolve()): Viewer & { dispos
 function setup(overrides: Partial<ExploreSessionOptions> = {}): {
   session: ExploreSession;
   states: ExploreState[];
+  steps: LoadingStep[];
   reportError: ReturnType<typeof vi.fn>;
 } {
   const states: ExploreState[] = [];
+  const steps: LoadingStep[] = [];
   const reportError = vi.fn();
   const session = new ExploreSession({
     isSupported: () => true,
     loadViewer: () => Promise.resolve(fakeViewer()),
     setState: (state) => states.push(state),
+    reportProgress: (step) => steps.push(step),
     reportError,
     ...overrides,
   });
-  return { session, states, reportError };
+  return { session, states, steps, reportError };
 }
 
 describe('ExploreSession', () => {
@@ -51,6 +59,40 @@ describe('ExploreSession', () => {
     const { session, states } = setup();
     await session.start();
     expect(states).toEqual(['loading', 'ready']);
+  });
+
+  it('reports the engine download, then the scene start, before ready', async () => {
+    const viewerLoad = deferred<Viewer>();
+    const ready = deferred<undefined>();
+    const { session, states, steps } = setup({ loadViewer: () => viewerLoad.promise });
+
+    const started = session.start();
+    expect(states).toEqual(['loading']);
+    expect(steps).toEqual(['engine']);
+
+    viewerLoad.resolve(fakeViewer(ready.promise));
+    await vi.waitFor(() => {
+      expect(steps).toEqual(['engine', 'scene']);
+    });
+    expect(states).toEqual(['loading']);
+
+    ready.resolve(undefined);
+    await started;
+    expect(states).toEqual(['loading', 'ready']);
+  });
+
+  it('reports no loading step when WebGL2 is missing or after closing', async () => {
+    const unsupported = setup({ isSupported: () => false });
+    await unsupported.session.start();
+    expect(unsupported.steps).toEqual([]);
+
+    const viewerLoad = deferred<Viewer>();
+    const closing = setup({ loadViewer: () => viewerLoad.promise });
+    const started = closing.session.start();
+    closing.session.close();
+    viewerLoad.resolve(fakeViewer());
+    await started;
+    expect(closing.steps).toEqual(['engine']);
   });
 
   it('never downloads the viewer when WebGL2 is missing', async () => {
