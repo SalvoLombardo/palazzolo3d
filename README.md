@@ -30,7 +30,7 @@ Motivazioni in [ADR-0001](docs/adr/0001-stack-tecnologico.md).
 
 ## Avvio
 
-Requisiti: **Node.js 26 LTS** (versione esatta in [`.nvmrc`](.nvmrc), consigliato [nvm](https://github.com/nvm-sh/nvm)), **Docker** (per i test visivi). Da M0.3: Python 3.13 con [uv](https://docs.astral.sh/uv/); da M4: Blender (solo per gli asset).
+Requisiti: **Node.js 26 LTS** (versione esatta in [`.nvmrc`](.nvmrc), consigliato [nvm](https://github.com/nvm-sh/nvm)), **Docker** (per i test visivi). Python 3.14 con [uv](https://docs.astral.sh/uv/); da M4: Blender (solo per gli asset).
 
 ```bash
 nvm use                           # seleziona la versione di Node del progetto

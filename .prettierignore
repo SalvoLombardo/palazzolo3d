@@ -12,3 +12,4 @@ pipeline/uv.lock
 
 # Testo ufficiale della licenza: non va toccato.
 LICENSE
+pipeline/.venv/

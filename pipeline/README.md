@@ -1,0 +1,36 @@
+# `pipeline/` — pipeline dei dati geografici
+
+Progetto Python che trasforma DEM e dati OpenStreetMap in file glTF per il sito. Documentazione completa: [docs/data-pipeline.md](../docs/data-pipeline.md).
+
+Stato: **scheletro** (M0.3). Comandi presenti, logica in arrivo con M2 (terreno) e M3 (edifici e strade).
+
+## Requisiti
+
+- [uv](https://docs.astral.sh/uv/): gestisce Python 3.14 (versione in `.python-version`), l'ambiente virtuale e le dipendenze fissate in `uv.lock`.
+
+## Comandi
+
+```bash
+cd pipeline
+uv sync                                   # crea .venv e installa le dipendenze dal lockfile
+uv run palazzolo-pipeline --help
+uv run palazzolo-pipeline fetch           # (M2.2) scarica le fonti e verifica i checksum
+uv run palazzolo-pipeline build [--zone ID]  # (M2.3) genera terreno, edifici e strade
+uv run palazzolo-pipeline validate        # (M2.3) valida output e manifest
+
+uv run pytest                             # test
+uv run ruff check . && uv run ruff format --check .   # lint e formattazione
+uv run mypy palazzolo_pipeline tests      # tipi (modalità strict)
+uv run pip-audit --skip-editable          # vulnerabilità note nelle dipendenze
+```
+
+## Struttura
+
+```text
+pipeline/
+├── config/palazzolo.toml      # configurazione: CRS, zone (poi AOI, fonti, parametri)
+├── palazzolo_pipeline/
+│   ├── cli.py                 # comandi
+│   └── config.py              # lettura e convalida della configurazione
+└── tests/
+```
