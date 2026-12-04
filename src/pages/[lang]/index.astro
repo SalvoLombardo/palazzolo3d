@@ -1,0 +1,27 @@
+---
+/**
+ * Home provvisoria, una per lingua. `[lang]` è un parametro di rotta: in una build
+ * statica Astro genera una pagina per ogni valore restituito da `getStaticPaths`
+ * (qui: /it/ e /en/).
+ */
+import type { GetStaticPaths } from 'astro';
+
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { LOCALES, assertLocale, localeHomePath, useTranslations, type Locale } from '../../i18n';
+
+export const getStaticPaths = (() =>
+  LOCALES.map((lang) => ({ params: { lang } }))) satisfies GetStaticPaths;
+
+const locale = assertLocale(Astro.params.lang);
+const t = useTranslations(locale);
+
+const alternates = Object.fromEntries(
+  LOCALES.map((lang) => [lang, localeHomePath(lang)]),
+) as Record<Locale, string>;
+---
+
+<BaseLayout locale={locale} title={t('home.title')} alternates={alternates}>
+  <h1>{t('home.title')}</h1>
+  <p class="lead">{t('home.lead')}</p>
+  <p class="notice">{t('home.status')}</p>
+</BaseLayout>

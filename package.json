@@ -1,0 +1,29 @@
+{
+  "name": "palazzolo3d",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Interactive 3D exploration of Palazzolo Acreide in the browser",
+  "license": "EUPL-1.2",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SalvoLombardo/palazzolo3d.git"
+  },
+  "engines": {
+    "node": ">=24.16.0 <25"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "typecheck": "astro check"
+  },
+  "dependencies": {
+    "astro": "7.4.14"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@types/node": "24.19.4",
+    "typescript": "6.0.3"
+  }
+}
