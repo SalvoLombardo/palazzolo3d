@@ -26,9 +26,9 @@ flowchart TB
 - `ZoneManager` (percorso simulato della camera → sequenza di eventi attesa);
 - script Node (budget, manifest degli asset, export degli schemi).
 
-**Come**: file `*.test.ts` accanto al codice o in `tests/unit/`. Gli oggetti Three.js "matematici" (`Vector3`, `Matrix4`, `BufferGeometry`) funzionano in Node senza GPU e si testano normalmente.
+**Come**: file `*.test.ts` accanto al codice o in `tests/unit/`. Le dipendenze dal browser (`requestAnimationFrame`, visibilità della pagina) sono iniettate come interfacce: i test usano versioni finte in file `*.fixture.ts` (es. `src/engine/core/frameFakes.fixture.ts`), esclusi dalla copertura e mai importati dal codice di produzione. Gli oggetti Three.js "matematici" (`Vector3`, `Matrix4`, `BufferGeometry`) funzionano in Node senza GPU e si testano normalmente.
 
-**Soglie**: coverage minima 80% su `src/engine/geo`, `src/content/schema`, `src/engine/assets`, `src/engine/world`; nessuna soglia sul codice di sola presentazione.
+**Soglie**: coverage minima 80% su `src/engine/core`, `src/engine/geo`, `src/content/schema`, `src/engine/assets`, `src/engine/world`; nessuna soglia sul codice di sola presentazione.
 
 ## 2. End-to-end (Playwright)
 
@@ -63,7 +63,7 @@ Obiettivo: accorgersi automaticamente se una modifica cambia l'aspetto della sce
 ## 4. Budget e qualità della pagina
 
 - **Script di budget** (`scripts/check-budgets.ts`, logica in `scripts/lib/budgets.ts`): peso gzip di JS e CSS caricati da ogni pagina HTML, peso dei chunk caricati a richiesta, peso totale di `dist/`, divieto di script e stili inline (romperebbero la CSP). Soglie in `budgets.json`, derivate da [performance.md](performance.md). Fallisce la CI se superate. Da M2/M3 si aggiungono peso degli asset per zona, triangoli e texture dei GLB.
-- **Lighthouse CI** (`lighthouserc.json`) sulla build statica: accessibilità = 1,0 sulle pagine non-3D, best practices ≥ 0,95, prestazioni ≥ 0,9 (bloccanti); SEO solo come avviso finché il sito non ha un dominio definitivo (gli `hreflang` richiedono URL assoluti). Sulla pagina Esplora si verificheranno peso e tempi del guscio (FCP/LCP), non gli FPS. I report restano artefatti della CI: nessun caricamento su server pubblici di terzi.
+- **Lighthouse CI** (`lighthouserc.json`) sulla build statica: accessibilità = 1,0 sulle pagine non-3D, best practices ≥ 0,95, prestazioni ≥ 0,9 (bloccanti); SEO solo come avviso finché il sito non ha un dominio definitivo (gli `hreflang` richiedono URL assoluti). Sulla pagina Esplora si verificheranno peso e tempi del guscio (FCP/LCP), non gli FPS. I report restano artefatti della CI: nessun caricamento su server pubblici di terzi. Ogni pagina viene misurata **3 volte** e per le soglie conta il risultato migliore (comportamento predefinito di LHCI): con una sola misura il rumore dei runner condivisi faceva oscillare il punteggio prestazioni di una pagina senza JavaScript tra 0,86 e 1 (PR #5).
 - **Link della documentazione** (`scripts/check-links.ts`): ogni link relativo nei file Markdown versionati deve puntare a un file e a un'ancora esistenti.
 - **Coerenza della configurazione** (`tests/unit/ci-consistency.test.ts`): versione dell'immagine Playwright della CI = versione di `@playwright/test`; tutte le Actions fissate a SHA; `.nvmrc` dentro il range `engines`; template della PR identico alla checklist di [contributing.md](contributing.md#checklist-di-self-review).
 

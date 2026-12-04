@@ -49,8 +49,8 @@ Three.js usa un sistema **destrorso** con **Y verso l'alto**: X a destra, Y in a
 ### Render loop
 
 Il ciclo che a ogni frame (fino a 60–120 volte al secondo) aggiorna lo stato (camera, animazioni) e ridisegna. Si basa su `requestAnimationFrame`, che il browser chiama prima di ogni aggiornamento dello schermo. Analogia: un event loop con un "tick" a frequenza fissa; ogni tick ha ~16 ms di budget (a 60 FPS) — sforare significa scatti.
-**Nel progetto**: rendering *on demand* (si ridisegna solo se qualcosa è cambiato) per risparmiare batteria.
-**Dove**: `src/engine/core/RenderLoop.ts`.
+**Nel progetto**: rendering *on demand* (si ridisegna solo se qualcosa è cambiato) per risparmiare batteria: ogni sottosistema dice da `update(dt)` se sta ancora animando, e chi cambia la scena chiama `invalidate()`. `dt` è il tempo dal frame precedente, in secondi: le animazioni lo usano per andare alla stessa velocità a 60 e a 120 Hz (come un rate limiter che ragiona in tempo reale e non in numero di richieste). Con la scheda nascosta il loop si ferma.
+**Dove**: `src/engine/core/RenderLoop.ts` (logica), `src/engine/core/browser.ts` (`requestAnimationFrame` reale), `src/engine/core/Engine.ts`.
 
 ## Oggetti
 
@@ -170,7 +170,7 @@ Disegnare **molte copie della stessa geometria e materiale** con posizioni diver
 ### Dispose
 
 Le risorse GPU (geometrie, texture, materiali, render target) **non vengono liberate dal garbage collector** di JavaScript: bisogna chiamare `dispose()`. `scene.remove(obj)` toglie l'oggetto dalla scena ma lascia la memoria occupata. Analogia: connessioni a un database o file aperti — il GC non le chiude per te in modo affidabile; serve un `close()` esplicito (o un context manager). Con risorse condivise serve il **reference counting**: si libera solo quando nessuno le usa più.
-**Dove**: `src/engine/assets/AssetManager.ts`, ogni `dispose()` dei sottosistemi, test di memoria.
+**Dove**: `src/engine/core/Subsystem.ts` (contratto), `src/engine/core/SubsystemGroup.ts` (ordine inverso, errori), `src/engine/assets/AssetManager.ts`, test di memoria.
 
 ### Precisione float32
 

@@ -81,10 +81,10 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 
 | # | Sottotappa | Completamento verificabile | Test |
 |---|---|---|---|
-| **M1.1** | **Nucleo del motore** | | |
-| M1.1.1 | Interfaccia `Subsystem`, `Engine` con `init`/`dispose` ordinati | `Engine` crea e distrugge sottosistemi fittizi nell'ordine giusto | Unit: ordine di init/dispose, idempotenza di `dispose` |
-| M1.1.2 | `EventBus` tipizzato | Eventi con payload tipizzati; listener rimossi al dispose | Unit: emissione, rimozione, nessun leak |
-| M1.1.3 | `RenderLoop` con `dt`, pausa quando la scheda è nascosta, rendering on demand | Il loop non renderizza se nulla cambia | Unit con `requestAnimationFrame` finto |
+| **M1.1** ✅ | **Nucleo del motore** | | |
+| M1.1.1 ✅ | Interfaccia `Subsystem`, `Engine` con `init`/`dispose` ordinati | `Engine` crea e distrugge sottosistemi fittizi nell'ordine giusto | Unit: ordine di init/dispose, idempotenza di `dispose` |
+| M1.1.2 ✅ | `EventBus` tipizzato | Eventi con payload tipizzati; listener rimossi al dispose | Unit: emissione, rimozione, nessun leak |
+| M1.1.3 ✅ | `RenderLoop` con `dt`, pausa quando la scheda è nascosta, rendering on demand | Il loop non renderizza se nulla cambia | Unit con `requestAnimationFrame` finto |
 | **M1.2** | **Renderer e resize** | | |
 | M1.2.1 | `createRenderer` (color management, tone mapping, pixel ratio limitato) | Unico punto di creazione del renderer | Unit: calcolo pixel ratio per tier |
 | M1.2.2 | Resize con `ResizeObserver`, aggiornamento camera | Canvas nitido a ogni dimensione | E2E: cambio viewport → dimensioni canvas e aspect corretti |
