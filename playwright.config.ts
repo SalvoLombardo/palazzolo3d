@@ -11,7 +11,9 @@ import { defineConfig, devices } from '@playwright/test';
  */
 const isCI = Boolean(process.env.CI);
 const runVisual = process.env.PLAYWRIGHT_VISUAL === '1';
-const port = 4321;
+// Porta dedicata ai test, diversa da quella di `astro dev` (4321): un server di sviluppo
+// lasciato aperto non deve mai essere scambiato per la build da testare.
+const port = 4329;
 const baseURL = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
@@ -57,12 +59,15 @@ export default defineConfig({
         ]
       : []),
   ],
-  // Serve la build statica (dist/) come farebbe il CDN: i test girano sul prodotto vero,
-  // non sul server di sviluppo. La build va eseguita prima (vedi script test:e2e).
+  // Serve la build statica (dist/) come farebbe il CDN, CON gli header di public/_headers:
+  // i test girano sul prodotto vero, non sul server di sviluppo. La build va eseguita
+  // prima (vedi script test:e2e). Perché non `astro preview`: vedi scripts/serve-dist.ts.
   webServer: {
-    command: `npx astro preview --host 127.0.0.1 --port ${port}`,
+    command: `node scripts/serve-dist.ts --host 127.0.0.1 --port ${port}`,
     url: `${baseURL}/it/`,
-    reuseExistingServer: !isCI,
+    // Mai riusare un server già attivo: potrebbe essere un altro processo senza gli header
+    // di produzione, e i test darebbero risultati fuorvianti.
+    reuseExistingServer: false,
     timeout: 60_000,
   },
 });
