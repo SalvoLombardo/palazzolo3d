@@ -42,7 +42,7 @@ Lo stack si divide in quattro strati: **motore 3D**, **guscio del sito**, **tool
 
 ### Pipeline dati e asset
 
-- **Python 3.13** gestito con **uv** (lockfile `uv.lock`), librerie `pyproj`, `rasterio`, `shapely`, `numpy`, `trimesh`; lint/format con **ruff**, type checking con **mypy** strict.
+- **Python** (3.14 all’accettazione, vedi nota) gestito con **uv** (lockfile `uv.lock`), librerie `pyproj`, `rasterio`, `shapely`, `numpy`, `trimesh`; lint/format con **ruff**, type checking con **mypy** strict.
 - **glTF Transform** (Node) per l'ottimizzazione degli asset GLB.
 - **Blender** (versione corrente) + script Python `bpy` per i monumenti.
 
@@ -79,3 +79,4 @@ Al momento dell'accettazione le versioni correnti erano più recenti di quelle c
 | ESLint | **10.x** | Richiesto da `eslint-plugin-astro` 3 |
 | Vitest | **5.x** | Ultima stabile, compatibile con Vite 8 |
 | Three.js | **r187** (`three@0.187`) | Ultima release al momento |
+| Python | **3.14** | Previsto 3.13; scelta la 3.14 in M0.3: è stabile da oltre un anno, già installata sulla macchina di sviluppo e supportata da tutte le librerie geografiche previste (rasterio ha già le wheel per la 3.14). La 3.15 è uscita da troppo poco. Fissata in `pipeline/.python-version` |

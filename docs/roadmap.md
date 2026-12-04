@@ -48,12 +48,12 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | M0.2.4 ✅ | Vitest + coverage | `npm test` esegue un primo test reale (es. funzione di utilità) | Il test stesso; soglia di coverage configurata |
 | M0.2.5 ✅ | Playwright: smoke test e2e, axe, script Docker per test visivi | `npm run test:e2e` verde in locale; `npm run test:visual` gira in Docker | Home risponde 200, `<html lang="it">`, zero violazioni axe |
 
-### M0.3 Progetto Python della pipeline
+### M0.3 Progetto Python della pipeline ✅
 
 | # | Sottotappa | Completamento verificabile | Test |
 |---|---|---|---|
-| M0.3.1 | Progetto `pipeline/` con uv, Python 3.13, ruff, mypy strict, pytest | `uv run palazzolo-pipeline --help` funziona | `uv run pytest` verde; `ruff check`, `mypy` puliti |
-| M0.3.2 | Struttura comandi (`fetch`, `build`, `validate`) e configurazione da file | Comandi presenti, senza logica | Test della CLI (parsing argomenti) |
+| M0.3.1 ✅ | Progetto `pipeline/` con uv, Python 3.14, ruff, mypy strict, pytest | `uv run palazzolo-pipeline --help` funziona | `uv run pytest` verde; `ruff check`, `mypy` puliti |
+| M0.3.2 ✅ | Struttura comandi (`fetch`, `build`, `validate`) e configurazione da file | Comandi presenti, senza logica | Test della CLI (parsing argomenti) |
 
 ### M0.4 CI e sicurezza della supply chain
 

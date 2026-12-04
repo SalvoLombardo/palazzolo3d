@@ -35,6 +35,13 @@ Primo riscontro visivo, generato dal test di regressione nel container Docker:
 
 ![Home provvisoria in italiano](img/m0/home-it.png)
 
+### 2026-12-04 — M0.3 Progetto Python della pipeline
+
+- Progetto `pipeline/` gestito da **uv** con **Python 3.14** (non 3.13 come previsto: motivazione in ADR-0001). Ancora nessuna dipendenza di runtime: le librerie geografiche entreranno in M2, ciascuna motivata.
+- Configurazione in TOML (`tomllib` della libreria standard), convalidata al caricamento: il sistema di coordinate non è un parametro libero (ADR-0003), le zone devono avere identificativi validi e unici.
+- CLI con `argparse` e codici di uscita espliciti; i comandi esistono e dicono in quale milestone arriverà la loro logica.
+- 22 test pytest; ruff (anche regole di sicurezza `S`), mypy strict, pip-audit puliti.
+
 ## Cose emerse dalla ricerca che hanno cambiato il piano
 
 - **Il prodotto non è solo una scena 3D**: accessibilità, i18n e SEO richiedono pagine HTML statiche per ogni luogo. Da qui la proposta di Astro come guscio, con il motore 3D indipendente.

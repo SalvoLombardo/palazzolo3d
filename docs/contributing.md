@@ -46,7 +46,7 @@ Ogni PR contiene:
 
 ### Python
 
-- Python 3.13, type hints ovunque, `mypy --strict` pulito, `ruff` per lint e formattazione.
+- Python 3.14, type hints ovunque, `mypy --strict` pulito, `ruff` per lint e formattazione.
 - Funzioni pure per la logica geometrica; I/O ai bordi (comandi CLI).
 - `pathlib` per i percorsi, nessun percorso assoluto, configurazione da file TOML.
 - Docstring in italiano sul perché e sulle unità/sistemi di riferimento.

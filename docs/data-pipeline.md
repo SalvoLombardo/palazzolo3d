@@ -53,7 +53,7 @@ flowchart LR
 
 | Strumento | Ruolo | Perché |
 |---|---|---|
-| Python 3.13 + **uv** | Ambiente e dipendenze, `uv.lock` | Riproducibilità, velocità; competenza esistente |
+| Python 3.14 + **uv** | Ambiente e dipendenze, `uv.lock` | Riproducibilità, velocità; competenza esistente |
 | **pyproj** | Riproiezioni (PROJ) | Standard de facto |
 | **rasterio** (GDAL) | Lettura/scrittura raster, ricampionamento | Standard de facto per GeoTIFF |
 | **shapely** 2 | Geometrie vettoriali: validità, buffer, semplificazione | Veloce (vettorizzato), API chiara |

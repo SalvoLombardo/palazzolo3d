@@ -18,4 +18,5 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 - Vitest con soglie di copertura sui moduli di logica.
 - Playwright: test end-to-end su desktop e mobile emulato, controlli axe (zero violazioni WCAG A/AA), regressione visiva in Docker.
 - Script `npm run verify` che esegue in locale tutti i controlli.
+- Progetto Python della pipeline dati (`pipeline/`, Python 3.14 con uv): configurazione TOML convalidata, comandi `fetch`, `build`, `validate` (ancora senza logica), ruff, mypy strict, pytest, pip-audit.
 - `README.md`, `CLAUDE.md`, configurazione minima del repository (`.gitignore`, `.editorconfig`, `.gitattributes`).
