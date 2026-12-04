@@ -99,10 +99,10 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | **M1.5** ✅ | **Input e tastiera** | | |
 | M1.5.1 ✅ | Normalizzazione input in azioni; scorciatoie da tastiera | Scena utilizzabile solo da tastiera | E2E: frecce/`+`/`-` muovono la camera |
 | M1.5.2 ✅ | Finestra di aiuto accessibile con le scorciatoie | Dialog con focus intrappolato e `Esc` | E2E + axe |
-| **M1.6** | **AssetManager** | | |
-| M1.6.1 | Loader GLB con meshopt e KTX2 (decoder auto-ospitati in `public/`) | Carica un GLB di prova compresso | E2E: GLB caricato; nessuna violazione CSP (`wasm-unsafe-eval`, `worker-src blob:`) |
-| M1.6.2 | Cache e reference counting, `release` → `dispose` | Due richieste dello stesso URL = un download | Unit con loader finto: conteggi e dispose |
-| M1.6.3 | Test di memoria | Carica/scarica 10 volte → `renderer.info.memory` torna al valore iniziale | E2E `memory.spec.ts` |
+| **M1.6** ✅ | **AssetManager** | | |
+| M1.6.1 ✅ | Loader GLB con meshopt e KTX2 (decoder auto-ospitati: in `/_astro/` con l'hash nel nome invece che in `public/`, ADR-0008) | Carica un GLB di prova compresso | E2E: GLB caricato; nessuna violazione CSP (`wasm-unsafe-eval`, `worker-src 'self'` senza `blob:`: worker del decoder come file con CSP propria, ADR-0008) |
+| M1.6.2 ✅ | Cache e reference counting, `release` → `dispose` | Due richieste dello stesso URL = un download | Unit con loader finto: conteggi e dispose |
+| M1.6.3 ✅ | Test di memoria | Carica/scarica 10 volte → `renderer.info.memory` torna al valore iniziale | E2E `memory.spec.ts` |
 | **M1.7** | **Debug** | | |
 | M1.7.1 | lil-gui + statistiche (FPS, draw call, triangoli, memoria GPU) con `?debug` | Pannello visibile solo con `?debug` | Test di budget: lil-gui assente dal bundle principale |
 | **M1.8** | **Caricamento e fallback** | | |

@@ -22,7 +22,7 @@
 | T1 | Dipendenze npm/PyPI | Pacchetto compromesso o malevolo (script di installazione, codice iniettato nel bundle) | Lockfile; `npm ci`; dipendenze minime e motivate; Dependabot; `npm audit`/`pip-audit`; revisione dei diff delle dipendenze nelle PR; valutare `ignore-scripts` (§4) |
 | T2 | GitHub Actions | Azione di terzi compromessa (tag spostati), injection da titoli/branch delle PR | Actions fissate a SHA completo; zizmor; `permissions` minimi; nessun `pull_request_target` con checkout del codice della PR; nessun input non fidato interpolato in `run:` |
 | T3 | Contenuti (Markdown/JSON) | XSS tramite testo malevolo (oggi da PR, domani da CMS) | Validazione con schema; niente HTML grezzo nel Markdown; sanificazione in build; niente `innerHTML` a runtime; CSP restrittiva come seconda linea |
-| T4 | Asset GLB/KTX2 | File malformato che sfrutta bug dei parser/decoder | Solo asset dal nostro repository, generati dalla nostra pipeline e validati (glTF-Validator); decoder aggiornati |
+| T4 | Asset GLB/KTX2 | File malformato che sfrutta bug dei parser/decoder | Solo asset dal nostro repository, generati dalla nostra pipeline e validati (glTF-Validator); decoder aggiornati con Three.js; il decoder Basis gira in un worker senza rete e con CSP propria (ADR-0008) |
 | T5 | Hosting | Takeover dell'account, deploy non autorizzato | 2FA obbligatoria; token di deploy a privilegi minimi, con scadenza; deploy solo da CI su `main` |
 | T6 | DNS/dominio | Dirottamento del dominio, sottodomini orfani | 2FA sul registrar; HSTS; rimozione record DNS non usati |
 | T7 | Browser dell'utente | Clickjacking, mixed content, sniffing di MIME, fughe di referrer | Header di sicurezza (§2) |
@@ -36,11 +36,11 @@
 
 Definiti in un unico file versionato (`public/_headers`), applicati in locale e in CI dal server di test `scripts/serve-dist.ts` e verificati da `tests/e2e/security-headers.spec.ts` (da M0.5 anche sulla URL di anteprima). Il test verifica anche che uno script inline iniettato venga **bloccato** dalla CSP.
 
-**In vigore da M0.4.5** (sito senza JavaScript, solo HTML e CSS):
+**In vigore da M1.6** (M0.4.5 per la parte statica):
 
 ```text
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
   Strict-Transport-Security: max-age=86400
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
@@ -50,12 +50,21 @@ Definiti in un unico file versionato (`public/_headers`), applicati in locale e 
 
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
+
+/_astro/basis-worker.*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'unsafe-eval'
 ```
+
+**Decoder degli asset (M1.6, [ADR-0008](adr/0008-caricamento-degli-asset.md)):**
+
+- `script-src 'wasm-unsafe-eval'`: i decoder **meshopt** e **Basis Universal (KTX2)** sono WebAssembly. Permette di compilare WebAssembly, **non** abilita `eval()` di JavaScript.
+- `worker-src 'self'`: i Web Worker solo da file del nostro dominio, **mai da URL `blob:`**. `KTX2Loader` di Three.js creerebbe il worker da un blob; noi lo serviamo come file (`/_astro/basis-worker.<hash>.js`).
+- Il decoder Basis (compilato con Emscripten/embind) genera funzioni con `new Function(…)`, cioè un eval. Un worker `blob:` erediterebbe la CSP della pagina, obbligando a mettere `'unsafe-eval'` su tutto il sito. Un worker caricato da URL riceve invece la CSP della **propria** risposta: solo quel file ha `script-src 'unsafe-eval'`, con `default-src 'none'` (nessuna richiesta di rete, nessun altro script; un worker non ha DOM). `! Content-Security-Policy` stacca la politica della pagina: senza, Cloudflare unirebbe le due politiche e varrebbe la più restrittiva.
+- Verificato da `tests/e2e/assets.spec.ts` su Chromium e WebKit (CI) e a mano su Firefox; i test unitari di `scripts/lib/headers-file.test.ts` controllano che nessun altro percorso riceva la politica permissiva.
 
 **Aggiunte previste**, ciascuna solo quando serve davvero e con test:
 
-- `script-src 'wasm-unsafe-eval'` (M1.6.1): i decoder **meshopt** e **Basis Universal (KTX2)** sono WebAssembly; non abilita `eval()` di JavaScript.
-- `worker-src 'self'` (eventualmente `blob:`) (M1.6.1): il loader KTX2 di Three.js crea Web Worker; se possibile si serviranno i worker come file statici evitando `blob:`.
 - `img-src blob:` e `media-src 'self'` se le texture o l'audio li richiederanno.
 - `upgrade-insecure-requests` e HSTS con `max-age=31536000; includeSubDomains` in produzione (M0.5/M8): in anteprima si usa un `max-age` breve; il *preload* solo quando il dominio è definitivo.
 

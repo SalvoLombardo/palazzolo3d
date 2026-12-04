@@ -155,6 +155,9 @@ Registro unico (fonte di verità), da cui verrà generata la pagina dei crediti 
 | TINITALY 1.1 (INGV) | CC BY 4.0 | Tarquini S., Isola I., Favalli M., Battistini A., Dotta G. (2023). TINITALY, a digital elevation model of Italy with a 10 meters cell size (Version 1.1). INGV. <https://doi.org/10.13127/tinitaly/1.1> | Terreno | Previsto (M2) |
 | DTM SITR Regione Siciliana (ATA 2012-13) | **Da verificare** (presumibilmente CC BY 4.0) | Da definire sul metadato | Terreno di dettaglio | 🔴 verifica in M2.2.3 |
 | Copernicus DEM GLO-30 | Licenza Copernicus WorldDEM-30 | "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved" (testo esatto da verificare sulla licenza al momento dell'uso) | Solo riserva | Non usato |
+| Basis Universal transcoder (Binomial, via Three.js) | Apache-2.0 | Avviso di licenza nella pagina crediti | Decoder delle texture KTX2 servito con il sito (`basis_transcoder.wasm`, worker generato) | In uso (M1.6) |
+| meshoptimizer decoder (Arseny Kapoulkine, via Three.js) | MIT | Avviso di licenza nella pagina crediti | Decoder delle geometrie meshopt incluso nel JavaScript del motore | In uso (M1.6) |
+| KTX-Software (Khronos Group) | Apache-2.0 | Nessuna nel sito (strumento di sviluppo, non distribuito) | Encoder KTX2 in Docker (`tools/ktx/`) | In uso (M1.6) |
 
 **ODbL e share-alike.** Le nostre geometrie degli edifici sono costruite direttamente da dati OSM: potrebbero essere considerate un *Derivative Database*. Per essere conformi in ogni interpretazione:
 

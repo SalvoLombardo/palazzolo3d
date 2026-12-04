@@ -33,6 +33,12 @@
 | 2026-12-04 | M1.3 | Esplora: JS iniziale (guscio) | 1,5 KiB gzip | ≤ 30 KiB |
 | 2026-12-04 | M1.3 | Motore + Three.js (chunk `viewer`, import dinamico) | 130,1 KiB gzip | ≤ 250 KiB |
 | 2026-12-04 | M1.4 | Motore + Three.js + `OrbitControls` e transizioni | 136,4 KiB gzip | ≤ 250 KiB |
+| 2026-12-04 | M1.6 | Motore + `GLTFLoader`, `KTX2Loader`, decoder meshopt (WebAssembly incluso) | 190,4 KiB gzip | ≤ 250 KiB |
+| 2026-12-04 | M1.6 | Worker del decoder Basis (`basis-worker.*.js`, ADR-0008) | 17,9 KiB gzip | ≤ 250 KiB |
+| 2026-12-04 | M1.6 | `basis_transcoder.js` scaricato da `KTX2Loader` e non usato (costo accettato, ADR-0008) | 14,8 KiB gzip | — |
+| 2026-12-04 | M1.6 | Modello di prova `test-pillar.glb` (geometria meshopt + texture KTX2 ETC1S 256 px con mipmap) | 13,3 KB | — |
+
+Il decoder Basis vero e proprio (`basis_transcoder.*.wasm`, 515 KiB, circa 239 KiB con gzip) si scarica solo nella pagina Esplora, una volta (cache immutabile), e non rientra nei budget dei chunk JavaScript: lo script di budget misura i file `.js`. Con i modelli veri si valuterà un budget dedicato ai file WebAssembly.
 
 L'avviso di Vite sui chunk oltre 500 KB *non compressi* è alzato a 800 KB (`astro.config.ts`): il motore lo supera per natura e il controllo che conta è il budget sul peso compresso.
 
