@@ -101,6 +101,17 @@ Il motore 3D prende forma: prima il nucleo che orchestra i sottosistemi, poi ren
 
 ![Scena di prova con il pilastro KTX2 (immagine di riferimento del test visivo)](img/m1/test-scene-pillar.png)
 
+### 2026-12-04 — M1.7 Debug
+
+- **Pannello `?debug`** (`src/engine/debug/`): FPS, durata dell'ultimo frame, draw call e triangoli, geometrie e texture in memoria GPU, modelli in cache, posizione della camera e punto guardato. Si aggiorna due volte al secondo.
+- **Niente lil-gui** ([ADR-0009](../adr/0009-pannello-di-debug.md)): la roadmap lo indicava, ma inietta il suo CSS con un `<style>` (bloccato dalla nostra CSP) e scrive etichette con `innerHTML`, cosa che impedirebbe di attivare Trusted Types. Per una decina di valori in sola lettura bastano un centinaio di righe con `createElement` e `textContent`.
+- **FPS a 0 non è un errore**: con il rendering on demand, a scena ferma non si disegna nulla. L'opzione "Continuous rendering" chiede un frame dopo l'altro e mostra quanti ne regge il dispositivo: è il numero da usare per il protocollo di misura di [performance.md](../performance.md#protocollo-di-misura-su-dispositivo).
+- **Fuori dal bundle principale**:
+  - il pannello arriva con un import dinamico solo con `?debug` (1,1 KiB compressi);
+  - trovato in build: un normale `import` del CSS veniva portato da Astro nell'HTML di Esplora, per tutti. Ora il CSS è importato come URL e collegato con un `<link>` all'apertura;
+  - lo script di budget ha una regola nuova: il testo "Continuous rendering" deve comparire solo in `_astro/DebugPanel.*`, e la regola fallisce se non compare affatto.
+- **Posizione**: in basso a sinistra, perché in alto i pulsanti delle inquadrature devono restare cliccabili.
+
 ## Concetti 3D introdotti
 
 - [Render loop](../glossary-3d.md#render-loop): `requestAnimationFrame`, `dt`, rendering on demand.
@@ -112,4 +123,4 @@ Il motore 3D prende forma: prima il nucleo che orchestra i sottosistemi, poi ren
 
 ## Prossimi passi
 
-M1.7: pannello di debug con `?debug` (FPS, draw call, triangoli, memoria GPU: i contatori di `Engine.renderStats` sono già pronti), caricato a parte e assente dal bundle principale. Poi M1.8: schermata di caricamento accessibile e fallback senza WebGL2 con l'elenco dei luoghi.
+M1.8: schermata di caricamento accessibile e fallback senza WebGL2 con l'elenco dei luoghi.
