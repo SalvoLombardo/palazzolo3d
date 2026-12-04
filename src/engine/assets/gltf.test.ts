@@ -21,13 +21,15 @@ describe('instantiateModel', () => {
   it('copies the nodes but shares geometry and materials with the cached template', () => {
     const { scene } = modelScene();
     const copy = instantiateModel({ url: 'a.glb', template: scene });
-    const [original] = scene.children as Mesh[];
-    const [cloned] = copy.children as Mesh[];
+    const [original] = scene.children;
+    const [cloned] = copy.children;
+    if (!(original instanceof Mesh) || !(cloned instanceof Mesh))
+      throw new Error('Expected meshes');
 
     expect(copy).not.toBe(scene);
     expect(cloned).not.toBe(original);
-    expect(cloned?.geometry).toBe(original?.geometry);
-    expect(cloned?.material).toBe(original?.material);
+    expect(cloned.geometry).toBe(original.geometry);
+    expect(cloned.material).toBe(original.material);
   });
 });
 
