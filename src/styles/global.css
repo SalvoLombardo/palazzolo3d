@@ -13,7 +13,12 @@
   --color-notice-bg: #f1e6d2;
 
   color-scheme: light;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
   font-size: 100%;
   line-height: 1.5;
   color: var(--color-text);

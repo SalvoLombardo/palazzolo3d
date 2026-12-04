@@ -43,9 +43,13 @@ const sourceUrl = 'https://github.com/SalvoLombardo/palazzolo3d';
     }
   </head>
   <body>
-    <a class="skip-link" href="#main">{t('a11y.skipToContent')}</a>
+    <a class="skip-link" href="#main">
+      {t('a11y.skipToContent')}
+    </a>
     <header class="site-header">
-      <p class="site-name"><a href={alternates[locale]}>{siteName}</a></p>
+      <p class="site-name">
+        <a href={alternates[locale]}>{siteName}</a>
+      </p>
       <LanguageSwitcher current={locale} alternates={alternates} />
     </header>
     <main id="main" tabindex="-1">
@@ -53,8 +57,7 @@ const sourceUrl = 'https://github.com/SalvoLombardo/palazzolo3d';
     </main>
     <footer class="site-footer">
       <p>
-        {t('footer.license')}{' '}
-        <a href={sourceUrl}>{t('footer.source')}</a>
+        {t('footer.license')} <a href={sourceUrl}>{t('footer.source')}</a>
       </p>
     </footer>
   </body>

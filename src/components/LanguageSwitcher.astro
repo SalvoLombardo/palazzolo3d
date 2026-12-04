@@ -17,20 +17,18 @@ const t = useTranslations(current);
 
 <nav class="language-switcher" aria-label={t('nav.language')}>
   <ul>
-    {
-      LOCALES.map((locale) => (
-        <li>
-          {locale === current ? (
-            <span aria-current="page" lang={locale}>
-              {useTranslations(locale)('nav.languageName')}
-            </span>
-          ) : (
-            <a href={alternates[locale]} hreflang={locale} lang={locale}>
-              {useTranslations(locale)('nav.languageName')}
-            </a>
-          )}
-        </li>
-      ))
-    }
+    {LOCALES.map((locale) => (
+      <li>
+        {locale === current ? (
+          <span aria-current="page" lang={locale}>
+            {useTranslations(locale)('nav.languageName')}
+          </span>
+        ) : (
+          <a href={alternates[locale]} hreflang={locale} lang={locale}>
+            {useTranslations(locale)('nav.languageName')}
+          </a>
+        )}
+      </li>
+    ))}
   </ul>
 </nav>

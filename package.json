@@ -19,16 +19,28 @@
     "typecheck": "astro check",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "astro": "7.4.14"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
+    "@eslint/js": "10.0.1",
     "@types/node": "24.19.4",
     "@vitest/coverage-v8": "5.1.2",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "eslint-plugin-astro": "3.2.3",
+    "eslint-plugin-jsx-a11y-x": "0.2.1",
+    "globals": "17.15.0",
+    "prettier": "3.10.2",
+    "prettier-plugin-astro": "1.1.2",
     "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
     "vitest": "5.1.2"
   }
 }

@@ -1,0 +1,14 @@
+dist/
+.astro/
+coverage/
+playwright-report/
+test-results/
+package-lock.json
+pipeline/uv.lock
+
+# Markdown escluso: Prettier riallinea le tabelle con spazi di riempimento, rendendo
+# illeggibili i diff della documentazione. La formattazione dei .md resta manuale.
+*.md
+
+# Testo ufficiale della licenza: non va toccato.
+LICENSE
