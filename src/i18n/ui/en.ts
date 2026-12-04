@@ -27,10 +27,18 @@ export const en = {
   'explore.canvasLabel':
     'Test 3D scene: a light-coloured ground with a block, a column, a dome, a pillar of stone blocks and a red cone pointing north, under a blue sky.',
   'explore.loading': 'Loading the 3D scene…',
+  'explore.loadingEngine': 'Step 1 of 2: downloading the 3D engine',
+  'explore.loadingScene': 'Step 2 of 2: starting the scene and loading the models',
+  'explore.ready': 'The 3D scene is ready.',
   'explore.unsupported':
     'This browser cannot display the 3D scene (WebGL2 is required). You can still read the site content.',
   'explore.error': 'The 3D scene could not be started. Try reloading the page.',
   'explore.noscript': 'The 3D scene requires JavaScript.',
+  'explore.textVersionLink': 'Read the text version',
+  'explore.textVersion': 'Text version',
+  'explore.textVersionIntro': 'What the 3D scene shows, without the need for graphics.',
+  'explore.textVersionPlaces':
+    'The pages of the places, readable without 3D too, will arrive with the next updates of the site.',
   'explore.backHome': 'Back to the home page',
   'explore.views': 'Views',
   'explore.view.overview': 'Overview',
