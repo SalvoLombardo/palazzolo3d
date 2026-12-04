@@ -1,4 +1,11 @@
-import { cameraActionForKey, Engine, TEST_SCENE_CAMERA, testScene } from '../../engine';
+import {
+  cameraActionForKey,
+  Engine,
+  loadDebugPanel,
+  TEST_SCENE_CAMERA,
+  testScene,
+  type DebugPanel,
+} from '../../engine';
 import { bookmarkFor } from './bookmarks.ts';
 import type { ExploreOptions } from './options.ts';
 
@@ -22,6 +29,8 @@ export interface ViewerElements {
   readonly bookmarkButtons: readonly HTMLButtonElement[];
   /** Elemento focalizzabile che riceve i tasti di navigazione (il contenitore della scena). */
   readonly keyboardTarget: HTMLElement;
+  /** Dove mostrare il pannello di debug (`?debug`): il contenitore della vista. */
+  readonly debugContainer: HTMLElement;
 }
 
 /**
@@ -34,7 +43,7 @@ export async function createViewer(
   elements: ViewerElements,
   options: ExploreOptions,
 ): Promise<Viewer> {
-  const { canvas, bookmarkButtons, keyboardTarget } = elements;
+  const { canvas, bookmarkButtons, keyboardTarget, debugContainer } = elements;
 
   // La sonda dei test è un chunk a parte, scaricato solo con `?test`: chi visita il sito
   // non riceve codice di test. Si carica PRIMA di avviare il motore, così quando compare
@@ -74,9 +83,35 @@ export async function createViewer(
   };
   keyboardTarget.addEventListener('keydown', onKeyDown);
 
+  const ready = engine.init();
+
+  // Pannello di debug solo con `?debug`, dopo l'avvio: è un chunk a parte (ADR-0009). Se la
+  // vista viene chiusa mentre il pannello si scarica, lo si chiude appena arriva.
+  let debugPanel: DebugPanel | undefined;
+  let disposed = false;
+  // Funzione e non lettura diretta: dopo l'`await` TypeScript considererebbe `disposed` ancora
+  // falso, ma nel frattempo la vista può essere stata chiusa.
+  const isDisposed = (): boolean => disposed;
+  const showDebugPanel = async (): Promise<void> => {
+    if (isDisposed() || !engine.isRunning) return;
+    try {
+      const panel = await loadDebugPanel(engine, debugContainer);
+      if (isDisposed()) panel.dispose();
+      else debugPanel = panel;
+    } catch (error) {
+      // Un pannello di debug che non parte non deve fermare la scena.
+      console.warn('Debug panel unavailable', error);
+    }
+  };
+  // Se l'avvio fallisce, l'errore lo gestisce chi usa il viewer (`ready`): qui niente pannello.
+  if (options.debug) ready.then(showDebugPanel, () => undefined);
+
   return {
-    ready: engine.init(),
+    ready,
     dispose: () => {
+      disposed = true;
+      debugPanel?.dispose();
+      debugPanel = undefined;
       for (const button of bookmarkButtons) button.removeEventListener('click', onBookmarkClick);
       keyboardTarget.removeEventListener('keydown', onKeyDown);
       removeProbe?.();

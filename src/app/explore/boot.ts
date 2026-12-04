@@ -57,7 +57,10 @@ function boot(): void {
         const bookmarkButtons = [
           ...container.querySelectorAll<HTMLButtonElement>('button[data-bookmark]'),
         ];
-        return createViewer({ canvas, bookmarkButtons, keyboardTarget }, options);
+        return createViewer(
+          { canvas, bookmarkButtons, keyboardTarget, debugContainer: container },
+          options,
+        );
       },
       setState,
       reportError: (error) => {
