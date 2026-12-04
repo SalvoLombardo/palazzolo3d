@@ -1,6 +1,6 @@
 # ADR-0006: Strumenti di test
 
-- **Stato:** Proposto
+- **Stato:** Accettato (2026-12-04)
 - **Data:** 2026-12-04
 - **Collegati:** [testing.md](../testing.md), [ricerca §12](../research/best-practices.md#12-test-inclusa-la-regressione-visiva-di-webgl)
 

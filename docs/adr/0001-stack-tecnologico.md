@@ -1,6 +1,6 @@
 # ADR-0001: Stack tecnologico
 
-- **Stato:** Proposto (da approvare al checkpoint di revisione)
+- **Stato:** Accettato (2026-12-04)
 - **Data:** 2026-12-04
 - **Decisori:** Salvatore Lombardo (proprietario), Claude (proposta)
 - **Collegati:** [ADR-0002](0002-renderer-webgl2-con-percorso-webgpu.md), [ADR-0004](0004-contenuti-data-driven-validati-da-schema.md), [ricerca §2](../research/best-practices.md#2-threejs-vanilla-vs-alternative)
@@ -61,10 +61,21 @@ Perché: è la combinazione che massimizza la comprensibilità del codice per ch
 - **Negative / costi accettati**: dobbiamo costruire noi le parti che un motore completo darebbe (gestione asset, input, streaming delle zone); Astro è una dipendenza "grande" (mitigata dal confinamento: tocca solo il guscio).
 - **Segnali per rivedere la decisione**: UI dell'applicazione 3D che diventa molto ricca e reattiva (valutare un micro-framework UI solo per l'overlay); necessità di fisica/XR (valutare Babylon.js); Astro che introduce vincoli sul modello statico.
 
-## Domande aperte
+## Domande aperte (risolte al checkpoint del 2026-12-04)
 
-Queste non sono decise in questo ADR e **richiedono la tua scelta** (difficili da invertire):
+1. **Licenza del codice** → **EUPL-1.2** (licenza open source dell'Unione europea, copyleft, compatibile con GPL/LGPL/MPL; adatta al riuso nella PA ex art. 69 CAD). Testo in [`LICENSE`](../../LICENSE).
+2. **Licenza dei contenuti originali** (testi, foto, modelli 3D realizzati per il progetto) → **CC BY 4.0**, salvo diversa esigenza futura del Comune. I dati derivati da OpenStreetMap restano sotto **ODbL 1.0** ([data-pipeline.md](../data-pipeline.md#licenze-e-attribuzioni)).
+3. **Repository GitHub** → pubblico: <https://github.com/SalvoLombardo/palazzolo3d>.
 
-1. **Licenza del codice.** Proposta: **EUPL-1.2** (licenza open source dell'Unione europea, compatibile con GPL, usata spesso nella PA italiana per il riuso ex art. 69 CAD) oppure **MIT** (massima libertà di riuso, anche commerciale chiuso). Se lo studio vuole mantenere il codice proprietario, va deciso ora.
-2. **Licenza dei contenuti originali** (testi, foto, modelli 3D che realizzerai): proposta **CC BY 4.0**, salvo diversa esigenza del Comune.
-3. **Repository GitHub**: nome e visibilità (pubblico consigliato: Actions gratuite illimitate, coerenza con il riuso PA; privato possibile con limiti di minuti CI).
+## Nota all'accettazione: versioni verificate (2026-12-04)
+
+Al momento dell'accettazione le versioni correnti erano più recenti di quelle citate nella ricerca. Scelte:
+
+| Strumento | Versione | Motivo |
+|---|---|---|
+| Node.js | **24.23** (LTS) | `eslint-plugin-astro` e `astro-eslint-parser` richiedono ≥ 24.16; fissata in `.nvmrc` |
+| Astro | **7.x** (su Vite 8.4) | Ultima stabile; le scelte di questo ADR (output statico, content collections Zod, i18n) restano valide |
+| TypeScript | **6.0.x**, non 7.x | TypeScript 7 (il compilatore nativo riscritto in Go) è uscito, ma `typescript-eslint` (≤ 6.0) e `@astrojs/check` (5–6) non lo supportano ancora. Si aggiornerà quando l'ecosistema lo permetterà (Dependabot lo segnalerà) |
+| ESLint | **10.x** | Richiesto da `eslint-plugin-astro` 3 |
+| Vitest | **5.x** | Ultima stabile, compatibile con Vite 8 |
+| Three.js | **r187** (`three@0.187`) | Ultima release al momento |

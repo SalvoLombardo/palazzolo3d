@@ -13,11 +13,11 @@ Il progetto nasce come prototipo da presentare a uno studio che collabora con il
 
 ## Stato attuale
 
-🟡 **M0 — Fondamenta, in corso.** Ricerca e documentazione completate, in attesa di revisione. **Non c'è ancora codice applicativo.**
+🟡 **M0 — Fondamenta, in corso.** Ricerca e documentazione approvate; in corso lo scaffold del progetto web (M0.2). **Non c'è ancora codice applicativo.**
 
 Vedi la [roadmap](docs/roadmap.md) e il [diario di sviluppo](docs/devlog/README.md).
 
-## Stack (proposto)
+## Stack
 
 - **Three.js** + **TypeScript** (strict) per il motore 3D, indipendente dal framework
 - **Astro** (su Vite) come guscio statico: pagine accessibili e multilingua (IT/EN)
@@ -68,4 +68,12 @@ Il progetto userà dati © [OpenStreetMap contributors](https://www.openstreetma
 
 ## Licenza
 
-Da definire (vedi [domande aperte in ADR-0001](docs/adr/0001-stack-tecnologico.md#domande-aperte)).
+Copyright © 2026 Salvatore Lombardo e contributori.
+
+| Cosa | Licenza |
+|---|---|
+| Codice sorgente | [EUPL-1.2](LICENSE) — *Licensed under the EUPL* |
+| Contenuti originali (testi, immagini, modelli 3D realizzati per il progetto) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.it) |
+| Dati derivati da OpenStreetMap | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+
+Motivazioni in [ADR-0001](docs/adr/0001-stack-tecnologico.md#domande-aperte-risolte-al-checkpoint-del-2026-12-04).

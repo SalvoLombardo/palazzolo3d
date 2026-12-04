@@ -1,6 +1,6 @@
 # ADR-0004: Contenuti guidati da dati, validati con schema
 
-- **Stato:** Proposto
+- **Stato:** Accettato (2026-12-04)
 - **Data:** 2026-12-04
 - **Collegati:** [architecture.md](../architecture.md#modello-dei-contenuti), [ADR-0001](0001-stack-tecnologico.md)
 

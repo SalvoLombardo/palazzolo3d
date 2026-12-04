@@ -1,6 +1,6 @@
 # ADR-0005: Hosting statico e CDN
 
-- **Stato:** Proposto — **richiede la tua approvazione** (servizio esterno, account)
+- **Stato:** Accettato (2026-12-04)
 - **Data:** 2026-12-04
 - **Collegati:** [security.md](../security.md#header-http), [ricerca §11](../research/best-practices.md#11-hosting-statico-e-header-di-sicurezza)
 
@@ -21,7 +21,7 @@ Il sito è interamente statico (HTML, JS, GLB, KTX2). Requisiti:
 3. **Netlify** — funzioni simili (`_headers`, anteprime), limiti di banda gratuiti più stretti.
 4. **AWS S3 + CloudFront** (+ Response Headers Policy) — massimo controllo, regione UE, costi bassi ma non nulli, più configurazione (IaC). È la destinazione naturale se il progetto viene adottato.
 
-## Decisione (proposta)
+## Decisione
 
 **Cloudflare** per prototipo e demo, deploy da GitHub Actions con token a privilegi minimi; **build agnostica**: l'output è `dist/` + `_headers` (formato supportato anche da Netlify; traducibile in una Response Headers Policy CloudFront). Nessuna funzionalità proprietaria (Workers con codice, KV, ecc.) nel prototipo.
 
@@ -34,6 +34,6 @@ Il sito è interamente statico (HTML, JS, GLB, KTX2). Requisiti:
 
 ## Conseguenze
 
-- Serve un account Cloudflare (gratuito) e un token API salvato in **GitHub Secrets**. Da creare in M0/M8 dopo la tua approvazione.
+- Serve un account Cloudflare (gratuito) e un token API salvato in **GitHub Secrets**. Da creare in M0.5 (azione del proprietario: registrazione dell’account; il token lo configura la CI).
 - Gli header sono definiti in un unico file versionato (`public/_headers`) e verificati da un test e2e sulla build di anteprima.
 - Se il Comune richiede hosting in UE o su infrastruttura qualificata ACN per la PA, si anticipa la migrazione ad AWS (o altro fornitore qualificato): la build non cambia.
