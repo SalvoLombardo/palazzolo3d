@@ -195,6 +195,62 @@ main.wide {
   max-width: 70ch;
 }
 
+/*
+ * Focus della scena: il contenitore `.viewer` taglia ciò che sporge (overflow hidden),
+ * quindi il bordo di focus va disegnato DENTRO l'elemento (offset negativo).
+ */
+.viewer-scene:focus-visible {
+  outline-offset: -4px;
+}
+
+/* Finestra di aiuto (dialog nativo). */
+.help-dialog {
+  max-width: min(40rem, calc(100vw - 2rem));
+  padding: 1.5rem;
+  border: 2px solid var(--color-link);
+  border-radius: 0.5rem;
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+.help-dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
+.help-dialog h2 {
+  margin-top: 0;
+}
+
+.shortcuts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5rem 1.5rem;
+}
+
+.shortcuts dd {
+  margin: 0;
+}
+
+kbd {
+  padding: 0.1rem 0.4rem;
+  border: 1px solid currentcolor;
+  border-radius: 0.25rem;
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+.help-close {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--color-link);
+  border-radius: 0.4rem;
+  background: var(--color-notice-bg);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
 .viewer-message {
   position: absolute;
   inset: auto 1rem 1rem;

@@ -31,6 +31,7 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 - Modalità test `?test` con sonda di sola lettura caricata solo in quel caso; e2e della pagina Esplora (avvio, ridimensionamento, pixel ratio, fallback senza WebGL2, bfcache) e primo test visivo della scena 3D.
 - Script di budget: nessun Three.js nel JavaScript iniziale di alcuna pagina; resoconto del peso di ogni file JavaScript.
 - Navigazione della camera in orbita (ADR-0007, `OrbitControls` di Three.js): mouse e touch, limiti di distanza, inclinazione e area, inerzia; transizioni animate tra inquadrature con taglio netto se `prefers-reduced-motion`; pulsanti "Vista d'insieme" e "Verso il nord" e istruzioni d'uso nella pagina Esplora; modalità `?test=live`; e2e dei gesti (anche touch a due dita) e test visivo del secondo bookmark.
+- Scena utilizzabile da tastiera (frecce, Maiusc + frecce / W A S D, `+`/`−`) quando ha il focus, tramite azioni della camera normalizzate (`Engine.perform`); finestra di aiuto con i comandi (`<dialog>` modale nativo, `?` per aprirla); e2e di navigazione solo da tastiera, gestione del focus e axe a finestra aperta.
 - Dipendenza `three` 0.187.0 (MIT), con i tipi `@types/three` in sviluppo.
 - `README.md`, `CLAUDE.md`, configurazione minima del repository (`.gitignore`, `.editorconfig`, `.gitattributes`).
 

@@ -17,4 +17,6 @@ Rendering, camera, input, caricamento degli asset e gestione del mondo, costruit
 - [`camera/`](camera/) (M1.2, M1.4): camera prospettica con parametri motivati; viste e limiti come dati (`cameraView.ts`); navigazione in orbita con `OrbitControls` (`CameraControlsSubsystem.ts`, ADR-0007); transizioni tra bookmark (`transition.ts`).
 - [`world/`](world/) (M1.3): per ora la scena di prova (`testScene.ts`); da M2 zone e layer del mondo vero.
 
-Le altre verranno create man mano nella roadmap (M1–M4): `input/`, `assets/`, `procedural/`, `picking/`, `geo/`, `debug/`. Responsabilità di ciascuna: [architettura §5.1](../../docs/architecture.md#51-moduli-e-responsabilità).
+- [`input/`](input/) (M1.5): azioni della camera indipendenti dal dispositivo (`actions.ts`) e mappatura dei tasti (`keyboard.ts`).
+
+Le altre verranno create man mano nella roadmap (M1–M4): `assets/`, `procedural/`, `picking/`, `geo/`, `debug/`. Responsabilità di ciascuna: [architettura §5.1](../../docs/architecture.md#51-moduli-e-responsabilità).

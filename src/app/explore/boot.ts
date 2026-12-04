@@ -1,3 +1,4 @@
+import { setupHelpDialog } from './help.ts';
 import { parseExploreOptions } from './options.ts';
 import { ExploreSession, type ExploreState } from './session.ts';
 import { supportsWebGL2 } from './webgl.ts';
@@ -11,6 +12,8 @@ import { supportsWebGL2 } from './webgl.ts';
  * il browser scarica solo qui e solo se serve.
  *
  * Collega la sessione al DOM:
+ * - la finestra di aiuto con i comandi (`help.ts`), attiva per tutta la vita della pagina:
+ *   i suoi listener spariscono con la pagina stessa, non serve un `dispose`;
  * - `data-state` sul contenitore e i messaggi corrispondenti (gli altri restano `hidden`);
  * - chiusura su `pagehide` e riapertura su `pageshow` se la pagina torna dalla cache
  *   avanti/indietro del browser (bfcache): una pagina in cache non deve tenere occupata
@@ -19,12 +22,27 @@ import { supportsWebGL2 } from './webgl.ts';
 function boot(): void {
   const container = document.querySelector<HTMLElement>('[data-viewer]');
   const canvas = container?.querySelector<HTMLCanvasElement>('canvas[data-viewer-canvas]');
-  if (!container || !canvas) return;
+  const keyboardTarget = container?.querySelector<HTMLElement>('[data-viewer-scene]');
+  if (!container || !canvas || !keyboardTarget) return;
+
+  // La finestra di aiuto vive per tutta la vita della pagina, indipendente dal motore.
+  const dialog = document.querySelector<HTMLDialogElement>('dialog[data-help-dialog]');
+  const closeButton = dialog?.querySelector<HTMLElement>('[data-help-close]');
+  if (dialog && closeButton) {
+    setupHelpDialog({
+      dialog,
+      closeButton,
+      keyTarget: keyboardTarget,
+      openButtons: [...document.querySelectorAll<HTMLElement>('[data-help-open]')],
+    });
+  }
 
   const options = parseExploreOptions(window.location.search);
 
   const setState = (state: ExploreState): void => {
     container.dataset.state = state;
+    // La scena entra nell'ordine di tabulazione solo quando risponde ai tasti.
+    keyboardTarget.tabIndex = state === 'ready' ? 0 : -1;
     for (const message of container.querySelectorAll<HTMLElement>('[data-viewer-message]')) {
       message.hidden = message.dataset.viewerMessage !== state;
     }
@@ -39,7 +57,7 @@ function boot(): void {
         const bookmarkButtons = [
           ...container.querySelectorAll<HTMLButtonElement>('button[data-bookmark]'),
         ];
-        return createViewer({ canvas, bookmarkButtons }, options);
+        return createViewer({ canvas, bookmarkButtons, keyboardTarget }, options);
       },
       setState,
       reportError: (error) => {

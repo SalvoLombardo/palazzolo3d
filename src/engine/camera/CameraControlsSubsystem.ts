@@ -2,6 +2,7 @@ import { MathUtils, type PerspectiveCamera } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 import type { Subsystem } from '../core/Subsystem.ts';
+import type { CameraAction } from '../input/actions.ts';
 import { assertValidConstraints, type CameraSetup, type CameraView } from './cameraView.ts';
 import { interpolateView, transitionDurationSeconds } from './transition.ts';
 
@@ -34,6 +35,17 @@ interface Transition {
 
 /** Quanto l'inerzia rallenta a ogni frame (0–1): più basso = scivola più a lungo. */
 const DAMPING_FACTOR = 0.12;
+
+/**
+ * Ampiezza di un passo da tastiera. Con l'inerzia attiva il passo viene percorso in modo
+ * graduale in alcuni frame; tenendo premuto il tasto la ripetizione automatica produce un
+ * movimento continuo.
+ */
+const ORBIT_STEP_RAD = MathUtils.degToRad(8);
+/** Pan in pixel dello schermo: `OrbitControls` lo converte in metri in base alla distanza. */
+const PAN_STEP_PX = 40;
+/** Ogni passo di zoom cambia la distanza del 20%: avvicinarsi resta proporzionale. */
+const ZOOM_STEP_SCALE = 1.2;
 
 /**
  * Navigazione in orbita attorno al luogo (ADR-0007): un dito o il tasto sinistro ruotano,
@@ -113,6 +125,42 @@ export class CameraControlsSubsystem implements Subsystem {
       return;
     }
     this.transition = { from: current, to: view, durationS, elapsedS: 0 };
+    this.options.invalidate();
+  }
+
+  /**
+   * Esegue un'azione discreta (tastiera, pulsanti). Usa i metodi pubblici di
+   * `OrbitControls`, così valgono gli stessi limiti e la stessa inerzia dei gesti; come un
+   * gesto, interrompe una transizione in corso.
+   */
+  perform(action: CameraAction): void {
+    const controls = this.controls;
+    if (controls === undefined) throw new Error('Camera controls are not initialized');
+    this.transition = undefined;
+    switch (action.type) {
+      case 'orbit':
+        if (action.direction === 'left') controls.rotateLeft(ORBIT_STEP_RAD);
+        else if (action.direction === 'right') controls.rotateLeft(-ORBIT_STEP_RAD);
+        // Verso l'alto = la camera sale e guarda più dall'alto (angolo polare minore).
+        else if (action.direction === 'up') controls.rotateUp(ORBIT_STEP_RAD);
+        else controls.rotateUp(-ORBIT_STEP_RAD);
+        break;
+      case 'pan':
+        if (action.direction === 'left') controls.pan(PAN_STEP_PX, 0);
+        else if (action.direction === 'right') controls.pan(-PAN_STEP_PX, 0);
+        // Con il pan parallelo al suolo, lo spostamento verticale sullo schermo diventa
+        // "avanti/indietro" nella direzione in cui guarda la camera.
+        else if (action.direction === 'forward') controls.pan(0, PAN_STEP_PX);
+        else controls.pan(0, -PAN_STEP_PX);
+        break;
+      case 'zoom':
+        // Attenzione: `dollyIn(s)` moltiplica la distanza per `s` (la rotella gli passa valori
+        // < 1) e `dollyOut(s)` la divide. Per avvicinarsi del 20% si passa quindi 1/1,2.
+        // Scoperto dal test unitario: con `dollyIn(1.2)` la camera si allontanava.
+        if (action.direction === 'in') controls.dollyIn(1 / ZOOM_STEP_SCALE);
+        else controls.dollyOut(1 / ZOOM_STEP_SCALE);
+        break;
+    }
     this.options.invalidate();
   }
 

@@ -20,5 +20,6 @@ Qui vive il codice che sa **sia** cosa sono i luoghi di Palazzolo **sia** come s
   - `session.ts`: ciclo di vita della vista e gestione delle gare tra caricamento e chiusura (testato con dipendenze finte);
   - `viewer.ts`: crea l'`Engine` con la scena di prova; caricato con import dinamico (con lui arriva Three.js);
   - `options.ts`: opzioni lette dall'URL (`?test`, `?test=live`);
+  - `help.ts`: finestra di aiuto con i comandi (`<dialog>` modale nativo, tasto `?`, ritorno del focus);
   - `bookmarks.ts`: collega i pulsanti `data-bookmark` alle inquadrature della scena (solo chiavi note);
   - `testProbe.ts`: sonda di sola lettura per gli e2e, scaricata solo con `?test`.

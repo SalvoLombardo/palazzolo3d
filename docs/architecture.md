@@ -161,7 +161,7 @@ Il motore definisce **i propri tipi di input** (es. `EngineWorldDescriptor`); è
 | `rendering/RendererSubsystem`, `rendering/ViewportSubsystem` | Ciclo di vita del renderer; osservazione delle dimensioni del canvas (`ResizeObserver`) → pixel ratio limitato, dimensioni del renderer, aspetto della camera, nuovo frame | [pixel ratio](glossary-3d.md#device-pixel-ratio), [camera](glossary-3d.md#camera) |
 | `rendering/QualityTier` | Sceglie e adatta a runtime ombre, pixel ratio, distanza di vista in base ai frame misurati | [ombre](glossary-3d.md#ombre-e-shadow-map) |
 | `camera/` | `PerspectiveCamera` (`createCamera`); navigazione in orbita (`CameraControlsSubsystem`, `OrbitControls` di Three.js, [ADR-0007](adr/0007-controlli-della-camera.md)) con vincoli (distanza, angolo polare, bersaglio entro il luogo: niente camera sotto il suolo), inerzia, transizioni animate tra *bookmark* (`transition.ts`; taglio netto con `prefers-reduced-motion` o in modalità deterministica); viste come dati (`cameraView.ts`) | [camera](glossary-3d.md#camera), [frustum](glossary-3d.md#frustum-e-frustum-culling) |
-| `input/` | Normalizza mouse, touch e tastiera in azioni (`orbit`, `pan`, `zoom`, `select`, `next-poi`) | — |
+| `input/` | Normalizza tastiera e interfaccia in azioni della camera (`CameraAction`: `orbit`, `pan`, `zoom`; in seguito `select`, `next-poi`) eseguite da `Engine.perform()` con gli stessi limiti dei gesti; `cameraActionForKey` (funzione pura) traduce i tasti. Mouse e touch restano a `OrbitControls` (ADR-0007) | — |
 | `assets/AssetManager` | Carica GLB (meshopt) e texture KTX2; cache per URL; **reference counting**; `release()` chiama `dispose()` quando il conteggio arriva a 0 | [glTF](glossary-3d.md#gltf-e-glb), [dispose](glossary-3d.md#dispose) |
 | `world/ZoneManager` | Decide quali zone caricare/scaricare in base alla camera, con isteresi | [LOD](glossary-3d.md#lod) |
 | `world/testScene` | Scena di prova (M1.3): piano, luce emisferica + sole, quattro solidi e un cono che indica il nord; sottosistema che la aggiunge e la libera. Sarà sostituita dal mondo vero da M2 | [mesh](glossary-3d.md#mesh-geometria-materiale), [luci](glossary-3d.md#luci) |
@@ -392,7 +392,7 @@ Implementazione attuale (M1.4):
 - la preferenza `prefers-reduced-motion` è letta dalla piattaforma a ogni uso (`EnginePlatform.prefersReducedMotion`): niente inerzia, salti istantanei;
 - pulsanti HTML delle inquadrature (`data-bookmark`) collegati da `app/` a `engine.goTo()`; percorso rettilineo tra le inquadrature (con gli edifici veri si valuterà un arco).
 
-Scorciatoie da tastiera previste: frecce/WASD per orbitare, `+`/`-` zoom, `Tab` tra i POI, `Invio` apre la scheda, `Esc` chiude, `[`/`]` luogo precedente/successivo. Elencate in una finestra di aiuto accessibile.
+Scorciatoie da tastiera (M1.5, attive solo con la scena a fuoco): frecce per orbitare, Maiusc + frecce o W A S D per spostarsi, `+`/`-` zoom, `?` aiuto. Previste: `Tab` tra i POI, `Invio` apre la scheda, `Esc` chiude, `[`/`]` luogo precedente/successivo. Elencate nella finestra di aiuto accessibile (`<dialog>` nativo, `src/app/explore/help.ts`). La mappatura tasti → azioni sta nel motore (`input/keyboard.ts`), l'ascolto degli eventi in `app/` (`viewer.ts`), che sa quale elemento della pagina ha il focus.
 
 ## 10. Interfaccia, overlay e accessibilità
 

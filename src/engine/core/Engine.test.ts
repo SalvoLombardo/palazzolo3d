@@ -313,6 +313,29 @@ describe('Engine', () => {
       expect(engine.cameraView?.position[0]).toBeCloseTo(40);
     });
 
+    it('performs camera actions once running', async () => {
+      const { engine } = setupWithCamera(true);
+      await engine.init();
+      const before = engine.cameraView;
+
+      engine.perform({ type: 'orbit', direction: 'left' });
+
+      expect(engine.cameraView?.position).not.toEqual(before?.position);
+    });
+
+    it('refuses perform() without camera configuration or before init', async () => {
+      const { engine } = setup();
+      await engine.init();
+      expect(() => {
+        engine.perform({ type: 'zoom', direction: 'in' });
+      }).toThrow('requires the "camera" option');
+
+      const notStarted = setupWithCamera(false).engine;
+      expect(() => {
+        notStarted.perform({ type: 'zoom', direction: 'in' });
+      }).toThrow('state "created"');
+    });
+
     it('refuses goTo() without camera configuration or before init', async () => {
       const { engine } = setup();
       await engine.init();

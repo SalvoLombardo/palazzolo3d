@@ -117,7 +117,7 @@ Definisce da dove e come si guarda la scena. **Prospettica** (`PerspectiveCamera
 
 Un modo di indicare un punto attorno a un centro con **tre numeri diversi da x, y, z**: la distanza dal centro (raggio), l'angolo orizzontale attorno all'asse verticale (*azimut*, θ) e l'inclinazione rispetto alla verticale (*angolo polare*, φ: 0° = dall'alto, 90° = all'orizzonte). Sono le coordinate naturali di una camera che **orbita** attorno a un bersaglio: ruotare = cambiare θ e φ, zoom = cambiare il raggio. Analogia: latitudine e longitudine di un satellite più la sua quota.
 **Nel progetto**: i limiti della navigazione sono espressi così: distanza minima e massima, angolo polare massimo sotto 90°, quindi la camera resta sempre più in alto del bersaglio a terra e non finisce sotto il suolo.
-**Dove**: `src/engine/camera/cameraView.ts` (`OrbitConstraints`), `src/engine/camera/CameraControlsSubsystem.ts` (configurazione di `OrbitControls`, [ADR-0007](adr/0007-controlli-della-camera.md)).
+**Dove**: `src/engine/camera/cameraView.ts` (`OrbitConstraints`), `src/engine/camera/CameraControlsSubsystem.ts` (configurazione di `OrbitControls`, [ADR-0007](adr/0007-controlli-della-camera.md); i passi da tastiera di M1.5 cambiano azimut e angolo polare di 8° e il raggio del 20%).
 
 ### Interpolazione ed easing
 
