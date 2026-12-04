@@ -92,10 +92,10 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | M1.3.1 ✅ | Pagine `/it/esplora/` e `/en/explore/`, import dinamico del viewer | Il JS 3D viene scaricato solo in quella pagina | Test di budget: home senza `three` nel bundle; E2E: cambio viewport → dimensioni del canvas e aspetto corretti (da M1.2.2) |
 | M1.3.2 ✅ | Scena di prova: piano, luci, alcuni solidi | Scena visibile | **Primo test visivo** (inquadratura fissa) |
 | M1.3.3 ✅ | Modalità test deterministica (`?test`: tempo congelato, DPR 1, `data-ready`) | Screenshot identici in esecuzioni ripetute | Test visivo ripetuto 3 volte senza differenze |
-| **M1.4** | **Camera e controlli** | | |
+| **M1.4** ✅ | **Camera e controlli** | | |
 | M1.4.1 ✅ | ADR-0007: libreria dei controlli (OrbitControls/MapControls vs camera-controls) | ADR accettato ([ADR-0007](adr/0007-controlli-della-camera.md)) | — |
-| M1.4.2 | Controlli orbita desktop e touch con vincoli (distanza, angolo, niente sotto il suolo) | Navigazione fluida su desktop e su telefono (emulato + reale) | E2E con emulazione mobile: gesti → camera cambia entro i vincoli |
-| M1.4.3 | Bookmark della camera e transizioni; `prefers-reduced-motion` → taglio netto | Salto animato tra due bookmark | Unit: interpolazione; E2E: con reduced motion niente animazione |
+| M1.4.2 ✅ | Controlli orbita desktop e touch con vincoli (distanza, angolo, niente sotto il suolo) | Navigazione fluida su desktop e su telefono (emulato ✅; reale: verifica manuale del proprietario, vedi devlog M1) | E2E con emulazione mobile: gesti → camera cambia entro i vincoli |
+| M1.4.3 ✅ | Bookmark della camera e transizioni; `prefers-reduced-motion` → taglio netto | Salto animato tra due bookmark | Unit: interpolazione; E2E: con reduced motion niente animazione |
 | **M1.5** | **Input e tastiera** | | |
 | M1.5.1 | Normalizzazione input in azioni; scorciatoie da tastiera | Scena utilizzabile solo da tastiera | E2E: frecce/`+`/`-` muovono la camera |
 | M1.5.2 | Finestra di aiuto accessibile con le scorciatoie | Dialog con focus intrappolato e `Esc` | E2E + axe |

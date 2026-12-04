@@ -27,7 +27,7 @@ Nota: sarà il Comune (o il soggetto erogatore) a pubblicare la dichiarazione uf
 | **Tastiera** | Tutte le funzioni utilizzabili da tastiera; scorciatoie documentate in una finestra di aiuto; nessuna trappola del focus (tranne nei dialog modali, con `Esc`) |
 | **Focus visibile** | Contorno ad alto contrasto su tutti gli elementi interattivi; mai nascosto dall'overlay (WCAG 2.4.11) |
 | **Annunci** | Live region `polite` per: scena pronta, luogo raggiunto, POI selezionato, errori di caricamento |
-| **Movimento** | `prefers-reduced-motion`: transizioni di camera sostituite da tagli netti, nessuna animazione decorativa; nessun lampeggiamento (> 3 volte al secondo vietato) |
+| **Movimento** | `prefers-reduced-motion`: transizioni di camera sostituite da tagli netti e niente inerzia dopo i gesti (M1.4, verificato in `tests/e2e/camera.spec.ts`), nessuna animazione decorativa; nessun lampeggiamento (> 3 volte al secondo vietato). Ogni gesto interrompe subito una transizione in corso |
 | **Gesti** | Ogni gesto multi-dito o di trascinamento ha un'alternativa con pulsanti a singolo tocco (zoom +/−, rotazione, "centra") — WCAG 2.5.1 e 2.5.7 |
 | **Target** | Pulsanti ≥ 44×44 px su touch (supera il minimo 24×24 di WCAG 2.5.8) |
 | **Contrasto** | Testo ≥ 4,5:1, componenti UI ≥ 3:1; le etichette sopra la scena hanno sempre uno sfondo opaco |

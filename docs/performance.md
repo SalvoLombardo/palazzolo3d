@@ -32,6 +32,7 @@
 | 2026-12-04 | M1.3 | Home: JS | 0 KiB | ≤ 30 KiB |
 | 2026-12-04 | M1.3 | Esplora: JS iniziale (guscio) | 1,5 KiB gzip | ≤ 30 KiB |
 | 2026-12-04 | M1.3 | Motore + Three.js (chunk `viewer`, import dinamico) | 130,1 KiB gzip | ≤ 250 KiB |
+| 2026-12-04 | M1.4 | Motore + Three.js + `OrbitControls` e transizioni | 136,4 KiB gzip | ≤ 250 KiB |
 
 L'avviso di Vite sui chunk oltre 500 KB *non compressi* è alzato a 800 KB (`astro.config.ts`): il motore lo supera per natura e il controllo che conta è il budget sul peso compresso.
 

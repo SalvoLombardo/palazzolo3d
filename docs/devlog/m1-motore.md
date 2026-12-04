@@ -37,13 +37,35 @@ Il motore 3D prende forma: prima il nucleo che orchestra i sottosistemi, poi ren
 
 **Imparato**: TypeScript considera ancora valido un controllo su `this.closed` fatto *prima* di un `await`, ma nel frattempo `close()` può essere stato chiamato: in `session.ts` lo stato si rilegge con un metodo dopo ogni attesa. E una tolleranza "piccola" in percentuale non è piccola su un'immagine grande: va scelta guardando cosa lascia passare, non a sentimento.
 
+### 2026-12-04 — M1.4 Camera e controlli
+
+- **[ADR-0007](../adr/0007-controlli-della-camera.md)**: `OrbitControls` di Three.js invece di `camera-controls`. Non aggiunge dipendenze, segue la versione di Three.js e dalla r187 ha un'API programmatica sufficiente per la tastiera di M1.5. Transizioni e limiti li scriviamo noi, come funzioni pure testate.
+- **Navigazione in orbita** (`src/engine/camera/CameraControlsSubsystem.ts`):
+  - gesti: un dito o il tasto sinistro ruotano, due dita o il tasto destro spostano parallelamente al suolo, pizzico o rotella avvicinano;
+  - limiti: distanza da 8 a 140 m, inclinazione al massimo 85° dalla verticale (la camera non va mai sotto il suolo), bersaglio entro 45 m dal centro;
+  - con l'inerzia la camera scivola dopo il rilascio e poi il loop si ferma: il rendering on demand resta valido.
+- **Bookmark e transizioni** (`transition.ts`):
+  - ease-in-out cubico su posizione e punto guardato, con durata da 0,6 a 2 s secondo la distanza;
+  - con `prefers-reduced-motion` il salto è un taglio netto;
+  - un gesto dell'utente interrompe la transizione.
+  - Due pulsanti HTML ("Vista d'insieme", "Verso il nord") comandano le inquadrature.
+- **Test**:
+  - in Node, con un finto elemento DOM su cui `OrbitControls` registra i listener: si simula un trascinamento vero e si verifica che il `dispose` rimuova tutti i listener;
+  - e2e con mouse su desktop e con touch a uno e due dita sul telefono emulato (eventi touch via protocollo DevTools);
+  - nuova immagine di riferimento per il bookmark "nord".
+- **Imparato**: l'opzione `style` di `toHaveScreenshot` inietta un `<style>`, che la nostra CSP blocca (giustamente). Il primo tentativo di nascondere i pulsanti negli screenshot è fallito in silenzio e l'ha scoperto il test ripetuto 3 volte. Ora il test imposta `element.style` (CSSOM), che la CSP consente.
+- **Da verificare a mano su un telefono reale** (criterio di M1.4.2, non automatizzabile): fluidità dei gesti, sensibilità di rotazione e pizzico, `touch-action` sul canvas (la pagina deve restare scorrevole fuori dalla scena). Per provarlo prima del deploy: `npm run build && node scripts/serve-dist.ts --host 0.0.0.0 --port 4329` e aprire `http://<IP-del-Mac>:4329/it/esplora/` dal telefono sulla stessa rete Wi-Fi.
+
+![Bookmark "nord" della scena di prova (immagine di riferimento del test visivo)](img/m1/test-scene-north.png)
+
 ## Concetti 3D introdotti
 
 - [Render loop](../glossary-3d.md#render-loop): `requestAnimationFrame`, `dt`, rendering on demand.
 - [Dispose](../glossary-3d.md#dispose): perché la memoria GPU va liberata a mano e in quale ordine.
 - [Scene graph](../glossary-3d.md#scene-graph), [trasformazioni](../glossary-3d.md#trasformazioni), [mesh, geometria, materiale](../glossary-3d.md#mesh-geometria-materiale), [luci](../glossary-3d.md#luci), [materiali PBR](../glossary-3d.md#materiali-pbr): la scena di prova (M1.3).
+- [Coordinate sferiche](../glossary-3d.md#coordinate-sferiche), [interpolazione ed easing](../glossary-3d.md#interpolazione-ed-easing): navigazione in orbita e transizioni (M1.4).
 - [Renderer](../glossary-3d.md#renderer), [spazio colore e tone mapping](../glossary-3d.md#spazio-colore-e-tone-mapping), [device pixel ratio](../glossary-3d.md#device-pixel-ratio), [camera](../glossary-3d.md#camera), [depth buffer](../glossary-3d.md#depth-buffer-e-z-fighting).
 
 ## Prossimi passi
 
-M1.4: ADR-0007 sulla libreria dei controlli della camera, poi orbita con vincoli su desktop e touch, bookmark e transizioni (taglio netto con `prefers-reduced-motion`).
+M1.5: input normalizzato in azioni e scorciatoie da tastiera (frecce, `+`/`-`), finestra di aiuto accessibile con le scorciatoie.

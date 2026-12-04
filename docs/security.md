@@ -112,7 +112,7 @@ Il file `.github/rulesets/main.json` è la copia versionata del ruleset attivo. 
 - Markdown → HTML **in build**, con HTML grezzo disabilitato e sanificazione (allow-list di tag e attributi); link esterni con `rel="noopener noreferrer"`.
 - A runtime: testo inserito con `textContent`, elementi creati con `document.createElement`; **vietato** `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` con dati non costanti (regola ESLint `no-restricted-properties` / `no-unsanitized`).
 - URL nei contenuti validati (solo `https:` o percorsi relativi).
-- Parametri dell'URL (es. `?test` della pagina Esplora, `src/app/explore/options.ts`): solo **presenza** di un flag, mai valori interpretati come codice, HTML o percorsi. `?test` non concede nulla in più: rende la scena deterministica e carica una sonda di **sola lettura** (`window.__palazzolo3dTest.snapshot()` restituisce numeri, nessun accesso all'`Engine`), in un chunk che senza il flag non viene scaricato.
+- Parametri dell'URL (es. `?test` / `?test=live` della pagina Esplora, `src/app/explore/options.ts`): solo flag confrontati con valori fissi, mai valori interpretati come codice, HTML o percorsi. Allo stesso modo gli attributi `data-bookmark` dei pulsanti sono confrontati con le chiavi note (`Object.hasOwn`, niente accesso a proprietà ereditate come `__proto__`). `?test` non concede nulla in più: rende la scena deterministica e carica una sonda di **sola lettura** (`window.__palazzolo3dTest.snapshot()` restituisce numeri, nessun accesso all'`Engine`), in un chunk che senza il flag non viene scaricato.
 
 <a id="privacy-by-design"></a>
 
