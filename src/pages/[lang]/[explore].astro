@@ -1,0 +1,72 @@
+---
+/**
+ * Pagina "Esplora in 3D": `/it/esplora/`, `/en/explore/`.
+ *
+ * Due parametri di rotta: la lingua e lo slug tradotto della pagina. `getStaticPaths`
+ * genera solo le coppie valide (it + esplora, en + explore), prese da `ROUTES`: non
+ * esisteranno mai `/it/explore/` o `/en/esplora/`.
+ *
+ * L'HTML contiene già tutto il testo (titolo, descrizione della scena, messaggi): il
+ * JavaScript si limita a mostrare il messaggio giusto e ad avviare il motore. Lo script
+ * è un modulo esterno (mai inline: CSP `script-src 'self'`) e scarica il motore 3D con un
+ * import dinamico, solo su questa pagina.
+ */
+import type { GetStaticPaths } from 'astro';
+
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import {
+  LOCALES,
+  ROUTES,
+  assertLocale,
+  localePath,
+  routeAlternates,
+  useTranslations,
+} from '../../i18n';
+
+export const getStaticPaths = (() =>
+  LOCALES.map((lang) => ({
+    params: { lang, explore: ROUTES.explore[lang] },
+  }))) satisfies GetStaticPaths;
+
+const locale = assertLocale(Astro.params.lang);
+const t = useTranslations(locale);
+---
+
+<BaseLayout
+  locale={locale}
+  title={t('explore.title')}
+  description={t('explore.description')}
+  alternates={routeAlternates('explore')}
+  wide
+>
+  <h1>{t('explore.title')}</h1>
+  <p class="notice">{t('explore.status')}</p>
+  <div class="viewer" data-viewer>
+    {/*
+     * Per le tecnologie assistive la scena è un'immagine con una descrizione testuale:
+     * `role="img"` sul contenitore, così il canvas all'interno è solo presentazione. Il
+     * ruolo non sta sul canvas perché con i controlli (M1.4) diventerà interattivo.
+     * Le dimensioni visibili le decide il CSS; quelle interne (pixel reali) il motore, in
+     * base al pixel ratio. Vedi docs/accessibility.md.
+     */}
+    <div class="viewer-scene" role="img" aria-label={t('explore.canvasLabel')}>
+      <canvas class="viewer-canvas" data-viewer-canvas></canvas>
+    </div>
+    <p class="viewer-message" data-viewer-message="loading" hidden>
+      {t('explore.loading')}
+    </p>
+    <p class="viewer-message" data-viewer-message="unsupported" hidden>
+      {t('explore.unsupported')} <a href={localePath(locale, 'home')}>{t('explore.backHome')}</a>
+    </p>
+    <p class="viewer-message" data-viewer-message="error" hidden>
+      {t('explore.error')}
+    </p>
+    <noscript>
+      <p class="viewer-message">{t('explore.noscript')}</p>
+    </noscript>
+  </div>
+</BaseLayout>
+
+<script>
+  import '../../app/explore/boot.ts';
+</script>

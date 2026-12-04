@@ -33,4 +33,14 @@ export default defineConfig({
 
   // URL con la barra finale, coerenti con le cartelle generate dalla build statica.
   trailingSlash: 'always',
+
+  vite: {
+    build: {
+      // L'avviso di Vite scatta oltre 500 KB *non compressi*: il motore 3D (Three.js) li
+      // supera per natura. Il controllo che conta è il budget sul peso compresso di ogni
+      // chunk (budgets.json, `npm run check:budgets`); qui si alza la soglia solo per non
+      // avere un avviso permanente che abituerebbe a ignorare gli avvisi.
+      chunkSizeWarningLimit: 800,
+    },
+  },
 });

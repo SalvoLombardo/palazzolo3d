@@ -6,7 +6,7 @@
  * (docs/accessibility.md, "Interfaccia e contenuti").
  */
 import LanguageSwitcher from '../components/LanguageSwitcher.astro';
-import { useTranslations, type Locale } from '../i18n';
+import { localePath, useTranslations, type Locale } from '../i18n';
 import '../styles/global.css';
 
 interface Props {
@@ -16,9 +16,14 @@ interface Props {
   description?: string;
   /** Percorso della stessa pagina in ogni lingua, per il selettore e per hreflang. */
   alternates: Record<Locale, string>;
+  /**
+   * Contenuto a tutta larghezza (es. la scena 3D). Per default il testo resta in una
+   * colonna di circa 70 caratteri, più leggibile.
+   */
+  wide?: boolean;
 }
 
-const { locale, title, description, alternates } = Astro.props;
+const { locale, title, description, alternates, wide = false } = Astro.props;
 const t = useTranslations(locale);
 const siteName = t('site.name');
 const fullTitle = title === undefined || title === siteName ? siteName : `${title} · ${siteName}`;
@@ -48,11 +53,11 @@ const sourceUrl = 'https://github.com/SalvoLombardo/palazzolo3d';
     </a>
     <header class="site-header">
       <p class="site-name">
-        <a href={alternates[locale]}>{siteName}</a>
+        <a href={localePath(locale, 'home')}>{siteName}</a>
       </p>
       <LanguageSwitcher current={locale} alternates={alternates} />
     </header>
-    <main id="main" tabindex="-1">
+    <main id="main" tabindex="-1" class:list={[{ wide }]}>
       <slot />
     </main>
     <footer class="site-footer">
