@@ -182,7 +182,7 @@ Opzioni valutate:
 - **Netlify** offre funzioni equivalenti (`_headers`), con limiti di banda più stretti sul piano gratuito.
 - **AWS** (S3 + CloudFront + Response Headers Policy, oppure Amplify Hosting) è il percorso naturale per un'infrastruttura più strutturata, coerente con le competenze dell'autore.
 
-**Cosa ne ricaviamo** → hosting proposto: Cloudflare (piano gratuito), con build indipendente dal provider (cartella `dist/` statica + file `_headers`) e percorso di migrazione ad AWS documentato. **Richiede la tua approvazione** (account di un servizio esterno). → [ADR-0005](../adr/0005-hosting-statico-e-cdn.md)
+**Cosa ne ricaviamo** → hosting proposto: Cloudflare (piano gratuito), con build indipendente dal provider (cartella `dist/` statica + file `_headers`) e percorso di migrazione ad AWS documentato. Approvato al checkpoint del 2026-12-04. → [ADR-0005](../adr/0005-hosting-statico-e-cdn.md)
 
 ## 12. Test, inclusa la regressione visiva di WebGL
 
@@ -214,7 +214,7 @@ Opzioni valutate:
 6. **Budget come test**: pesi e numeri di draw call verificati automaticamente in CI, non solo dichiarati.
 7. **Test di "dispose"**: dopo il carica/scarica di una zona la memoria GPU deve tornare al valore iniziale.
 8. **Font del design system PA** (Titillium Web) auto-ospitato: coerenza istituzionale e nessuna chiamata a terzi.
-9. **Riuso del software nella PA**: il Codice dell'Amministrazione Digitale (artt. 68-69) e le Linee guida AgID su acquisizione e riuso spingono verso il rilascio open source del software sviluppato per la PA (catalogo Developers Italia). La licenza del progetto va decisa presto (domanda aperta per te, vedi [ADR-0001](../adr/0001-stack-tecnologico.md#domande-aperte)).
+9. **Riuso del software nella PA**: il Codice dell'Amministrazione Digitale (artt. 68-69) e le Linee guida AgID su acquisizione e riuso spingono verso il rilascio open source del software sviluppato per la PA (catalogo Developers Italia). Licenza scelta per il codice: EUPL-1.2 (vedi [ADR-0001](../adr/0001-stack-tecnologico.md#domande-aperte-risolte-al-checkpoint-del-2026-12-04)).
 10. **Dichiarazione di accessibilità e meccanismo di feedback** pronti per la demo, così lo studio e il Comune vedono che l'aspetto normativo è già considerato.
 
 ---

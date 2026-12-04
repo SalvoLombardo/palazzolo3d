@@ -1,6 +1,6 @@
 # ADR-0002: Renderer WebGL2 nel prototipo, percorso verso WebGPU
 
-- **Stato:** Proposto
+- **Stato:** Accettato (2026-12-04)
 - **Data:** 2026-12-04
 - **Collegati:** [ADR-0001](0001-stack-tecnologico.md), [ricerca §3](../research/best-practices.md#3-webgl-o-webgpu)
 

@@ -1,6 +1,6 @@
 # ADR-0003: Sistema di coordinate
 
-- **Stato:** Proposto
+- **Stato:** Accettato (2026-12-04)
 - **Data:** 2026-12-04
 - **Collegati:** [data-pipeline.md](../data-pipeline.md), [glossario: sistemi di coordinate](../glossary-3d.md#sistema-di-coordinate)
 

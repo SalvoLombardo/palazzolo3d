@@ -13,6 +13,13 @@ Prima tappa: ricerca e documentazione, prima di scrivere codice applicativo. Nes
 - ADR proposti: 0001 (stack), 0002 (renderer), 0003 (coordinate), 0004 (contenuti), 0005 (hosting), 0006 (test).
 - Repository inizializzato con il primo commit di documentazione.
 
+### 2026-12-04 — M0.1.4 Checkpoint di revisione
+
+- Approvati tutti gli ADR (0001–0006), licenza **EUPL-1.2** per il codice, repository **pubblico**: <https://github.com/SalvoLombardo/palazzolo3d>.
+- Verificando le versioni per lo scaffold sono emerse due sorprese, annotate in ADR-0001:
+  - **TypeScript 7** (il compilatore nativo) è uscito, ma `typescript-eslint` e `@astrojs/check` supportano solo fino alla 6.0: restiamo su TypeScript 6.0 finché l'ecosistema non si adegua.
+  - `eslint-plugin-astro` richiede Node ≥ 24.16: Node fissato a **24.23** in `.nvmrc` (installato con nvm, senza toccare la versione predefinita del sistema).
+
 ## Cose emerse dalla ricerca che hanno cambiato il piano
 
 - **Il prodotto non è solo una scena 3D**: accessibilità, i18n e SEO richiedono pagine HTML statiche per ogni luogo. Da qui la proposta di Astro come guscio, con il motore 3D indipendente.

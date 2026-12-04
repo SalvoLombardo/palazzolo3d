@@ -29,14 +29,14 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 
 ## M0 — Fondamenta · `v0.1.0`
 
-### M0.1 Ricerca e documentazione iniziale ⏳
+### M0.1 Ricerca e documentazione iniziale ✅
 
 | # | Sottotappa | Completamento verificabile | Test |
 |---|---|---|---|
 | M0.1.1 ✅ | Ricerca best practice | `docs/research/best-practices.md` con fonti | Revisione |
 | M0.1.2 ✅ | Documentazione iniziale, ADR 0001–0006, roadmap | Tutti i file di §3.2 della richiesta presenti | Revisione; link verificati in M0.4.3 |
 | M0.1.3 ✅ | `git init`, struttura minima, primo commit | `git log` mostra il commit `docs: …` su `main` | — |
-| M0.1.4 🔴 | **Checkpoint di revisione** | ADR 0001–0006 approvati (stato → `Accettato`) o modificati; domande aperte risolte | — |
+| M0.1.4 ✅ | **Checkpoint di revisione** (approvato il 2026-12-04: tutti gli ADR, licenza EUPL-1.2, repository pubblico) | ADR 0001–0006 approvati (stato → `Accettato`) o modificati; domande aperte risolte | — |
 
 ### M0.2 Progetto web
 
@@ -66,7 +66,7 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | M0.4.5 | File `_headers` con CSP e header di sicurezza; CSP compatibile con Astro (nessuno script inline) | `dist/_headers` presente e valido | Test e2e: nessuna violazione CSP in console (server locale che applica gli header) |
 | M0.4.6 🔴 | Protezione di `main`, secret scanning e push protection | Impostazioni attive su GitHub (azione tua o con `gh` dopo approvazione) | — |
 
-### M0.5 Hosting e anteprime 🔴 (dopo approvazione ADR-0005)
+### M0.5 Hosting e anteprime (ADR-0005 approvato; 🔴 serve la creazione dell’account Cloudflare)
 
 | # | Sottotappa | Completamento verificabile | Test |
 |---|---|---|---|
