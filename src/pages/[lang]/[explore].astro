@@ -43,13 +43,23 @@ const t = useTranslations(locale);
   <p class="notice">{t('explore.status')}</p>
   <div class="viewer" data-viewer>
     {/*
-     * Per le tecnologie assistive la scena è un'immagine con una descrizione testuale:
-     * `role="img"` sul contenitore, così il canvas all'interno è solo presentazione. Il
-     * ruolo non sta sul canvas perché con i controlli (M1.4) diventerà interattivo.
+     * Il contenitore della scena è un elemento interattivo da tastiera (M1.5): riceve il
+     * focus (`tabindex`, attivato dallo script solo a scena pronta) e i tasti di
+     * navigazione. `role="group"` con un nome descrittivo dice ai lettori di schermo che
+     * cosa contiene; `aria-describedby` rimanda alle istruzioni sotto la scena. Niente
+     * `role="application"` (docs/accessibility.md): toglierebbe all'utente i comandi
+     * abituali del lettore di schermo in tutta l'area.
      * Le dimensioni visibili le decide il CSS; quelle interne (pixel reali) il motore, in
-     * base al pixel ratio. Vedi docs/accessibility.md.
+     * base al pixel ratio.
      */}
-    <div class="viewer-scene" role="img" aria-label={t('explore.canvasLabel')}>
+    <div
+      class="viewer-scene"
+      role="group"
+      tabindex="-1"
+      aria-label={t('explore.canvasLabel')}
+      aria-describedby="explore-hint"
+      data-viewer-scene
+    >
       <canvas class="viewer-canvas" data-viewer-canvas></canvas>
     </div>
     <p class="viewer-message" data-viewer-message="loading" hidden>
@@ -76,9 +86,58 @@ const t = useTranslations(locale);
       <button type="button" data-bookmark="north">
         {t('explore.view.north')}
       </button>
+      <button type="button" aria-haspopup="dialog" data-help-open>
+        {t('explore.helpOpen')}
+      </button>
     </div>
   </div>
-  <p class="viewer-help">{t('explore.help')}</p>
+  <p class="viewer-help" id="explore-hint">
+    {t('explore.hint')}
+  </p>
+
+  {/*
+   * Finestra di aiuto: `<dialog>` nativo aperto come modale (vedi app/explore/help.ts).
+   * Il contenuto è HTML statico tradotto in build: nessun testo costruito in JavaScript.
+   */}
+  <dialog class="help-dialog" aria-labelledby="help-title" data-help-dialog>
+    <h2 id="help-title">{t('explore.helpTitle')}</h2>
+    <h3>{t('explore.helpPointer')}</h3>
+    <dl class="shortcuts">
+      <dt>{t('explore.helpDrag')}</dt>
+      <dd>{t('explore.helpRotate')}</dd>
+      <dt>{t('explore.helpTwoFingers')}</dt>
+      <dd>{t('explore.helpMove')}</dd>
+      <dt>{t('explore.helpPinch')}</dt>
+      <dd>{t('explore.helpZoom')}</dd>
+    </dl>
+    <h3>{t('explore.helpKeyboard')}</h3>
+    <p>{t('explore.helpKeyboardIntro')}</p>
+    <dl class="shortcuts">
+      <dt>
+        <kbd>{t('explore.helpArrows')}</kbd>
+      </dt>
+      <dd>{t('explore.helpRotate')}</dd>
+      <dt>
+        <kbd>{t('explore.helpShiftArrows')}</kbd>
+      </dt>
+      <dd>{t('explore.helpMove')}</dd>
+      <dt>
+        <kbd>{t('explore.helpPlusMinus')}</kbd>
+      </dt>
+      <dd>{t('explore.helpZoom')}</dd>
+      <dt>
+        <kbd>?</kbd>
+      </dt>
+      <dd>{t('explore.helpOpenThis')}</dd>
+      <dt>
+        <kbd>Esc</kbd>
+      </dt>
+      <dd>{t('explore.helpCloseThis')}</dd>
+    </dl>
+    <button type="button" class="help-close" data-help-close>
+      {t('explore.helpClose')}
+    </button>
+  </dialog>
 </BaseLayout>
 
 <script>
