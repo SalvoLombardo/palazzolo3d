@@ -44,6 +44,24 @@ describe('CI consistency', () => {
     expect(checklistLines(template)).toEqual(checklistLines(section));
   });
 
+  it('requires on main exactly the jobs defined in ci.yml', () => {
+    // .github/rulesets/main.json è la copia versionata del ruleset attivo su GitHub.
+    // Se un job viene rinominato senza aggiornare il ruleset, GitHub aspetterebbe per
+    // sempre un controllo che non arriva più e nessuna PR potrebbe essere unita.
+    const ruleset = JSON.parse(readFileSync('.github/rulesets/main.json', 'utf8')) as {
+      rules: {
+        type: string;
+        parameters?: { required_status_checks?: { context: string }[] };
+      }[];
+    };
+    const required = ruleset.rules
+      .find((rule) => rule.type === 'required_status_checks')
+      ?.parameters?.required_status_checks?.map((check) => check.context);
+    const jobNames = [...workflow.matchAll(/^ {4}name: (.+)$/gm)].map((match) => match[1]);
+    expect(required?.length).toBeGreaterThan(0);
+    expect([...(required ?? [])].sort()).toEqual([...jobNames].sort());
+  });
+
   it('keeps .nvmrc within the supported engines range', () => {
     const nvmrc = readFileSync('.nvmrc', 'utf8').trim();
     const major = Number(nvmrc.split('.')[0]);
