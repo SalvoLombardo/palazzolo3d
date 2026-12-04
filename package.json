@@ -10,7 +10,7 @@
     "url": "git+https://github.com/SalvoLombardo/palazzolo3d.git"
   },
   "engines": {
-    "node": ">=24.16.0 <25"
+    "node": ">=26.3.0 <27"
   },
   "scripts": {
     "dev": "astro dev",
@@ -22,15 +22,21 @@
     "test:coverage": "vitest run --coverage",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test:e2e": "astro build && playwright test --project=e2e-desktop --project=e2e-mobile",
+    "test:visual": "bash scripts/test-visual.sh",
+    "test:visual:update": "bash scripts/test-visual.sh --update-snapshots",
+    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run test:e2e"
   },
   "dependencies": {
     "astro": "7.4.14"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
-    "@types/node": "24.19.4",
+    "@playwright/test": "1.65.2",
+    "@types/node": "26.6.11",
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.16.0",
     "eslint-config-prettier": "10.1.9",
