@@ -1,5 +1,7 @@
 import { Scene, type PerspectiveCamera } from 'three';
 
+import type { CameraSetup, CameraView } from '../camera/cameraView.ts';
+import { CameraControlsSubsystem, type GoToOptions } from '../camera/CameraControlsSubsystem.ts';
 import { applyAspect, createCamera } from '../camera/createCamera.ts';
 import { createRenderer } from '../rendering/createRenderer.ts';
 import { DEFAULT_QUALITY_TIER, type QualityTier } from '../rendering/QualityTier.ts';
@@ -9,6 +11,7 @@ import { ViewportSubsystem, type SizeObserver } from '../rendering/ViewportSubsy
 import {
   browserFrameScheduler,
   documentVisibility,
+  prefersReducedMotionQuery,
   resizeObserverSize,
   windowDevicePixelRatio,
 } from './browser.ts';
@@ -44,6 +47,7 @@ export interface EnginePlatform {
   readonly visibility: VisibilitySource;
   readonly observeSize: SizeObserver;
   readonly devicePixelRatio: () => number;
+  readonly prefersReducedMotion: () => boolean;
   readonly createRenderer: RendererFactory;
 }
 
@@ -70,6 +74,11 @@ export interface EngineOptions {
   readonly canvas: HTMLCanvasElement;
   readonly quality?: QualityTier;
   /**
+   * Navigazione in orbita con inquadratura iniziale e limiti (ADR-0007). Senza, la camera
+   * resta ferma dove la mettono i sottosistemi: utile per i test e per viste non interattive.
+   */
+  readonly camera?: CameraSetup;
+  /**
    * Sottosistemi aggiuntivi, inizializzati dopo quelli di base (renderer, viewport) e
    * distrutti prima. Temporaneo: camera, input e mondo diventeranno sottosistemi interni
    * nelle prossime tappe.
@@ -92,6 +101,7 @@ function browserPlatform(): EnginePlatform {
     visibility: documentVisibility(),
     observeSize: resizeObserverSize(),
     devicePixelRatio: windowDevicePixelRatio(),
+    prefersReducedMotion: prefersReducedMotionQuery(),
     createRenderer,
   };
 }
@@ -108,6 +118,8 @@ function resolvePlatform(options: EngineOptions): EnginePlatform {
     ...platform,
     scheduler: frozenTimeScheduler(platform.scheduler),
     devicePixelRatio: () => 1,
+    // Niente inerzia né transizioni animate: con il tempo congelato non avanzerebbero.
+    prefersReducedMotion: () => true,
   };
 }
 
@@ -134,6 +146,7 @@ export class Engine {
 
   private readonly rendererSubsystem: RendererSubsystem;
   private readonly viewportSubsystem: ViewportSubsystem;
+  private readonly cameraControls: CameraControlsSubsystem | undefined;
   private readonly group: SubsystemGroup;
   private readonly loop: RenderLoop;
   private state: EngineState = 'created';
@@ -156,6 +169,18 @@ export class Engine {
     });
     // L'ordine conta: il renderer deve esistere prima che il viewport gli applichi le
     // dimensioni; alla chiusura il renderer sarà l'ultimo a essere distrutto.
+    this.cameraControls =
+      options.camera === undefined
+        ? undefined
+        : new CameraControlsSubsystem({
+            camera: this.camera,
+            element: options.canvas,
+            setup: options.camera,
+            smoothMotion: () => !platform.prefersReducedMotion(),
+            invalidate: () => {
+              this.invalidate();
+            },
+          });
     const context: EngineContext = {
       scene: this.scene,
       camera: this.camera,
@@ -166,6 +191,7 @@ export class Engine {
     this.group = new SubsystemGroup([
       this.rendererSubsystem,
       this.viewportSubsystem,
+      ...(this.cameraControls === undefined ? [] : [this.cameraControls]),
       ...(options.subsystems ?? []).map((create) => create(context)),
     ]);
     this.loop = new RenderLoop({
@@ -206,6 +232,26 @@ export class Engine {
     this.state = 'running';
     this.loop.start();
     this.events.emit('ready');
+  }
+
+  /** Inquadratura attuale (posizione e punto guardato), se la navigazione è configurata. */
+  get cameraView(): CameraView | undefined {
+    return this.cameraControls?.view;
+  }
+
+  /**
+   * Porta la camera su un'inquadratura (es. un bookmark), con una transizione animata
+   * oppure con un taglio netto se l'utente preferisce movimenti ridotti. I limiti della
+   * navigazione valgono anche qui.
+   */
+  goTo(view: CameraView, options?: GoToOptions): void {
+    if (this.cameraControls === undefined) {
+      throw new Error('Engine.goTo() requires the "camera" option');
+    }
+    if (this.state !== 'running') {
+      throw new Error(`Engine.goTo() called in state "${this.state}"`);
+    }
+    this.cameraControls.goTo(view, options);
   }
 
   /** Chiede di ridisegnare la scena al prossimo frame (rendering on demand). */

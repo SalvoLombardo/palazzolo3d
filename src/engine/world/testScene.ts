@@ -10,12 +10,12 @@ import {
   MeshStandardMaterial,
   PlaneGeometry,
   SphereGeometry,
-  Vector3,
   type BufferGeometry,
   type Material,
   type Object3D,
 } from 'three';
 
+import type { CameraSetup, CameraView } from '../camera/cameraView.ts';
 import type { EngineContext, SubsystemFactory } from '../core/Engine.ts';
 import type { Subsystem } from '../core/Subsystem.ts';
 
@@ -33,13 +33,30 @@ import type { Subsystem } from '../core/Subsystem.ts';
 const SKY_COLOR = '#bcd4e6';
 
 /**
- * Punto di vista iniziale: da sud-est, 22 m di altezza, verso il centro della scena.
- * Provvisorio: in M1.4 la camera avrà controlli e bookmark.
+ * Inquadrature della scena di prova (bookmark), come dati: in futuro arriveranno dai
+ * contenuti dei luoghi. Il bersaglio sta a terra (y = 0): con i limiti della navigazione
+ * la camera resta così sempre sopra il suolo.
  */
-export const TEST_SCENE_VIEW = {
-  position: new Vector3(36, 22, 46),
-  target: new Vector3(0, 4, 0),
-} as const;
+export const TEST_SCENE_BOOKMARKS = {
+  /** Vista d'insieme da sud-est, a 25 m di altezza. */
+  overview: { position: [36, 25, 46], target: [0, 0, 0] },
+  /** Primo piano del cono che indica il nord, visto da sud-ovest. */
+  north: { position: [-10, 8, -14], target: [0, 0, -30] },
+} as const satisfies Record<string, CameraView>;
+
+/**
+ * Inquadratura iniziale e limiti della navigazione: da 8 a 140 m dal bersaglio, mai sotto
+ * i 5° sopra l'orizzonte (85° dalla verticale), bersaglio entro 45 m dal centro.
+ */
+export const TEST_SCENE_CAMERA: CameraSetup = {
+  view: TEST_SCENE_BOOKMARKS.overview,
+  constraints: {
+    minDistance: 8,
+    maxDistance: 140,
+    maxPolarAngleDeg: 85,
+    bounds: { center: [0, 0, 0], radius: 45 },
+  },
+};
 
 /** Il sottoalbero della scena di prova e la funzione che ne libera le risorse GPU. */
 export interface TestScene {
@@ -139,8 +156,9 @@ function disposeSubtree(root: Object3D): void {
 }
 
 /**
- * Sottosistema che mette la scena di prova nell'Engine: aggiunge il sottoalbero, imposta
- * cielo e punto di vista, e all'uscita rimette tutto com'era liberando le risorse.
+ * Sottosistema che mette la scena di prova nell'Engine: aggiunge il sottoalbero e il cielo,
+ * e all'uscita rimette tutto com'era liberando le risorse. L'inquadratura non è affar suo:
+ * la decidono i controlli della camera (`TEST_SCENE_CAMERA`, ADR-0007).
  */
 class TestSceneSubsystem implements Subsystem {
   readonly name = 'test-scene';
@@ -152,15 +170,10 @@ class TestSceneSubsystem implements Subsystem {
   }
 
   init(): void {
-    const { scene, camera } = this.context;
+    const { scene } = this.context;
     this.testScene = buildTestScene();
     scene.add(this.testScene.root);
     scene.background = new Color(SKY_COLOR);
-
-    // Posizione della camera e direzione dello sguardo: `lookAt` ruota la camera in modo
-    // che guardi il punto dato. Vedi docs/glossary-3d.md#camera.
-    camera.position.copy(TEST_SCENE_VIEW.position);
-    camera.lookAt(TEST_SCENE_VIEW.target);
     this.context.invalidate();
   }
 
@@ -171,7 +184,10 @@ class TestSceneSubsystem implements Subsystem {
   }
 }
 
-/** Da passare all'Engine: `new Engine({ canvas, subsystems: [testScene()] })`. */
+/**
+ * Da passare all'Engine:
+ * `new Engine({ canvas, camera: TEST_SCENE_CAMERA, subsystems: [testScene()] })`.
+ */
 export function testScene(): SubsystemFactory {
   return (context) => new TestSceneSubsystem(context);
 }

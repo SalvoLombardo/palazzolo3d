@@ -11,7 +11,14 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 
 import type { EngineContext } from '../core/Engine.ts';
-import { buildTestScene, TEST_SCENE_VIEW, testScene, type TestScene } from './testScene.ts';
+import { assertValidConstraints } from '../camera/cameraView.ts';
+import {
+  buildTestScene,
+  TEST_SCENE_BOOKMARKS,
+  TEST_SCENE_CAMERA,
+  testScene,
+  type TestScene,
+} from './testScene.ts';
 
 function meshesOf(scene: TestScene): Mesh[] {
   return scene.root.children.filter((child): child is Mesh => child instanceof Mesh);
@@ -75,7 +82,7 @@ describe('testScene subsystem', () => {
     return { scene: new Scene(), camera: new PerspectiveCamera(), invalidate };
   }
 
-  it('adds the scene, sets the sky and the initial view, and requests a frame', async () => {
+  it('adds the scene and the sky, and requests a frame', async () => {
     const invalidate = vi.fn();
     const ctx = context(invalidate);
     const subsystem = testScene()(ctx);
@@ -84,11 +91,6 @@ describe('testScene subsystem', () => {
 
     expect(ctx.scene.getObjectByName('test-scene')).toBeDefined();
     expect(ctx.scene.background).toBeInstanceOf(Color);
-    expect(ctx.camera.position.equals(TEST_SCENE_VIEW.position)).toBe(true);
-    // La camera guarda lungo il suo asse −Z locale: dev'essere rivolta verso il bersaglio.
-    const forward = ctx.camera.getWorldDirection(new Vector3());
-    const toTarget = TEST_SCENE_VIEW.target.clone().sub(TEST_SCENE_VIEW.position).normalize();
-    expect(forward.dot(toTarget)).toBeCloseTo(1);
     expect(invalidate).toHaveBeenCalledOnce();
   });
 
@@ -103,5 +105,35 @@ describe('testScene subsystem', () => {
 
     expect(ctx.scene.children).toHaveLength(0);
     expect(ctx.scene.background).toBeNull();
+  });
+});
+
+describe('test scene camera setup', () => {
+  it('has coherent constraints', () => {
+    expect(() => {
+      assertValidConstraints(TEST_SCENE_CAMERA.constraints);
+    }).not.toThrow();
+  });
+
+  it.each(Object.entries(TEST_SCENE_BOOKMARKS))(
+    'keeps the %s bookmark within the constraints',
+    (_name, view) => {
+      const { minDistance, maxDistance, maxPolarAngleDeg, bounds } = TEST_SCENE_CAMERA.constraints;
+      const position = new Vector3(...view.position);
+      const target = new Vector3(...view.target);
+      const offset = position.clone().sub(target);
+      const polarDeg = (Math.acos(offset.y / offset.length()) * 180) / Math.PI;
+
+      expect(offset.length()).toBeGreaterThanOrEqual(minDistance);
+      expect(offset.length()).toBeLessThanOrEqual(maxDistance);
+      expect(polarDeg).toBeLessThanOrEqual(maxPolarAngleDeg);
+      expect(target.distanceTo(new Vector3(...bounds.center))).toBeLessThanOrEqual(bounds.radius);
+    },
+  );
+
+  it('frames the north marker from the south in the north bookmark', () => {
+    const marker = meshNamed(buildTestScene(), 'north-marker');
+    expect(TEST_SCENE_BOOKMARKS.north.target[2]).toBe(marker.position.z);
+    expect(TEST_SCENE_BOOKMARKS.north.position[2]).toBeGreaterThan(marker.position.z);
   });
 });

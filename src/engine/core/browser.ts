@@ -45,3 +45,12 @@ export function resizeObserverSize(): SizeObserver {
 export function windowDevicePixelRatio(): () => number {
   return () => window.devicePixelRatio;
 }
+
+/**
+ * L'utente ha chiesto al sistema operativo di ridurre le animazioni? Letto a ogni uso
+ * (non una volta sola), così si rispetta anche un cambio fatto con la pagina aperta.
+ * Vedi docs/accessibility.md.
+ */
+export function prefersReducedMotionQuery(): () => boolean {
+  return () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
