@@ -12,6 +12,7 @@ import {
   resizeObserverSize,
   windowDevicePixelRatio,
 } from './browser.ts';
+import { frozenTimeScheduler } from './deterministic.ts';
 import { EventBus } from './EventBus.ts';
 import { RenderLoop, type FrameScheduler, type VisibilitySource } from './RenderLoop.ts';
 import type { Subsystem } from './Subsystem.ts';
@@ -23,6 +24,12 @@ export interface EngineEvents {
   ready: undefined;
   /** Il canvas ha cambiato dimensioni (pixel CSS). */
   resized: Viewport;
+  /**
+   * Un frame è stato disegnato. `app/` lo usa per sapere quando la scena è davvero visibile
+   * (es. per marcare il canvas con `data-ready` dopo il primo frame). Con il rendering on
+   * demand arriva solo quando qualcosa cambia, quindi ascoltarlo costa poco.
+   */
+  rendered: undefined;
   /** Tutte le risorse sono state liberate. */
   disposed: undefined;
 }
@@ -40,6 +47,24 @@ export interface EnginePlatform {
   readonly createRenderer: RendererFactory;
 }
 
+/**
+ * Ciò che un sottosistema aggiuntivo può usare dell'Engine: la scena in cui aggiungere i
+ * propri oggetti, la camera e la richiesta di un nuovo frame. Niente renderer né loop:
+ * restano dettagli interni.
+ */
+export interface EngineContext {
+  readonly scene: Scene;
+  readonly camera: PerspectiveCamera;
+  invalidate(): void;
+}
+
+/**
+ * Crea un sottosistema dato il contesto dell'Engine. Si passa una funzione e non il
+ * sottosistema già costruito perché scena e camera nascono insieme all'Engine: chi usa il
+ * motore dichiara *cosa* aggiungere, l'Engine decide *quando* costruirlo.
+ */
+export type SubsystemFactory = (context: EngineContext) => Subsystem;
+
 export interface EngineOptions {
   /** Il `<canvas>` in cui disegnare; le sue dimensioni visibili le decide il CSS. */
   readonly canvas: HTMLCanvasElement;
@@ -49,7 +74,13 @@ export interface EngineOptions {
    * distrutti prima. Temporaneo: camera, input e mondo diventeranno sottosistemi interni
    * nelle prossime tappe.
    */
-  readonly subsystems?: readonly Subsystem[];
+  readonly subsystems?: readonly SubsystemFactory[];
+  /**
+   * Modalità deterministica per i test (visivi ed e2e): tempo congelato (`dt` sempre 0) e
+   * device pixel ratio 1, così lo stesso codice produce gli stessi pixel su ogni macchina e
+   * in ogni esecuzione. Crescerà con il motore (es. adattamento della qualità disattivato).
+   */
+  readonly deterministic?: boolean;
   readonly platform?: Partial<EnginePlatform>;
 }
 
@@ -62,6 +93,21 @@ function browserPlatform(): EnginePlatform {
     observeSize: resizeObserverSize(),
     devicePixelRatio: windowDevicePixelRatio(),
     createRenderer,
+  };
+}
+
+/**
+ * Piattaforma effettiva: quella del browser, con le sostituzioni passate dal chiamante
+ * (i test) e, in modalità deterministica, l'orologio congelato e il DPR fisso. Il tempo
+ * congelato avvolge lo scheduler scelto, qualunque sia: così vale anche nei test.
+ */
+function resolvePlatform(options: EngineOptions): EnginePlatform {
+  const platform: EnginePlatform = { ...browserPlatform(), ...options.platform };
+  if (options.deterministic !== true) return platform;
+  return {
+    ...platform,
+    scheduler: frozenTimeScheduler(platform.scheduler),
+    devicePixelRatio: () => 1,
   };
 }
 
@@ -93,7 +139,7 @@ export class Engine {
   private state: EngineState = 'created';
 
   constructor(options: EngineOptions) {
-    const platform: EnginePlatform = { ...browserPlatform(), ...options.platform };
+    const platform = resolvePlatform(options);
     this.quality = options.quality ?? DEFAULT_QUALITY_TIER;
 
     this.rendererSubsystem = new RendererSubsystem({
@@ -110,10 +156,17 @@ export class Engine {
     });
     // L'ordine conta: il renderer deve esistere prima che il viewport gli applichi le
     // dimensioni; alla chiusura il renderer sarà l'ultimo a essere distrutto.
+    const context: EngineContext = {
+      scene: this.scene,
+      camera: this.camera,
+      invalidate: () => {
+        this.invalidate();
+      },
+    };
     this.group = new SubsystemGroup([
       this.rendererSubsystem,
       this.viewportSubsystem,
-      ...(options.subsystems ?? []),
+      ...(options.subsystems ?? []).map((create) => create(context)),
     ]);
     this.loop = new RenderLoop({
       scheduler: platform.scheduler,
@@ -121,6 +174,7 @@ export class Engine {
       update: (dtSeconds) => this.group.update(dtSeconds),
       render: () => {
         this.rendererSubsystem.render(this.scene, this.camera);
+        this.events.emit('rendered');
       },
     });
   }

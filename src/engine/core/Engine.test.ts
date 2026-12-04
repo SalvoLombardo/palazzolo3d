@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { FakeRenderer, FakeSizeObserver } from '../rendering/renderingFakes.fixture.ts';
-import { Engine, type EngineOptions } from './Engine.ts';
+import { Engine, type EngineContext, type EngineOptions } from './Engine.ts';
 import { FakeScheduler, FakeVisibility } from './frameFakes.fixture.ts';
 import type { Subsystem } from './Subsystem.ts';
 
@@ -53,7 +53,7 @@ describe('Engine', () => {
     const log: string[] = [];
     const createRenderer = vi.fn(() => new FakeRenderer());
     const { engine, canvas, scheduler } = setup({
-      subsystems: [logged('a', log), logged('b', log)],
+      subsystems: [() => logged('a', log), () => logged('b', log)],
       platform: { createRenderer },
     });
     const ready = vi.fn();
@@ -111,7 +111,7 @@ describe('Engine', () => {
     const log: string[] = [];
     const renderer = new FakeRenderer();
     const { engine, scheduler, visibility, sizes } = setup({
-      subsystems: [logged('a', log)],
+      subsystems: [() => logged('a', log)],
       platform: {
         createRenderer: () => {
           log.push('init:renderer');
@@ -160,7 +160,7 @@ describe('Engine', () => {
         }),
       dispose,
     };
-    const { engine, scheduler, renderer } = setup({ subsystems: [slow] });
+    const { engine, scheduler, renderer } = setup({ subsystems: [() => slow] });
     const ready = vi.fn();
     engine.events.on('ready', ready);
 
@@ -175,6 +175,64 @@ describe('Engine', () => {
     expect(scheduler.requests).toBe(0);
     expect(dispose).toHaveBeenCalledOnce();
     expect(renderer.disposed).toBe(1);
+  });
+
+  it('gives extra subsystems the scene, the camera and a way to request frames', async () => {
+    let received: EngineContext | undefined;
+    const { engine, scheduler, renderer } = setup({
+      subsystems: [
+        (context) => {
+          received = context;
+          return { name: 'probe', dispose: () => undefined };
+        },
+      ],
+    });
+    await engine.init();
+    scheduler.flush(0);
+
+    expect(received?.scene).toBe(engine.scene);
+    expect(received?.camera).toBe(engine.camera);
+    received?.invalidate();
+    scheduler.flush(16);
+    expect(renderer.renders).toBe(2);
+  });
+
+  it('emits "rendered" after each drawn frame', async () => {
+    const { engine, scheduler } = setup();
+    const rendered = vi.fn();
+    engine.events.on('rendered', rendered);
+    await engine.init();
+
+    expect(rendered).not.toHaveBeenCalled();
+    scheduler.flush(0);
+    expect(rendered).toHaveBeenCalledOnce();
+  });
+
+  it('in deterministic mode freezes time and uses a device pixel ratio of 1', async () => {
+    const deltas: number[] = [];
+    const { engine, canvas, scheduler, sizes, renderer } = setup({
+      deterministic: true,
+      subsystems: [
+        () => ({
+          name: 'animated',
+          update: (dt) => {
+            deltas.push(dt);
+            return deltas.length < 3;
+          },
+          dispose: () => undefined,
+        }),
+      ],
+    });
+    await engine.init();
+
+    scheduler.flush(1000);
+    scheduler.flush(1016);
+    scheduler.flush(1050);
+    sizes.resize(canvas, 1280, 720);
+
+    // Il DPR finto vale 3: in modalità deterministica si ignora e si usa 1.
+    expect(deltas).toEqual([0, 0, 0]);
+    expect(renderer.calls).toEqual(['pixelRatio:1', 'size:1280x720:false']);
   });
 
   it('cleans up and rejects when the renderer cannot be created (no WebGL2)', async () => {
