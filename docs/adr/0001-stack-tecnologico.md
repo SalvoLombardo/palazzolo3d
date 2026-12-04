@@ -37,7 +37,7 @@ Lo stack si divide in quattro strati: **motore 3D**, **guscio del sito**, **tool
 - Linguaggio: **TypeScript** in modalità `strict` (+ `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`).
 - Bundler/dev server: **Vite 8** (incluso in Astro).
 - Package manager: **npm** (già installato, nessuno strumento in più da imparare; lockfile `package-lock.json`).
-- Runtime: **Node.js 24 LTS**.
+- Runtime: **Node.js LTS attiva** (26 al momento dell’accettazione, vedi nota sotto).
 - Lint/format: **ESLint** (flat config, `typescript-eslint` con regole *type-checked*) + **Prettier**. Alternativa valutata: Biome (un solo strumento, più veloce) — scartata per ora perché il supporto ad Astro e le regole che richiedono informazioni di tipo sono meno complete.
 
 ### Pipeline dati e asset
@@ -73,7 +73,7 @@ Al momento dell'accettazione le versioni correnti erano più recenti di quelle c
 
 | Strumento | Versione | Motivo |
 |---|---|---|
-| Node.js | **24.23** (LTS) | `eslint-plugin-astro` e `astro-eslint-parser` richiedono ≥ 24.16; fissata in `.nvmrc` |
+| Node.js | **26.14** (LTS attiva "Lithium", supporto fino ad aprile 2029) | Inizialmente fissata a 24.23; corretta lo stesso giorno: la 24 è in manutenzione dal 20-10-2026, mentre la 26 è la LTS attiva dal 28-10-2026 ed è quella dell’immagine Docker di Playwright usata per i test visivi. Fissata in `.nvmrc` e in `engines` |
 | Astro | **7.x** (su Vite 8.4) | Ultima stabile; le scelte di questo ADR (output statico, content collections Zod, i18n) restano valide |
 | TypeScript | **6.0.x**, non 7.x | TypeScript 7 (il compilatore nativo riscritto in Go) è uscito, ma `typescript-eslint` (≤ 6.0) e `@astrojs/check` (5–6) non lo supportano ancora. Si aggiornerà quando l'ecosistema lo permetterà (Dependabot lo segnalerà) |
 | ESLint | **10.x** | Richiesto da `eslint-plugin-astro` 3 |

@@ -10,6 +10,12 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 
 - Ricerca sulle best practice per web 3D, dati geografici, accessibilità PA, privacy, licenze e sicurezza (`docs/research/best-practices.md`).
 - Documentazione iniziale: visione, architettura, roadmap, pipeline dati e asset, test, sicurezza, prestazioni, accessibilità, contributing, glossario 3D, devlog.
-- ADR 0001–0006, accettati al checkpoint del 2026-12-04 (con nota sulle versioni effettive: Astro 7, TypeScript 6.0, Node 24.23).
+- ADR 0001–0006, accettati al checkpoint del 2026-12-04 (con nota sulle versioni effettive: Astro 7, TypeScript 6.0, Node 26.14 LTS).
 - Licenza EUPL-1.2 per il codice; CC BY 4.0 per i contenuti originali; ODbL per i dati derivati da OSM.
+- Sito statico Astro 7 con home provvisoria in italiano e inglese (`/it/`, `/en/`), layout accessibile (link "Salta al contenuto", landmark, selettore di lingua) e dizionari dell'interfaccia tipizzati.
+- TypeScript strict ("strictest"), Node 26 LTS fissato in `.nvmrc`, npm con versioni esatte e senza script di installazione.
+- ESLint con regole type-checked, accessibilità dei template Astro, confini tra moduli (`eslint/module-boundaries.js`) e divieto dei sink HTML (`eslint/safe-dom.js`), con test che ne verificano l'efficacia; Prettier.
+- Vitest con soglie di copertura sui moduli di logica.
+- Playwright: test end-to-end su desktop e mobile emulato, controlli axe (zero violazioni WCAG A/AA), regressione visiva in Docker.
+- Script `npm run verify` che esegue in locale tutti i controlli.
 - `README.md`, `CLAUDE.md`, configurazione minima del repository (`.gitignore`, `.editorconfig`, `.gitattributes`).

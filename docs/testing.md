@@ -43,7 +43,7 @@ flowchart TB
 - test di **memoria**: carica/scarica zone ripetutamente → `renderer.info.memory` torna ai valori iniziali;
 - **draw call**: alle inquadrature di riferimento `renderer.info.render.calls` ≤ budget.
 
-**Accessibilità automatica**: `@axe-core/playwright` su ogni pagina (zero violazioni di livello `serious`/`critical`). axe copre solo una parte dei criteri WCAG: il resto è nella checklist manuale di [accessibility.md](accessibility.md).
+**Accessibilità automatica**: `@axe-core/playwright` su ogni pagina, **zero violazioni** dei criteri WCAG 2.0/2.1/2.2 A e AA rilevabili automaticamente (`tests/e2e/accessibility.spec.ts`). axe copre solo una parte dei criteri WCAG: il resto è nella checklist manuale di [accessibility.md](accessibility.md).
 
 **Hook di test**: in modalità test (`?test`) il viewer espone un oggetto di sola lettura `window.__palazzolo3dTest` con stato e statistiche (inquadratura corrente, `renderer.info`). Non è incluso nella build di produzione (verificato da un test sul bundle).
 

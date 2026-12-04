@@ -39,6 +39,6 @@ Esperienza web 3D (Three.js + TypeScript, guscio Astro statico, pipeline dati Py
 - A fine milestone: tag semver (`v0.N.0`), CHANGELOG, voce in `docs/devlog/` con screenshot di riferimento.
 - Commit/push solo nel flusso concordato; non creare remote, servizi o deploy di produzione senza approvazione esplicita.
 
-## Comandi (da M0.2)
+## Comandi
 
-`npm run dev` · `npm test` · `npm run test:e2e` · `npm run test:visual` (Docker) · `npm run lint` · `npm run typecheck` · `npm run content:check` · `npm run check:budgets` · `npm run verify` · in `pipeline/`: `uv run pytest`, `uv run palazzolo-pipeline …`
+`nvm use` · `npm run dev` · `npm test` · `npm run test:e2e` · `npm run test:visual` (Docker) · `npm run lint` · `npm run typecheck` · `npm run verify` · in arrivo: `npm run check:budgets` (M0.4), `npm run content:check` (M4.1), in `pipeline/`: `uv run pytest`, `uv run palazzolo-pipeline …` (M0.3)

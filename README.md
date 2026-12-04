@@ -13,7 +13,7 @@ Il progetto nasce come prototipo da presentare a uno studio che collabora con il
 
 ## Stato attuale
 
-🟡 **M0 — Fondamenta, in corso.** Ricerca e documentazione approvate; in corso lo scaffold del progetto web (M0.2). **Non c'è ancora codice applicativo.**
+🟡 **M0 — Fondamenta, in corso.** Ricerca e documentazione approvate; scaffold del progetto web completato (M0.2); prossimo passo: pipeline Python e CI (M0.3–M0.4). **Non c'è ancora codice applicativo.**
 
 Vedi la [roadmap](docs/roadmap.md) e il [diario di sviluppo](docs/devlog/README.md).
 
@@ -30,17 +30,27 @@ Motivazioni in [ADR-0001](docs/adr/0001-stack-tecnologico.md).
 
 ## Avvio
 
-> Disponibile da M0.2. Requisiti previsti: Node.js 24 LTS, Python 3.13 con [uv](https://docs.astral.sh/uv/), Docker (per i test visivi), Blender (solo per gli asset).
+Requisiti: **Node.js 26 LTS** (versione esatta in [`.nvmrc`](.nvmrc), consigliato [nvm](https://github.com/nvm-sh/nvm)), **Docker** (per i test visivi). Da M0.3: Python 3.13 con [uv](https://docs.astral.sh/uv/); da M4: Blender (solo per gli asset).
 
 ```bash
-npm ci
-npm run dev        # sito in sviluppo
-npm run verify     # tutti i controlli della CI in locale
+nvm use                           # seleziona la versione di Node del progetto
+npm ci                            # installa le dipendenze dal lockfile (senza script di installazione)
+npx playwright install chromium   # una tantum: browser per i test end-to-end
 
-cd pipeline
-uv sync
-uv run palazzolo-pipeline build   # rigenera terreno ed edifici
+npm run dev                       # sito in sviluppo su http://localhost:4321/it/
+npm run verify                    # tutti i controlli della CI, in locale
 ```
+
+| Comando | Cosa fa |
+|---|---|
+| `npm run dev` | Server di sviluppo con ricaricamento automatico |
+| `npm run build` / `npm run preview` | Build statica in `dist/` e anteprima locale |
+| `npm run lint` / `npm run format` | ESLint (zero warning ammessi) / formattazione con Prettier |
+| `npm run typecheck` | Controllo dei tipi di TypeScript e dei componenti Astro |
+| `npm test` / `npm run test:coverage` | Unit test (Vitest), con copertura |
+| `npm run test:e2e` | Build + test end-to-end e di accessibilità (Playwright + axe) |
+| `npm run test:visual` | Regressione visiva in Docker (`test:visual:update` rigenera i riferimenti) |
+| `npm run verify` | Formattazione, lint, tipi, unit con copertura, e2e |
 
 ## Documentazione
 
