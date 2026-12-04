@@ -50,6 +50,8 @@ Primo riscontro visivo, generato dal test di regressione nel container Docker:
 - **CI** in cinque job paralleli. Il job e2e gira su un runner **arm64** dentro l'immagine Docker di Playwright fissata per digest: le immagini di riferimento visive sono state generate in Docker su Apple Silicon (arm64), e la stessa architettura garantisce pixel identici.
 - **Supply chain**: Actions fissate a SHA (verificato anche da un test), zizmor senza segnalazioni, Dependabot con cooldown di 7 giorni. Verificato in un progetto di prova che una dipendenza vulnerabile fa fallire `npm audit --audit-level=high`.
 - Un test di coerenza segnala le configurazioni che devono restare allineate a mano: versione dell'immagine Playwright e della libreria, template della PR e checklist di `contributing.md`, `.nvmrc` ed `engines`.
+- CI verde al primo tentativo sulla PR #4 (circa 45 secondi per il job più lento).
+- **Impostazioni del repository** (M0.4.6) applicate con `gh api`: secret scanning e push protection, Dependabot alerts, segnalazione privata delle vulnerabilità, token dei workflow in sola lettura, pinning obbligatorio delle Actions. Su `main` ora si arriva solo tramite PR con i cinque job verdi. Il ruleset è salvato nel repository e un test controlla che i controlli richiesti coincidano con i nomi dei job: rinominare un job senza aggiornarlo bloccherebbe ogni PR. Senza approvazioni obbligatorie: GitHub non permette di approvare le proprie PR.
 
 ## Cose emerse dalla ricerca che hanno cambiato il piano
 

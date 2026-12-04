@@ -74,6 +74,24 @@ Note per lo studio:
 - **Secret scanning** e **push protection** attivi sul repository.
 - `.gitignore` copre `.env*`, chiavi, file di credenziali; file `.env.example` senza valori reali se mai servisse.
 
+<a id="impostazioni-del-repository"></a>
+
+### Impostazioni del repository GitHub (M0.4.6, applicate il 2026-12-04 con `gh api`)
+
+| Impostazione | Valore | Perché |
+|---|---|---|
+| Secret scanning + push protection | attivi | un token committato per errore viene bloccato prima del push |
+| Dependabot alerts + security updates | attivi | PR automatiche per le vulnerabilità note, anche fuori dal ciclo settimanale |
+| Segnalazione privata delle vulnerabilità | attiva | canale indicato in [SECURITY.md](../SECURITY.md) |
+| Permessi predefiniti del `GITHUB_TOKEN` | sola lettura; i workflow non possono approvare PR | un workflow compromesso non può scrivere nel repository |
+| Pinning delle Actions a SHA | obbligatorio (policy del repository) | un'Action referenziata con un tag spostabile non parte |
+| Metodi di merge | solo merge commit; branch eliminato dopo il merge | coerente con [contributing.md](contributing.md) |
+| Ruleset `main` ([`.github/rulesets/main.json`](../.github/rulesets/main.json)) | niente push diretti, niente force-push né cancellazione; PR obbligatoria con i 5 job della CI verdi e aggiornata rispetto a `main`; discussioni risolte | nessuna modifica arriva su `main` senza CI verde |
+
+Il ruleset non richiede approvazioni (`required_approving_review_count: 0`): con un solo maintainer GitHub non permette di approvare le proprie PR. La revisione è la self-review documentata nella PR; quando entrerà un secondo sviluppatore si passerà a 1 approvazione. Nessun utente può aggirare il ruleset (`bypass_actors` vuoto): in emergenza l'amministratore lo modifica esplicitamente, lasciando traccia nel registro di audit.
+
+Il file `.github/rulesets/main.json` è la copia versionata del ruleset attivo. Per riapplicarlo: `gh api -X PUT repos/SalvoLombardo/palazzolo3d/rulesets/<id> --input .github/rulesets/main.json`. `tests/unit/ci-consistency.test.ts` verifica che i controlli richiesti coincidano con i job di `ci.yml`.
+
 <a id="supply-chain"></a>
 
 ## 4. Supply chain
