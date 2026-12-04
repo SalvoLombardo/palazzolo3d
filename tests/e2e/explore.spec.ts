@@ -1,6 +1,6 @@
-import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-import type { ExploreTestSnapshot } from '../../src/app/explore/testProbe.ts';
+import { failOnConsoleErrors, snapshot, viewerCanvas as canvas } from './support/explore.ts';
 
 /**
  * Pagina Esplora: il motore 3D viene scaricato solo qui, disegna la scena e segue le
@@ -8,27 +8,7 @@ import type { ExploreTestSnapshot } from '../../src/app/explore/testProbe.ts';
  * console (incluse le violazioni della CSP) fa fallire il test.
  */
 
-let consoleErrors: string[] = [];
-
-test.beforeEach(({ page }) => {
-  consoleErrors = [];
-  page.on('console', (message: ConsoleMessage) => {
-    if (message.type() === 'error') consoleErrors.push(message.text());
-  });
-  page.on('pageerror', (error) => consoleErrors.push(error.message));
-});
-
-test.afterEach(() => {
-  expect(consoleErrors, 'console errors').toEqual([]);
-});
-
-const canvas = (page: Page) => page.locator('canvas[data-viewer-canvas]');
-
-async function snapshot(page: Page): Promise<ExploreTestSnapshot> {
-  const result = await page.evaluate(() => window.__palazzolo3dTest?.snapshot());
-  if (result === undefined) throw new Error('Test probe not installed (is ?test in the URL?)');
-  return result;
-}
+failOnConsoleErrors();
 
 /** Richieste di file JavaScript fatte dalla pagina. */
 function trackScripts(page: Page): string[] {
