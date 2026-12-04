@@ -20,3 +20,4 @@ Un ADR registra **una** decisione architetturale: il contesto, le opzioni consid
 | [0004](0004-contenuti-data-driven-validati-da-schema.md) | Contenuti guidati da dati, validati con schema Zod esportato in JSON Schema | Accettato |
 | [0005](0005-hosting-statico-e-cdn.md) | Hosting statico su Cloudflare, build agnostica, percorso verso AWS | Accettato |
 | [0006](0006-strumenti-di-test.md) | Strumenti di test: Vitest, Playwright (e2e, visivo, axe), pytest, Lighthouse CI | Accettato |
+| [0007](0007-controlli-della-camera.md) | Controlli della camera: OrbitControls di Three.js e transizioni proprie | Accettato |

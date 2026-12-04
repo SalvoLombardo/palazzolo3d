@@ -1,4 +1,5 @@
-import { Engine, testScene } from '../../engine';
+import { Engine, TEST_SCENE_CAMERA, testScene } from '../../engine';
+import { bookmarkFor } from './bookmarks.ts';
 import type { ExploreOptions } from './options.ts';
 
 /**
@@ -14,19 +15,29 @@ export interface Viewer {
   dispose(): void;
 }
 
+/** Gli elementi della pagina che il viewer usa. */
+export interface ViewerElements {
+  readonly canvas: HTMLCanvasElement;
+  /** Pulsanti con `data-bookmark="<id>"`: portano la camera all'inquadratura indicata. */
+  readonly bookmarkButtons: readonly HTMLButtonElement[];
+}
+
 export async function createViewer(
-  canvas: HTMLCanvasElement,
+  elements: ViewerElements,
   options: ExploreOptions,
 ): Promise<Viewer> {
+  const { canvas, bookmarkButtons } = elements;
+
   // La sonda dei test è un chunk a parte, scaricato solo con `?test`: chi visita il sito
   // non riceve codice di test. Si carica PRIMA di avviare il motore, così quando compare
   // `data-ready` la sonda è già disponibile.
-  const testProbe = options.testMode ? await import('./testProbe.ts') : undefined;
+  const testProbe = options.probe ? await import('./testProbe.ts') : undefined;
 
   const engine = new Engine({
     canvas,
+    camera: TEST_SCENE_CAMERA,
     subsystems: [testScene()],
-    deterministic: options.testMode,
+    deterministic: options.deterministic,
   });
 
   // `data-ready` dopo il primo frame DISEGNATO, non al semplice evento `ready`: i test
@@ -36,9 +47,19 @@ export async function createViewer(
   });
   const removeProbe = testProbe?.installTestProbe(engine, canvas);
 
+  // Un solo listener per pulsante, rimosso al dispose: la pagina può essere riaperta dalla
+  // bfcache e un listener rimasto attaccato comanderebbe un motore già distrutto.
+  const onBookmarkClick = (event: Event): void => {
+    const button = event.currentTarget as HTMLButtonElement;
+    const view = bookmarkFor(button.dataset.bookmark);
+    if (view !== undefined && engine.isRunning) engine.goTo(view);
+  };
+  for (const button of bookmarkButtons) button.addEventListener('click', onBookmarkClick);
+
   return {
     ready: engine.init(),
     dispose: () => {
+      for (const button of bookmarkButtons) button.removeEventListener('click', onBookmarkClick);
       removeProbe?.();
       delete canvas.dataset.ready;
       engine.dispose();

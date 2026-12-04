@@ -64,7 +64,21 @@ const t = useTranslations(locale);
     <noscript>
       <p class="viewer-message">{t('explore.noscript')}</p>
     </noscript>
+    {/*
+     * Pulsanti veri (focus, ruolo, nome) per saltare tra le inquadrature: funzionano anche
+     * da tastiera e con i lettori di schermo. Visibili solo a scena pronta (CSS su
+     * `data-state`); gli identificativi corrispondono ai bookmark della scena.
+     */}
+    <div class="viewer-toolbar" role="group" aria-label={t('explore.views')}>
+      <button type="button" data-bookmark="overview">
+        {t('explore.view.overview')}
+      </button>
+      <button type="button" data-bookmark="north">
+        {t('explore.view.north')}
+      </button>
+    </div>
   </div>
+  <p class="viewer-help">{t('explore.help')}</p>
 </BaseLayout>
 
 <script>

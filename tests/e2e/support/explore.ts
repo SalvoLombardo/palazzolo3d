@@ -1,0 +1,70 @@
+import { expect, test, type ConsoleMessage, type Locator, type Page } from '@playwright/test';
+
+import type { ExploreTestSnapshot } from '../../../src/app/explore/testProbe.ts';
+
+/**
+ * Strumenti comuni ai test della pagina Esplora. File di supporto, non di test: Playwright
+ * esegue solo i file `*.spec.ts`.
+ */
+
+/** Fa fallire ogni test del file se compare un errore in console (incluse le violazioni CSP). */
+export function failOnConsoleErrors(): void {
+  let consoleErrors: string[] = [];
+  test.beforeEach(({ page }) => {
+    consoleErrors = [];
+    page.on('console', (message: ConsoleMessage) => {
+      if (message.type() === 'error') consoleErrors.push(message.text());
+    });
+    page.on('pageerror', (error) => consoleErrors.push(error.message));
+  });
+  test.afterEach(() => {
+    expect(consoleErrors, 'console errors').toEqual([]);
+  });
+}
+
+export const viewerCanvas = (page: Page): Locator => page.locator('canvas[data-viewer-canvas]');
+
+/** Apre la pagina Esplora e attende il primo frame disegnato. */
+export async function openExplore(page: Page, query = '?test'): Promise<void> {
+  await page.goto(`/it/esplora/${query}`);
+  await expect(viewerCanvas(page)).toHaveAttribute('data-ready', '');
+}
+
+/** Stato del motore letto dalla sonda di test (solo con `?test`). */
+export async function snapshot(page: Page): Promise<ExploreTestSnapshot> {
+  const result = await page.evaluate(() => window.__palazzolo3dTest?.snapshot());
+  if (result === undefined) throw new Error('Test probe not installed (is ?test in the URL?)');
+  return result;
+}
+
+/** Geometria dell'inquadratura: distanza camera–bersaglio, inclinazione, bersaglio. */
+export interface Orbit {
+  readonly distance: number;
+  /** Angolo dalla verticale, in gradi (0 = dall'alto, 90 = all'orizzonte). */
+  readonly polarDeg: number;
+  readonly targetDistanceFromOrigin: number;
+  readonly position: readonly [number, number, number];
+  readonly target: readonly [number, number, number];
+}
+
+export async function orbit(page: Page): Promise<Orbit> {
+  const view = (await snapshot(page)).cameraView;
+  if (view === undefined) throw new Error('Camera navigation not configured');
+  const offset = view.position.map((value, index) => value - (view.target[index] ?? 0));
+  const [dx = 0, dy = 0, dz = 0] = offset;
+  const distance = Math.hypot(dx, dy, dz);
+  return {
+    distance,
+    polarDeg: (Math.acos(dy / distance) * 180) / Math.PI,
+    targetDistanceFromOrigin: Math.hypot(...view.target),
+    position: view.position,
+    target: view.target,
+  };
+}
+
+/** Centro del canvas in coordinate della pagina. */
+export async function canvasCenter(page: Page): Promise<{ x: number; y: number }> {
+  const box = await viewerCanvas(page).boundingBox();
+  if (box === null) throw new Error('Canvas not visible');
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}

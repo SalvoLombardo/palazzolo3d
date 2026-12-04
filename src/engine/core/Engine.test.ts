@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import type { CameraSetup } from '../camera/cameraView.ts';
+import { asHtmlElement, FakeControlElement } from '../camera/domFakes.fixture.ts';
 import { FakeRenderer, FakeSizeObserver } from '../rendering/renderingFakes.fixture.ts';
 import { Engine, type EngineContext, type EngineOptions } from './Engine.ts';
 import { FakeScheduler, FakeVisibility } from './frameFakes.fixture.ts';
@@ -233,6 +235,96 @@ describe('Engine', () => {
     // Il DPR finto vale 3: in modalità deterministica si ignora e si usa 1.
     expect(deltas).toEqual([0, 0, 0]);
     expect(renderer.calls).toEqual(['pixelRatio:1', 'size:1280x720:false']);
+  });
+
+  describe('camera navigation', () => {
+    const camera: CameraSetup = {
+      view: { position: [0, 30, 40], target: [0, 0, 0] },
+      constraints: {
+        minDistance: 5,
+        maxDistance: 200,
+        maxPolarAngleDeg: 85,
+        bounds: { center: [0, 0, 0], radius: 50 },
+      },
+    };
+
+    function setupWithCamera(reducedMotion: boolean) {
+      const element = new FakeControlElement();
+      const harness = setup({
+        canvas: asHtmlElement(element) as HTMLCanvasElement,
+        camera,
+        platform: { prefersReducedMotion: () => reducedMotion },
+      });
+      return { ...harness, element };
+    }
+
+    it('starts from the configured view and releases the controls on dispose', async () => {
+      const { engine, element } = setupWithCamera(false);
+      expect(engine.cameraView).toBeUndefined();
+
+      await engine.init();
+      expect(engine.cameraView).toEqual(camera.view);
+
+      engine.dispose();
+      expect(element.listenerCount).toBe(0);
+      expect(engine.cameraView).toBeUndefined();
+    });
+
+    it('animates goTo() over several frames', async () => {
+      const { engine, scheduler } = setupWithCamera(false);
+      await engine.init();
+      scheduler.flush(0);
+
+      engine.goTo({ position: [40, 30, 0], target: [0, 0, 0] });
+      scheduler.flush(100);
+      scheduler.flush(200);
+      const partway = engine.cameraView?.position[0] ?? 0;
+      for (let time = 300; time < 5000 && scheduler.pendingCount > 0; time += 100) {
+        scheduler.flush(time);
+      }
+
+      expect(partway).toBeGreaterThan(0);
+      expect(partway).toBeLessThan(40);
+      expect(engine.cameraView?.position[0]).toBeCloseTo(40);
+      expect(scheduler.pendingCount).toBe(0);
+    });
+
+    it('jumps at once when the user prefers reduced motion', async () => {
+      const { engine } = setupWithCamera(true);
+      await engine.init();
+
+      engine.goTo({ position: [40, 30, 0], target: [0, 0, 0] });
+
+      expect(engine.cameraView?.position[0]).toBeCloseTo(40);
+    });
+
+    it('jumps at once in deterministic mode', async () => {
+      const element = new FakeControlElement();
+      const { engine } = setup({
+        canvas: asHtmlElement(element) as HTMLCanvasElement,
+        camera,
+        deterministic: true,
+        platform: { prefersReducedMotion: () => false },
+      });
+      await engine.init();
+
+      engine.goTo({ position: [40, 30, 0], target: [0, 0, 0] });
+
+      expect(engine.cameraView?.position[0]).toBeCloseTo(40);
+    });
+
+    it('refuses goTo() without camera configuration or before init', async () => {
+      const { engine } = setup();
+      await engine.init();
+      expect(() => {
+        engine.goTo(camera.view);
+      }).toThrow('requires the "camera" option');
+
+      const notStarted = setupWithCamera(false).engine;
+      expect(() => {
+        notStarted.goTo(camera.view);
+      }).toThrow('state "created"');
+    });
   });
 
   it('cleans up and rejects when the renderer cannot be created (no WebGL2)', async () => {

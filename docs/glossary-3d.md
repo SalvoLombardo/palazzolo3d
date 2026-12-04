@@ -9,7 +9,7 @@
 - Basi: [GPU, WebGL e WebGPU](#gpu-webgl-e-webgpu) · [Renderer](#renderer) · [Scene graph](#scene-graph) · [Trasformazioni](#trasformazioni) · [Sistema di coordinate](#sistema-di-coordinate) · [Render loop](#render-loop)
 - Oggetti: [Mesh, geometria, materiale](#mesh-geometria-materiale) · [Vertici, triangoli e indici](#vertici-triangoli-e-indici) · [Normali](#normali) · [UV mapping](#uv-mapping) · [Texture e mipmap](#texture-e-mipmap) · [Shader](#shader)
 - Luce e colore: [Luci](#luci) · [Materiali PBR](#materiali-pbr) · [Ombre e shadow map](#ombre-e-shadow-map) · [Spazio colore e tone mapping](#spazio-colore-e-tone-mapping)
-- Vista: [Camera](#camera) · [Frustum e frustum culling](#frustum-e-frustum-culling) · [Depth buffer e z-fighting](#depth-buffer-e-z-fighting) · [Device pixel ratio](#device-pixel-ratio) · [Raycasting](#raycasting)
+- Vista: [Camera](#camera) · [Coordinate sferiche](#coordinate-sferiche) · [Interpolazione ed easing](#interpolazione-ed-easing) · [Frustum e frustum culling](#frustum-e-frustum-culling) · [Depth buffer e z-fighting](#depth-buffer-e-z-fighting) · [Device pixel ratio](#device-pixel-ratio) · [Raycasting](#raycasting)
 - Asset: [glTF e GLB](#gltf-e-glb) · [Compressione: meshopt e KTX2](#compressione-meshopt-e-ktx2)
 - Prestazioni: [Draw call](#draw-call) · [Instancing](#instancing) · [Merge e BatchedMesh](#merge-e-batchedmesh) · [LOD](#lod) · [Dispose](#dispose) · [Precisione float32](#precisione-float32)
 - Dati geografici: [DEM, DTM, DSM](#dem-dtm-dsm) · [TIN](#tin) · [Proiezione UTM](#proiezione-utm)
@@ -111,7 +111,19 @@ Le immagini sono in **sRGB** (spazio non lineare, adatto all'occhio); i calcoli 
 ### Camera
 
 Definisce da dove e come si guarda la scena. **Prospettica** (`PerspectiveCamera`: oggetti lontani più piccoli, come l'occhio) o **ortografica** (nessuna prospettiva, come una pianta). Parametri: campo visivo (FOV), rapporto d'aspetto, piani *near* e *far* (oltre i quali nulla è disegnato). Questi parametri definiscono la **matrice di proiezione**, che Three.js non ricalcola da sola: dopo averli cambiati (per esempio l'aspetto quando il canvas si ridimensiona) va chiamato `updateProjectionMatrix()`, altrimenti l'immagine resta deformata.
-**Dove**: `src/engine/camera/createCamera.ts` (FOV 50°, near 0,5 m, far 4000 m, con motivazioni), `src/engine/core/Engine.ts` (aspetto al resize), `src/engine/world/testScene.ts` (posizione iniziale e `lookAt`, che orienta la camera verso un punto).
+**Dove**: `src/engine/camera/createCamera.ts` (FOV 50°, near 0,5 m, far 4000 m, con motivazioni), `src/engine/core/Engine.ts` (aspetto al resize), `src/engine/camera/CameraControlsSubsystem.ts` (navigazione in orbita: la camera guarda sempre il bersaglio con `lookAt`), `src/engine/world/testScene.ts` (inquadrature della scena di prova come dati).
+
+### Coordinate sferiche
+
+Un modo di indicare un punto attorno a un centro con **tre numeri diversi da x, y, z**: la distanza dal centro (raggio), l'angolo orizzontale attorno all'asse verticale (*azimut*, θ) e l'inclinazione rispetto alla verticale (*angolo polare*, φ: 0° = dall'alto, 90° = all'orizzonte). Sono le coordinate naturali di una camera che **orbita** attorno a un bersaglio: ruotare = cambiare θ e φ, zoom = cambiare il raggio. Analogia: latitudine e longitudine di un satellite più la sua quota.
+**Nel progetto**: i limiti della navigazione sono espressi così: distanza minima e massima, angolo polare massimo sotto 90°, quindi la camera resta sempre più in alto del bersaglio a terra e non finisce sotto il suolo.
+**Dove**: `src/engine/camera/cameraView.ts` (`OrbitConstraints`), `src/engine/camera/CameraControlsSubsystem.ts` (configurazione di `OrbitControls`, [ADR-0007](adr/0007-controlli-della-camera.md)).
+
+### Interpolazione ed easing
+
+**Interpolare** = calcolare i valori intermedi tra un inizio e una fine: con l'interpolazione lineare (*lerp*) a metà del tempo si è a metà strada. L'**easing** è una funzione che deforma il tempo: *ease-in-out* parte piano, accelera e rallenta all'arrivo, come un'auto guidata con calma. Un movimento a velocità costante parte e si ferma di colpo, ed è più faticoso da seguire con lo sguardo. Analogia: il backoff di un retry, una curva che decide *come* distribuire i passi nel tempo.
+**Nel progetto**: le transizioni tra bookmark interpolano posizione della camera e punto guardato con un ease-in-out cubico; con `prefers-reduced-motion` non c'è transizione ma un taglio netto. L'**inerzia** (*damping*) dei controlli è un'altra forma di rallentamento graduale: dopo il rilascio la camera scivola e si ferma.
+**Dove**: `src/engine/camera/transition.ts` (funzioni pure), `src/engine/camera/CameraControlsSubsystem.ts` (avanzamento a ogni frame con `dt`).
 
 ### Frustum e frustum culling
 

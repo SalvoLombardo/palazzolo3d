@@ -28,6 +28,11 @@ export const it = {
   'explore.error': 'Non è stato possibile avviare la scena 3D. Prova a ricaricare la pagina.',
   'explore.noscript': 'La scena 3D richiede JavaScript.',
   'explore.backHome': 'Torna alla home',
+  'explore.views': 'Inquadrature',
+  'explore.view.overview': 'Vista d’insieme',
+  'explore.view.north': 'Verso il nord',
+  'explore.help':
+    'Trascina per ruotare la vista. Per spostarti usa due dita o il tasto destro del mouse; per avvicinarti pizzica lo schermo o usa la rotella.',
   'footer.license': 'Codice rilasciato con licenza EUPL-1.2.',
   'footer.source': 'Codice sorgente',
 } as const;

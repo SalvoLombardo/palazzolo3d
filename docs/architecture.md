@@ -160,7 +160,7 @@ Il motore definisce **i propri tipi di input** (es. `EngineWorldDescriptor`); è
 | `rendering/createRenderer` | Unico punto che crea il `WebGLRenderer`; imposta color management, tone mapping, pixel ratio | [renderer](glossary-3d.md#renderer), [pixel ratio](glossary-3d.md#device-pixel-ratio) |
 | `rendering/RendererSubsystem`, `rendering/ViewportSubsystem` | Ciclo di vita del renderer; osservazione delle dimensioni del canvas (`ResizeObserver`) → pixel ratio limitato, dimensioni del renderer, aspetto della camera, nuovo frame | [pixel ratio](glossary-3d.md#device-pixel-ratio), [camera](glossary-3d.md#camera) |
 | `rendering/QualityTier` | Sceglie e adatta a runtime ombre, pixel ratio, distanza di vista in base ai frame misurati | [ombre](glossary-3d.md#ombre-e-shadow-map) |
-| `camera/` | `PerspectiveCamera`, controlli, transizioni animate tra *bookmark* (disattivate con `prefers-reduced-motion`), vincoli (niente camera sotto il terreno) | [camera](glossary-3d.md#camera), [frustum](glossary-3d.md#frustum-e-frustum-culling) |
+| `camera/` | `PerspectiveCamera` (`createCamera`); navigazione in orbita (`CameraControlsSubsystem`, `OrbitControls` di Three.js, [ADR-0007](adr/0007-controlli-della-camera.md)) con vincoli (distanza, angolo polare, bersaglio entro il luogo: niente camera sotto il suolo), inerzia, transizioni animate tra *bookmark* (`transition.ts`; taglio netto con `prefers-reduced-motion` o in modalità deterministica); viste come dati (`cameraView.ts`) | [camera](glossary-3d.md#camera), [frustum](glossary-3d.md#frustum-e-frustum-culling) |
 | `input/` | Normalizza mouse, touch e tastiera in azioni (`orbit`, `pan`, `zoom`, `select`, `next-poi`) | — |
 | `assets/AssetManager` | Carica GLB (meshopt) e texture KTX2; cache per URL; **reference counting**; `release()` chiama `dispose()` quando il conteggio arriva a 0 | [glTF](glossary-3d.md#gltf-e-glb), [dispose](glossary-3d.md#dispose) |
 | `world/ZoneManager` | Decide quali zone caricare/scaricare in base alla camera, con isteresi | [LOD](glossary-3d.md#lod) |
@@ -377,11 +377,20 @@ flowchart LR
 
 ## 9. Navigazione e input
 
-Modalità previste (scelta della libreria di controlli in M1, con ADR dedicato):
+Modalità previste (libreria dei controlli: [ADR-0007](adr/0007-controlli-della-camera.md)):
 
 1. **Orbita attorno al luogo** (prototipo): rotazione, zoom e pan vincolati attorno al monumento corrente. Intuitiva su touch (un dito ruota, due dita zoom/pan).
 2. **Salto tra luoghi e POI**: pulsanti "precedente/successivo" ed elenco luoghi; transizione animata della camera lungo il Corso (o taglio netto con `prefers-reduced-motion`). È anche la modalità **completamente utilizzabile da tastiera**.
 3. **Passeggiata a livello strada** (prodotto completo): camera in prima persona con collisione sul terreno.
+
+Implementazione attuale (M1.4):
+
+- l'`Engine` riceve `camera: { view, constraints }` (inquadratura iniziale e limiti, tuple di numeri come i bookmark dei contenuti) e crea il sottosistema dei controlli; espone `goTo(view, { animate })` e `cameraView`;
+- gesti: un dito / tasto sinistro ruota, due dita / tasto destro sposta (pan parallelo al suolo), pizzico / rotella avvicina. `OrbitControls` imposta `touch-action: none` sul canvas (via CSSOM, compatibile con la CSP): sul canvas il dito muove la scena e non la pagina, che resta scorrevole dalle zone fuori dalla scena;
+- i limiti valgono anche per i salti programmatici: un bookmark fuori dai limiti viene riportato dentro;
+- rendering on demand: `change` dei controlli → `invalidate()`; con l'inerzia `update(dt)` chiede frame finché la camera scivola, poi il loop si ferma. Un gesto dell'utente interrompe una transizione in corso;
+- la preferenza `prefers-reduced-motion` è letta dalla piattaforma a ogni uso (`EnginePlatform.prefersReducedMotion`): niente inerzia, salti istantanei;
+- pulsanti HTML delle inquadrature (`data-bookmark`) collegati da `app/` a `engine.goTo()`; percorso rettilineo tra le inquadrature (con gli edifici veri si valuterà un arco).
 
 Scorciatoie da tastiera previste: frecce/WASD per orbitare, `+`/`-` zoom, `Tab` tra i POI, `Invio` apre la scheda, `Esc` chiude, `[`/`]` luogo precedente/successivo. Elencate in una finestra di aiuto accessibile.
 

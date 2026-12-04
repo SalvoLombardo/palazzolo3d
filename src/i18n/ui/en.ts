@@ -32,6 +32,11 @@ export const en = {
   'explore.error': 'The 3D scene could not be started. Try reloading the page.',
   'explore.noscript': 'The 3D scene requires JavaScript.',
   'explore.backHome': 'Back to the home page',
+  'explore.views': 'Views',
+  'explore.view.overview': 'Overview',
+  'explore.view.north': 'Towards the north',
+  'explore.help':
+    'Drag to rotate the view. To move around use two fingers or the right mouse button; to zoom pinch the screen or use the mouse wheel.',
   'footer.license': 'Source code released under the EUPL-1.2 licence.',
   'footer.source': 'Source code',
 } as const satisfies Record<keyof typeof it, string>;
