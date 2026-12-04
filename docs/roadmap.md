@@ -93,7 +93,7 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | M1.3.2 ✅ | Scena di prova: piano, luci, alcuni solidi | Scena visibile | **Primo test visivo** (inquadratura fissa) |
 | M1.3.3 ✅ | Modalità test deterministica (`?test`: tempo congelato, DPR 1, `data-ready`) | Screenshot identici in esecuzioni ripetute | Test visivo ripetuto 3 volte senza differenze |
 | **M1.4** | **Camera e controlli** | | |
-| M1.4.1 | ADR-0007: libreria dei controlli (OrbitControls/MapControls vs camera-controls) | ADR accettato | — |
+| M1.4.1 ✅ | ADR-0007: libreria dei controlli (OrbitControls/MapControls vs camera-controls) | ADR accettato ([ADR-0007](adr/0007-controlli-della-camera.md)) | — |
 | M1.4.2 | Controlli orbita desktop e touch con vincoli (distanza, angolo, niente sotto il suolo) | Navigazione fluida su desktop e su telefono (emulato + reale) | E2E con emulazione mobile: gesti → camera cambia entro i vincoli |
 | M1.4.3 | Bookmark della camera e transizioni; `prefers-reduced-motion` → taglio netto | Salto animato tra due bookmark | Unit: interpolazione; E2E: con reduced motion niente animazione |
 | **M1.5** | **Input e tastiera** | | |
