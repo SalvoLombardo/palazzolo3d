@@ -23,4 +23,5 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 - Script di budget (`npm run check:budgets`, soglie in `budgets.json`) e controllo dei link della documentazione (`npm run check:links`).
 - CI su GitHub Actions (`.github/workflows/ci.yml`): job web, pipeline, e2e con regressione visiva nel container Playwright, Lighthouse CI, sicurezza (npm audit, pip-audit, zizmor); Actions fissate a SHA e permessi minimi.
 - Dependabot per npm, uv e GitHub Actions con cooldown di 7 giorni; `SECURITY.md`; template delle PR con la checklist di self-review; test di coerenza tra configurazioni (`tests/unit/ci-consistency.test.ts`).
+- Impostazioni di sicurezza del repository GitHub: secret scanning con push protection, Dependabot alerts e security updates, segnalazione privata delle vulnerabilità, token dei workflow in sola lettura, pinning obbligatorio delle Actions, ruleset su `main` (PR e CI verde obbligatorie) versionato in `.github/rulesets/main.json`.
 - `README.md`, `CLAUDE.md`, configurazione minima del repository (`.gitignore`, `.editorconfig`, `.gitattributes`).
