@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 /**
  * Regressione visiva della scena 3D (docs/testing.md §3).
@@ -11,6 +11,20 @@ import { expect, test } from '@playwright/test';
  * Si fotografa solo il canvas: il resto della pagina ha già il suo test (home.spec.ts) e
  * la scena non deve fallire per una modifica al testo intorno.
  */
+/**
+ * I pulsanti delle inquadrature stanno sopra il canvas e uno screenshot dell'area li
+ * includerebbe, con testi diversi per lingua. Prima dello scatto il test li nasconde
+ * impostando `element.style` (CSSOM): l'opzione `style` di Playwright inietterebbe un
+ * `<style>`, che la CSP della pagina (`style-src 'self'`) giustamente blocca. L'immagine
+ * resta quella della sola scena, uguale in ogni lingua; i pulsanti li verificano gli e2e
+ * (camera.spec.ts).
+ */
+async function hideToolbar(page: Page): Promise<void> {
+  await page.locator('.viewer-toolbar').evaluate((toolbar: HTMLElement) => {
+    toolbar.style.visibility = 'hidden';
+  });
+}
+
 for (const [locale, path] of [
   ['it', '/it/esplora/?test'],
   ['en', '/en/explore/?test'],
@@ -21,6 +35,22 @@ for (const [locale, path] of [
     await expect(canvas).toHaveAttribute('data-ready', '');
 
     // Le due lingue mostrano la stessa scena: stessa immagine di riferimento.
+    await hideToolbar(page);
     await expect(canvas).toHaveScreenshot('explore-test-scene.png');
   });
 }
+
+test('explore test scene, north bookmark', async ({ page }) => {
+  await page.goto('/it/esplora/?test');
+  const canvas = page.locator('canvas[data-viewer-canvas]');
+  await expect(canvas).toHaveAttribute('data-ready', '');
+
+  // In modalità test il salto è istantaneo; si attende comunque il frame successivo al clic,
+  // perché il motore ridisegna al prossimo `requestAnimationFrame`.
+  await page.getByRole('button', { name: 'Verso il nord' }).click();
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+  await hideToolbar(page);
+  await expect(canvas).toHaveScreenshot('explore-test-scene-north.png');
+});
