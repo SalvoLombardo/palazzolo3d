@@ -1,8 +1,11 @@
 import {
+  BoxGeometry,
   Color,
   DirectionalLight,
+  Group,
   HemisphereLight,
   Mesh,
+  MeshStandardMaterial,
   PerspectiveCamera,
   Scene,
   Vector3,
@@ -10,6 +13,8 @@ import {
 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
+import { AssetManager, type AssetLoader } from '../assets/AssetManager.ts';
+import type { ModelAsset } from '../assets/gltf.ts';
 import type { EngineContext } from '../core/Engine.ts';
 import { assertValidConstraints } from '../camera/cameraView.ts';
 import {
@@ -78,8 +83,41 @@ describe('buildTestScene', () => {
 });
 
 describe('testScene subsystem', () => {
-  function context(invalidate = vi.fn()): EngineContext {
-    return { scene: new Scene(), camera: new PerspectiveCamera(), invalidate };
+  /** Un modello finto in cache: un solo mesh con geometria e materiale propri. */
+  function fakeModels() {
+    const freed: string[] = [];
+    const geometry = new BoxGeometry();
+    const geometryDisposed = vi.fn();
+    geometry.addEventListener('dispose', geometryDisposed);
+    let finish: () => void = () => undefined;
+    const loader: AssetLoader<ModelAsset> = {
+      load: (url) =>
+        new Promise((resolve) => {
+          finish = () => {
+            const template = new Group();
+            const mesh = new Mesh(geometry, new MeshStandardMaterial());
+            mesh.name = 'model-mesh';
+            template.add(mesh);
+            resolve({ url, template });
+          };
+        }),
+      free: (asset) => {
+        freed.push(asset.url);
+      },
+      dispose: () => undefined,
+    };
+    return {
+      assets: new AssetManager(() => loader),
+      freed,
+      geometryDisposed,
+      finish: () => {
+        finish();
+      },
+    };
+  }
+
+  function context(invalidate = vi.fn(), assets = fakeModels().assets): EngineContext {
+    return { scene: new Scene(), camera: new PerspectiveCamera(), assets, invalidate };
   }
 
   it('adds the scene and the sky, and requests a frame', async () => {
@@ -105,6 +143,61 @@ describe('testScene subsystem', () => {
 
     expect(ctx.scene.children).toHaveLength(0);
     expect(ctx.scene.background).toBeNull();
+  });
+
+  it('places a copy of the model on the ground before declaring itself ready', async () => {
+    const models = fakeModels();
+    const invalidate = vi.fn();
+    const ctx = context(invalidate, models.assets);
+    const init = testScene({ modelUrl: 'pillar.glb' })(ctx).init?.();
+
+    await vi.waitFor(() => {
+      expect(models.assets.size).toBe(1);
+    });
+    expect(ctx.scene.getObjectByName('model-mesh')).toBeUndefined();
+    models.finish();
+    await init;
+
+    const placed = ctx.scene.getObjectByName('model-mesh');
+    expect(placed?.parent?.position.y).toBe(0);
+    expect(models.assets.refCount('pillar.glb')).toBe(1);
+    expect(invalidate).toHaveBeenCalledTimes(2);
+  });
+
+  it('on dispose releases the model to the cache instead of destroying shared resources', async () => {
+    const models = fakeModels();
+    const ctx = context(vi.fn(), models.assets);
+    const subsystem = testScene({ modelUrl: 'pillar.glb' })(ctx);
+    const init = subsystem.init?.();
+    await vi.waitFor(() => {
+      expect(models.assets.size).toBe(1);
+    });
+    models.finish();
+    await init;
+
+    subsystem.dispose();
+
+    expect(models.freed).toEqual(['pillar.glb']);
+    // La geometria del modello appartiene alla cache: la scena non la libera da sé.
+    expect(models.geometryDisposed).not.toHaveBeenCalled();
+    expect(ctx.scene.children).toHaveLength(0);
+  });
+
+  it('releases a model that arrives after dispose', async () => {
+    const models = fakeModels();
+    const ctx = context(vi.fn(), models.assets);
+    const subsystem = testScene({ modelUrl: 'pillar.glb' })(ctx);
+    const init = subsystem.init?.();
+    await vi.waitFor(() => {
+      expect(models.assets.size).toBe(1);
+    });
+
+    subsystem.dispose();
+    models.finish();
+    await init;
+
+    expect(models.freed).toEqual(['pillar.glb']);
+    expect(ctx.scene.getObjectByName('model-mesh')).toBeUndefined();
   });
 });
 
