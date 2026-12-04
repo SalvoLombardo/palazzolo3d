@@ -164,6 +164,7 @@ Il motore definisce **i propri tipi di input** (es. `EngineWorldDescriptor`); è
 | `input/` | Normalizza mouse, touch e tastiera in azioni (`orbit`, `pan`, `zoom`, `select`, `next-poi`) | — |
 | `assets/AssetManager` | Carica GLB (meshopt) e texture KTX2; cache per URL; **reference counting**; `release()` chiama `dispose()` quando il conteggio arriva a 0 | [glTF](glossary-3d.md#gltf-e-glb), [dispose](glossary-3d.md#dispose) |
 | `world/ZoneManager` | Decide quali zone caricare/scaricare in base alla camera, con isteresi | [LOD](glossary-3d.md#lod) |
+| `world/testScene` | Scena di prova (M1.3): piano, luce emisferica + sole, quattro solidi e un cono che indica il nord; sottosistema che la aggiunge e la libera. Sarà sostituita dal mondo vero da M2 | [mesh](glossary-3d.md#mesh-geometria-materiale), [luci](glossary-3d.md#luci) |
 | `world/layers` | Terreno, edifici, strade, monumenti, arredi: ogni layer sa costruirsi da un descrittore e distruggersi | [mesh](glossary-3d.md#mesh-geometria-materiale), [instancing](glossary-3d.md#instancing) |
 | `procedural/` | Genera segnaposto low-poly da parametri (chiesa barocca, campanile, fontana) | [geometria](glossary-3d.md#mesh-geometria-materiale) |
 | `picking/` | Raycasting dal puntatore; mappa oggetto → id di POI | [raycasting](glossary-3d.md#raycasting) |
@@ -191,6 +192,9 @@ Regole del ciclo di vita (`SubsystemGroup`, testate in `SubsystemGroup.test.ts`)
 - `init` in ordine di registrazione, uno alla volta (anche se asincroni);
 - se un `init` fallisce si distruggono il sottosistema fallito e quelli già pronti, poi l'errore risale all'`Engine`, che si chiude;
 - se `dispose()` arriva durante l'inizializzazione (l'utente lascia la pagina mentre carica), l'inizializzazione si interrompe senza emettere `ready`;
+- i sottosistemi aggiuntivi si passano all'`Engine` come **factory** (`SubsystemFactory`): funzioni che ricevono un `EngineContext` (scena, camera, `invalidate()`) e restituiscono il sottosistema. Scena e camera nascono con l'`Engine`, quindi chi lo usa dichiara *cosa* aggiungere e l'`Engine` decide *quando* costruirlo; renderer e loop restano interni;
+- l'opzione `deterministic` (modalità test) congela il tempo (`dt = 0` a ogni frame) e fissa il device pixel ratio a 1: stessi pixel su ogni macchina e in ogni esecuzione ([testing.md §3](testing.md#3-regressione-visiva));
+- dopo ogni frame disegnato l'`Engine` emette `rendered`: `app/` lo usa per marcare il canvas con `data-ready` solo quando la scena si vede davvero;
 - il valore restituito da `update` alimenta il **rendering on demand** del `RenderLoop`: si ridisegna solo se qualcuno anima o ha chiamato `invalidate()`; con la pagina nascosta il loop è fermo.
 
 `Engine.dispose()` ferma il loop, chiama `dispose()` dei sottosistemi in ordine inverso rispetto all'inizializzazione, emette `disposed` e rimuove tutti i listener del bus. Un test verifica che dopo `dispose()` i contatori di `renderer.info.memory` (geometrie, texture) siano tornati a zero e che non restino listener sul `window`.
@@ -225,6 +229,14 @@ sequenceDiagram
 ```
 
 Se WebGL2 non è disponibile (o l'utente lo preferisce), la pagina mostra direttamente l'elenco dei luoghi con link alle pagine non-3D: nessun vicolo cieco.
+
+Implementazione attuale (M1.3), in `src/app/explore/`:
+
+- `boot.ts` è l'unico JavaScript iniziale della pagina (≈ 1,5 KiB gzip) e non importa nulla del motore; controlla WebGL2 (`webgl.ts`, con un canvas temporaneo il cui contesto viene subito rilasciato) e solo allora scarica `viewer.ts` con un import dinamico: Three.js arriva in quel chunk separato;
+- `session.ts` gestisce il ciclo di vita della vista e le gare (pagina chiusa durante il download o l'avvio: il viewer arrivato in ritardo viene liberato, niente stato "pronto");
+- lo stato è esposto come `data-state` (`loading`, `ready`, `unsupported`, `error`) sul contenitore, che mostra il messaggio corrispondente già presente nell'HTML (testi tradotti nella pagina, mai costruiti in JavaScript);
+- su `pagehide` il motore viene liberato; su `pageshow` da bfcache viene ricreato;
+- la scena è per ora quella di prova (`world/testScene`); il manifest del mondo arriverà da M2.
 
 ## 6. Il modello del mondo: zone e layer
 
@@ -398,6 +410,7 @@ Dettagli in [accessibility.md](accessibility.md).
 | Privacy | `/it/privacy/` | `/en/privacy/` |
 | Dichiarazione di accessibilità | `/it/accessibilita/` | `/en/accessibility/` |
 
+- **Percorsi**: `src/i18n/routes.ts` (`ROUTES`, `localePath`, `routeAlternates`) è l'unica fonte degli slug tradotti, usata da pagine, link e `hreflang`; il compilatore pretende uno slug per ogni lingua. Le pagine con slug tradotto usano due parametri di rotta (es. `src/pages/[lang]/[explore].astro`) e generano solo le coppie valide.
 - **Stringhe dell'interfaccia**: `src/i18n/it.ts` è il dizionario di riferimento; `en.ts` deve avere esattamente le stesse chiavi (`satisfies Record<keyof typeof it, string>`): il compilatore segnala le traduzioni mancanti.
 - **Contenuti**: un file per lingua per ogni luogo; la validazione fallisce se manca una lingua obbligatoria.
 - Il motore **non contiene testo** visibile: riceve etichette già tradotte da `app/`.

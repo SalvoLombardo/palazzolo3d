@@ -25,6 +25,16 @@
 | Totale prototipo (tutte le zone) | ≤ 20 MB | Script di budget |
 | Monumento principale | ≤ 3 MB (vedi [asset-pipeline.md](asset-pipeline.md#budget-per-asset)) | `assets:build` |
 
+### Misure attuali (caricamento)
+
+| Data | Versione | Voce | Misura | Budget |
+|---|---|---|---|---|
+| 2026-12-04 | M1.3 | Home: JS | 0 KiB | ≤ 30 KiB |
+| 2026-12-04 | M1.3 | Esplora: JS iniziale (guscio) | 1,5 KiB gzip | ≤ 30 KiB |
+| 2026-12-04 | M1.3 | Motore + Three.js (chunk `viewer`, import dinamico) | 130,1 KiB gzip | ≤ 250 KiB |
+
+L'avviso di Vite sui chunk oltre 500 KB *non compressi* è alzato a 800 KB (`astro.config.ts`): il motore lo supera per natura e il controllo che conta è il budget sul peso compresso.
+
 ## Budget di rendering (mobile di fascia media, tier "medio")
 
 | Voce | Budget | Misura |

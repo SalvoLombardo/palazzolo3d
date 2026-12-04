@@ -88,10 +88,10 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | **M1.2** ✅ | **Renderer e resize** | | |
 | M1.2.1 ✅ | `createRenderer` (color management, tone mapping, pixel ratio limitato) | Unico punto di creazione del renderer | Unit: calcolo pixel ratio per tier |
 | M1.2.2 ✅ | Resize con `ResizeObserver`, aggiornamento camera | Canvas nitido a ogni dimensione | Unit: viewport, renderer e camera aggiornati (con `ResizeObserver` finto). E2E nel browser con la prima pagina che usa il motore (M1.3.1) |
-| **M1.3** | **Scena di prova e pagina "Esplora"** | | |
-| M1.3.1 | Pagine `/it/esplora/` e `/en/explore/`, import dinamico del viewer | Il JS 3D viene scaricato solo in quella pagina | Test di budget: home senza `three` nel bundle; E2E: cambio viewport → dimensioni del canvas e aspetto corretti (da M1.2.2) |
-| M1.3.2 | Scena di prova: piano, luci, alcuni solidi | Scena visibile | **Primo test visivo** (inquadratura fissa) |
-| M1.3.3 | Modalità test deterministica (`?test`: tempo congelato, DPR 1, `data-ready`) | Screenshot identici in esecuzioni ripetute | Test visivo ripetuto 3 volte senza differenze |
+| **M1.3** ✅ | **Scena di prova e pagina "Esplora"** | | |
+| M1.3.1 ✅ | Pagine `/it/esplora/` e `/en/explore/`, import dinamico del viewer | Il JS 3D viene scaricato solo in quella pagina | Test di budget: home senza `three` nel bundle; E2E: cambio viewport → dimensioni del canvas e aspetto corretti (da M1.2.2) |
+| M1.3.2 ✅ | Scena di prova: piano, luci, alcuni solidi | Scena visibile | **Primo test visivo** (inquadratura fissa) |
+| M1.3.3 ✅ | Modalità test deterministica (`?test`: tempo congelato, DPR 1, `data-ready`) | Screenshot identici in esecuzioni ripetute | Test visivo ripetuto 3 volte senza differenze |
 | **M1.4** | **Camera e controlli** | | |
 | M1.4.1 | ADR-0007: libreria dei controlli (OrbitControls/MapControls vs camera-controls) | ADR accettato | — |
 | M1.4.2 | Controlli orbita desktop e touch con vincoli (distanza, angolo, niente sotto il suolo) | Navigazione fluida su desktop e su telefono (emulato + reale) | E2E con emulazione mobile: gesti → camera cambia entro i vincoli |

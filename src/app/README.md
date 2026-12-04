@@ -12,4 +12,12 @@ Qui vive il codice che sa **sia** cosa sono i luoghi di Palazzolo **sia** come s
 - Usa il motore solo tramite la sua API pubblica (`import { … } from '../engine'`), mai i moduli interni.
 - Inserisce testo nel DOM con `textContent` / `createElement`: `innerHTML` è vietato dal lint.
 
-Primo codice previsto in M1.3 (bootstrap del viewer).
+## Contenuto
+
+- [`explore/`](explore/) (M1.3) — pagina Esplora:
+  - `boot.ts`: JavaScript iniziale della pagina, minuscolo e senza motore; collega la sessione al DOM (`data-state`, messaggi, `pagehide`/`pageshow`);
+  - `webgl.ts`: controllo del supporto WebGL2 prima di scaricare il motore;
+  - `session.ts`: ciclo di vita della vista e gestione delle gare tra caricamento e chiusura (testato con dipendenze finte);
+  - `viewer.ts`: crea l'`Engine` con la scena di prova; caricato con import dinamico (con lui arriva Three.js);
+  - `options.ts`: opzioni lette dall'URL (`?test`);
+  - `testProbe.ts`: sonda di sola lettura per gli e2e, scaricata solo con `?test`.

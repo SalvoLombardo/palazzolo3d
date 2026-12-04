@@ -22,7 +22,7 @@
 
 La **GPU** è un processore specializzato nel fare la stessa operazione su milioni di dati in parallelo (vertici, pixel). Il browser vi accede tramite un'API: **WebGL2** (basata su OpenGL ES 3.0, universale) o **WebGPU** (più moderna, più vicina alle API native Vulkan/Metal/D3D12). Analogia: la GPU è un database colonnare molto veloce ma con un protocollo di comunicazione costoso; WebGL/WebGPU sono i driver.
 **Nel progetto**: usiamo WebGL2 tramite Three.js ([ADR-0002](adr/0002-renderer-webgl2-con-percorso-webgpu.md)).
-**Dove**: `src/engine/rendering/createRenderer.ts`.
+**Dove**: `src/engine/rendering/createRenderer.ts`, `src/app/explore/webgl.ts` (controllo del supporto WebGL2 prima di scaricare il motore).
 
 ### Renderer
 
@@ -33,12 +33,12 @@ L'oggetto che prende la scena e la camera e produce un'immagine nel `<canvas>`, 
 
 La scena è un **albero** di oggetti (`Object3D`): ogni nodo ha una posizione/rotazione/scala **relativa al genitore**. Muovendo il genitore si muovono tutti i figli. Analogia: un filesystem dove spostare una cartella sposta tutto il contenuto, o il DOM. Esempio: il nodo "Chiesa di San Sebastiano" ha figli "facciata", "campanile"; ruotando la chiesa per orientarla verso la piazza ruotano anche i figli.
 **Nel progetto**: ogni zona è un sottoalbero, ogni layer un nodo figlio: scaricare una zona = staccare il sottoalbero e liberarne le risorse.
-**Dove**: `src/engine/world/`, `src/engine/core/Engine.ts`.
+**Dove**: `src/engine/core/Engine.ts` (la radice `scene`), `src/engine/world/testScene.ts` (un `Group` che raccoglie la scena di prova in un sottoalbero), poi `src/engine/world/` per zone e layer.
 
 ### Trasformazioni
 
 Posizione (traslazione), rotazione e scala di un oggetto, combinate in una **matrice 4×4**. La matrice "mondo" di un oggetto è il prodotto delle matrici di tutti gli antenati. Three.js ricalcola le matrici a ogni frame (si può disattivare per oggetti statici con `matrixAutoUpdate = false`, utile per gli edifici). Le rotazioni si esprimono con angoli di Eulero (intuitivi) o **quaternioni** (senza ambiguità, usati per interpolare la camera).
-**Dove**: `src/engine/geo/` (azimut → rotazione Y), `src/engine/camera/`.
+**Dove**: `src/engine/world/testScene.ts` (il piano ruotato di −90° attorno a X per stenderlo a terra; solidi alzati di metà altezza), `src/engine/geo/` (azimut → rotazione Y), `src/engine/camera/`.
 
 ### Sistema di coordinate
 
@@ -50,14 +50,14 @@ Three.js usa un sistema **destrorso** con **Y verso l'alto**: X a destra, Y in a
 
 Il ciclo che a ogni frame (fino a 60–120 volte al secondo) aggiorna lo stato (camera, animazioni) e ridisegna. Si basa su `requestAnimationFrame`, che il browser chiama prima di ogni aggiornamento dello schermo. Analogia: un event loop con un "tick" a frequenza fissa; ogni tick ha ~16 ms di budget (a 60 FPS) — sforare significa scatti.
 **Nel progetto**: rendering *on demand* (si ridisegna solo se qualcosa è cambiato) per risparmiare batteria: ogni sottosistema dice da `update(dt)` se sta ancora animando, e chi cambia la scena chiama `invalidate()`. `dt` è il tempo dal frame precedente, in secondi: le animazioni lo usano per andare alla stessa velocità a 60 e a 120 Hz (come un rate limiter che ragiona in tempo reale e non in numero di richieste). Con la scheda nascosta il loop si ferma.
-**Dove**: `src/engine/core/RenderLoop.ts` (logica), `src/engine/core/browser.ts` (`requestAnimationFrame` reale), `src/engine/core/Engine.ts`.
+**Dove**: `src/engine/core/RenderLoop.ts` (logica), `src/engine/core/browser.ts` (`requestAnimationFrame` reale), `src/engine/core/deterministic.ts` (tempo congelato per i test: ogni frame vede lo stesso istante), `src/engine/core/Engine.ts`.
 
 ## Oggetti
 
 ### Mesh, geometria, materiale
 
 Una **mesh** = **geometria** (la forma: vertici e triangoli) + **materiale** (come la superficie reagisce alla luce: colore, ruvidità, texture). Separarli permette di riusare: 100 lampioni possono condividere una geometria e un materiale. Analogia: geometria = dati, materiale = template di presentazione.
-**Dove**: ovunque in `src/engine/world/` e `src/engine/procedural/`.
+**Dove**: `src/engine/world/testScene.ts` (prime mesh: piano, blocco, colonna, cupola, cono), poi ovunque in `src/engine/world/` e `src/engine/procedural/`.
 
 ### Vertici, triangoli e indici
 
@@ -88,13 +88,13 @@ Piccoli programmi eseguiti dalla GPU: il **vertex shader** posiziona ogni vertic
 ### Luci
 
 Tipi principali: **ambientale/emisferica** (luce diffusa dal cielo, senza direzione, economica), **direzionale** (il sole: raggi paralleli, può proiettare ombre), **puntiforme** e **spot** (costose, da evitare su mobile in grande numero).
-**Nel progetto**: una luce emisferica + un sole direzionale.
-**Dove**: `src/engine/world/lighting.ts` (M5).
+**Nel progetto**: una luce emisferica + un sole direzionale. Per una luce direzionale conta solo la direzione (dalla sua posizione verso il bersaglio), non la distanza.
+**Dove**: `src/engine/world/testScene.ts` (prima versione, M1.3), `src/engine/world/lighting.ts` (M5).
 
 ### Materiali PBR
 
 *Physically Based Rendering*: materiali descritti da parametri fisici (colore base, metallicità, rugosità) che reagiscono in modo realistico a qualunque luce. È il modello di glTF e di `MeshStandardMaterial`. Le texture **ORM** impacchettano in un'immagine i canali Occlusion, Roughness, Metalness.
-**Dove**: materiali dei GLB, libreria materiali ([asset-pipeline.md](asset-pipeline.md#nomi)).
+**Dove**: `src/engine/world/testScene.ts` (`MeshStandardMaterial` con rugosità alta, come la pietra), materiali dei GLB, libreria materiali ([asset-pipeline.md](asset-pipeline.md#nomi)).
 
 ### Ombre e shadow map
 
@@ -111,7 +111,7 @@ Le immagini sono in **sRGB** (spazio non lineare, adatto all'occhio); i calcoli 
 ### Camera
 
 Definisce da dove e come si guarda la scena. **Prospettica** (`PerspectiveCamera`: oggetti lontani più piccoli, come l'occhio) o **ortografica** (nessuna prospettiva, come una pianta). Parametri: campo visivo (FOV), rapporto d'aspetto, piani *near* e *far* (oltre i quali nulla è disegnato). Questi parametri definiscono la **matrice di proiezione**, che Three.js non ricalcola da sola: dopo averli cambiati (per esempio l'aspetto quando il canvas si ridimensiona) va chiamato `updateProjectionMatrix()`, altrimenti l'immagine resta deformata.
-**Dove**: `src/engine/camera/createCamera.ts` (FOV 50°, near 0,5 m, far 4000 m, con motivazioni), `src/engine/core/Engine.ts` (aspetto al resize).
+**Dove**: `src/engine/camera/createCamera.ts` (FOV 50°, near 0,5 m, far 4000 m, con motivazioni), `src/engine/core/Engine.ts` (aspetto al resize), `src/engine/world/testScene.ts` (posizione iniziale e `lookAt`, che orienta la camera verso un punto).
 
 ### Frustum e frustum culling
 
@@ -126,7 +126,7 @@ Il **depth buffer** memorizza per ogni pixel la distanza della superficie più v
 ### Device pixel ratio
 
 Rapporto tra pixel fisici e pixel CSS (2–3 sui telefoni). Renderizzare a piena densità su un telefono con DPR 3 significa 9 volte i pixel di DPR 1: è il primo parametro da limitare per le prestazioni. Il canvas ha quindi due dimensioni: quella CSS (quanto spazio occupa nella pagina) e quella interna in pixel reali (`larghezza CSS × pixel ratio`), che decide la nitidezza e il costo.
-**Dove**: `src/engine/rendering/QualityTier.ts` (limiti per livello: 1 / 1,5 / 2), `src/engine/rendering/viewport.ts`, `src/engine/rendering/ViewportSubsystem.ts`.
+**Dove**: `src/engine/rendering/QualityTier.ts` (limiti per livello: 1 / 1,5 / 2), `src/engine/rendering/viewport.ts`, `src/engine/rendering/ViewportSubsystem.ts`, `src/engine/core/Engine.ts` (DPR fisso a 1 in modalità deterministica, per i test visivi).
 
 ### Raycasting
 
@@ -170,7 +170,7 @@ Disegnare **molte copie della stessa geometria e materiale** con posizioni diver
 ### Dispose
 
 Le risorse GPU (geometrie, texture, materiali, render target) **non vengono liberate dal garbage collector** di JavaScript: bisogna chiamare `dispose()`. `scene.remove(obj)` toglie l'oggetto dalla scena ma lascia la memoria occupata. Analogia: connessioni a un database o file aperti — il GC non le chiude per te in modo affidabile; serve un `close()` esplicito (o un context manager). Con risorse condivise serve il **reference counting**: si libera solo quando nessuno le usa più.
-**Dove**: `src/engine/core/Subsystem.ts` (contratto), `src/engine/core/SubsystemGroup.ts` (ordine inverso, errori), `src/engine/assets/AssetManager.ts`, test di memoria.
+**Dove**: `src/engine/core/Subsystem.ts` (contratto), `src/engine/core/SubsystemGroup.ts` (ordine inverso, errori), `src/engine/world/testScene.ts` (libera geometrie e materiali di un sottoalbero, una volta sola ciascuno), `src/app/explore/session.ts` (motore liberato quando si lascia la pagina, anche se sta ancora caricando), `src/engine/assets/AssetManager.ts`, test di memoria.
 
 ### Precisione float32
 
