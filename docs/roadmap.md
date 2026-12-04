@@ -85,11 +85,11 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | M1.1.1 ✅ | Interfaccia `Subsystem`, `Engine` con `init`/`dispose` ordinati | `Engine` crea e distrugge sottosistemi fittizi nell'ordine giusto | Unit: ordine di init/dispose, idempotenza di `dispose` |
 | M1.1.2 ✅ | `EventBus` tipizzato | Eventi con payload tipizzati; listener rimossi al dispose | Unit: emissione, rimozione, nessun leak |
 | M1.1.3 ✅ | `RenderLoop` con `dt`, pausa quando la scheda è nascosta, rendering on demand | Il loop non renderizza se nulla cambia | Unit con `requestAnimationFrame` finto |
-| **M1.2** | **Renderer e resize** | | |
-| M1.2.1 | `createRenderer` (color management, tone mapping, pixel ratio limitato) | Unico punto di creazione del renderer | Unit: calcolo pixel ratio per tier |
-| M1.2.2 | Resize con `ResizeObserver`, aggiornamento camera | Canvas nitido a ogni dimensione | E2E: cambio viewport → dimensioni canvas e aspect corretti |
+| **M1.2** ✅ | **Renderer e resize** | | |
+| M1.2.1 ✅ | `createRenderer` (color management, tone mapping, pixel ratio limitato) | Unico punto di creazione del renderer | Unit: calcolo pixel ratio per tier |
+| M1.2.2 ✅ | Resize con `ResizeObserver`, aggiornamento camera | Canvas nitido a ogni dimensione | Unit: viewport, renderer e camera aggiornati (con `ResizeObserver` finto). E2E nel browser con la prima pagina che usa il motore (M1.3.1) |
 | **M1.3** | **Scena di prova e pagina "Esplora"** | | |
-| M1.3.1 | Pagine `/it/esplora/` e `/en/explore/`, import dinamico del viewer | Il JS 3D viene scaricato solo in quella pagina | Test di budget: home senza `three` nel bundle |
+| M1.3.1 | Pagine `/it/esplora/` e `/en/explore/`, import dinamico del viewer | Il JS 3D viene scaricato solo in quella pagina | Test di budget: home senza `three` nel bundle; E2E: cambio viewport → dimensioni del canvas e aspetto corretti (da M1.2.2) |
 | M1.3.2 | Scena di prova: piano, luci, alcuni solidi | Scena visibile | **Primo test visivo** (inquadratura fissa) |
 | M1.3.3 | Modalità test deterministica (`?test`: tempo congelato, DPR 1, `data-ready`) | Screenshot identici in esecuzioni ripetute | Test visivo ripetuto 3 volte senza differenze |
 | **M1.4** | **Camera e controlli** | | |
