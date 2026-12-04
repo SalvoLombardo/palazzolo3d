@@ -1,8 +1,9 @@
+import type { SizeObserver } from '../rendering/ViewportSubsystem.ts';
 import type { FrameScheduler, VisibilitySource } from './RenderLoop.ts';
 
 /**
- * Implementazioni reali, basate sulle API del browser, delle astrazioni usate dal
- * RenderLoop. Sono volutamente sottilissime: tutta la logica sta in RenderLoop, testata
+ * Implementazioni reali, basate sulle API del browser, delle astrazioni usate dal motore.
+ * Sono volutamente sottilissime: tutta la logica sta nelle classi che le ricevono, testate
  * con versioni finte; queste si verificano negli e2e, nel browser vero.
  */
 
@@ -25,4 +26,22 @@ export function documentVisibility(): VisibilitySource {
       };
     },
   };
+}
+
+/** `ResizeObserver`: notifica le dimensioni CSS del contenuto dell'elemento. */
+export function resizeObserverSize(): SizeObserver {
+  return (element, callback) => {
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries.at(-1);
+      if (entry !== undefined) callback(entry.contentRect.width, entry.contentRect.height);
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  };
+}
+
+export function windowDevicePixelRatio(): () => number {
+  return () => window.devicePixelRatio;
 }

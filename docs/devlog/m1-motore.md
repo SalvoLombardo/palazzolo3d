@@ -14,11 +14,21 @@ Il motore 3D prende forma: prima il nucleo che orchestra i sottosistemi, poi ren
 - **`Engine`**: unisce i tre pezzi ed è l'unica classe esportata, insieme ai tipi, dall'API pubblica del motore.
 - Le API del browser (`requestAnimationFrame`, `document.visibilityState`) sono iniettate come interfacce: 33 test unitari fanno avanzare il tempo frame per frame senza browser. Copertura di `engine/core` oltre il 95% delle righe.
 
+### 2026-12-04 — M1.2 Renderer e ridimensionamento
+
+- **`createRenderer`** è l'unico punto in cui nasce il `WebGLRenderer` (ADR-0002). Uscita in sRGB e tone mapping **Neutral**, scelto perché altera il meno possibile il colore dei materiali.
+- **Livelli di qualità** (`low` / `medium` / `high`): limitano il pixel ratio a 1 / 1,5 / 2 e attivano l'antialiasing solo dal livello medio. Un telefono con DPR 3 al livello medio disegna 4 volte meno pixel che a piena densità.
+- **Ridimensionamento**: un `ResizeObserver` sul canvas aggiorna i pixel interni del renderer (non lo stile: niente stili inline, come vuole la CSP) e l'aspetto della camera, poi chiede un frame. Dimensioni nulle (canvas nascosto) e ripetizioni vengono ignorate.
+- **Camera** con FOV 50°, near 0,5 m e far 4000 m, ognuno motivato nel codice: il rapporto far/near moderato protegge la precisione del depth buffer.
+- L'`Engine` ora parte da un canvas: `new Engine({ canvas })`. Le dipendenze dal browser (frame, visibilità, dimensioni, DPR, creazione del renderer) sono raccolte in `EnginePlatform`, così i test le sostituiscono e verificano tutto in Node, senza GPU (148 test).
+- Il test e2e del ridimensionamento nel browser vero arriva con la pagina Esplora (M1.3), la prima che usa il motore.
+
 ## Concetti 3D introdotti
 
 - [Render loop](../glossary-3d.md#render-loop): `requestAnimationFrame`, `dt`, rendering on demand.
 - [Dispose](../glossary-3d.md#dispose): perché la memoria GPU va liberata a mano e in quale ordine.
+- [Renderer](../glossary-3d.md#renderer), [spazio colore e tone mapping](../glossary-3d.md#spazio-colore-e-tone-mapping), [device pixel ratio](../glossary-3d.md#device-pixel-ratio), [camera](../glossary-3d.md#camera), [depth buffer](../glossary-3d.md#depth-buffer-e-z-fighting).
 
 ## Prossimi passi
 
-M1.2: creazione del `WebGLRenderer` (color management, tone mapping, pixel ratio limitato) e gestione del ridimensionamento.
+M1.3: pagine Esplora (`/it/esplora/`, `/en/explore/`) con import dinamico del motore, scena di prova e primo test visivo.

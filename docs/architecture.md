@@ -158,6 +158,7 @@ Il motore definisce **i propri tipi di input** (es. `EngineWorldDescriptor`); è
 | `core/RenderLoop` | Un solo `requestAnimationFrame`; calcola `dt`; chiama `update(dt)` dei sottosistemi e poi `render`; **renderizza solo quando serve** (rendering on demand) per risparmiare batteria | [render loop](glossary-3d.md#render-loop) |
 | `core/EventBus` | Eventi tipizzati tra sottosistemi e verso `app/` (`poi:selected`, `zone:loaded`, `quality:changed`) | — |
 | `rendering/createRenderer` | Unico punto che crea il `WebGLRenderer`; imposta color management, tone mapping, pixel ratio | [renderer](glossary-3d.md#renderer), [pixel ratio](glossary-3d.md#device-pixel-ratio) |
+| `rendering/RendererSubsystem`, `rendering/ViewportSubsystem` | Ciclo di vita del renderer; osservazione delle dimensioni del canvas (`ResizeObserver`) → pixel ratio limitato, dimensioni del renderer, aspetto della camera, nuovo frame | [pixel ratio](glossary-3d.md#device-pixel-ratio), [camera](glossary-3d.md#camera) |
 | `rendering/QualityTier` | Sceglie e adatta a runtime ombre, pixel ratio, distanza di vista in base ai frame misurati | [ombre](glossary-3d.md#ombre-e-shadow-map) |
 | `camera/` | `PerspectiveCamera`, controlli, transizioni animate tra *bookmark* (disattivate con `prefers-reduced-motion`), vincoli (niente camera sotto il terreno) | [camera](glossary-3d.md#camera), [frustum](glossary-3d.md#frustum-e-frustum-culling) |
 | `input/` | Normalizza mouse, touch e tastiera in azioni (`orbit`, `pan`, `zoom`, `select`, `next-poi`) | — |

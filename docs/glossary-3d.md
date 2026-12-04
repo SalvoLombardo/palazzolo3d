@@ -26,8 +26,8 @@ La **GPU** è un processore specializzato nel fare la stessa operazione su milio
 
 ### Renderer
 
-L'oggetto che prende la scena e la camera e produce un'immagine nel `<canvas>`, traducendo tutto in comandi per la GPU. In Three.js: `WebGLRenderer`. Gestisce anche dimensioni del canvas, color management, ombre.
-**Dove**: `src/engine/rendering/createRenderer.ts`.
+L'oggetto che prende la scena e la camera e produce un'immagine nel `<canvas>`, traducendo tutto in comandi per la GPU. In Three.js: `WebGLRenderer`. Gestisce anche dimensioni del canvas, color management, ombre. Possiede un **contesto WebGL**, una risorsa limitata (il browser ne concede pochi per pagina): va liberato con `dispose()` quando la vista si chiude.
+**Dove**: `src/engine/rendering/createRenderer.ts` (unico punto di creazione), `src/engine/rendering/RendererSubsystem.ts` (ciclo di vita, dimensioni).
 
 ### Scene graph
 
@@ -103,15 +103,15 @@ Per sapere se un punto è in ombra, il renderer disegna la scena anche dal punto
 
 ### Spazio colore e tone mapping
 
-Le immagini sono in **sRGB** (spazio non lineare, adatto all'occhio); i calcoli di luce vanno fatti in spazio **lineare**. Three.js converte se si dichiara correttamente lo spazio colore di ogni texture (base color = sRGB, normal/ORM = lineare/"Non-Color" in Blender). Il **tone mapping** comprime luminosità molto alte in un intervallo visualizzabile (come un'esposizione fotografica).
+Le immagini sono in **sRGB** (spazio non lineare, adatto all'occhio); i calcoli di luce vanno fatti in spazio **lineare**. Three.js converte se si dichiara correttamente lo spazio colore di ogni texture (base color = sRGB, normal/ORM = lineare/"Non-Color" in Blender). Il **tone mapping** comprime luminosità molto alte in un intervallo visualizzabile (come un'esposizione fotografica). Usiamo **Neutral** (Khronos PBR Neutral), che altera il meno possibile tinta e saturazione: conta riconoscere il colore della pietra più dell'effetto cinematografico (ACES, AgX).
 **Dove**: `src/engine/rendering/createRenderer.ts`.
 
 ## Vista
 
 ### Camera
 
-Definisce da dove e come si guarda la scena. **Prospettica** (`PerspectiveCamera`: oggetti lontani più piccoli, come l'occhio) o **ortografica** (nessuna prospettiva, come una pianta). Parametri: campo visivo (FOV), rapporto d'aspetto, piani *near* e *far* (oltre i quali nulla è disegnato).
-**Dove**: `src/engine/camera/`.
+Definisce da dove e come si guarda la scena. **Prospettica** (`PerspectiveCamera`: oggetti lontani più piccoli, come l'occhio) o **ortografica** (nessuna prospettiva, come una pianta). Parametri: campo visivo (FOV), rapporto d'aspetto, piani *near* e *far* (oltre i quali nulla è disegnato). Questi parametri definiscono la **matrice di proiezione**, che Three.js non ricalcola da sola: dopo averli cambiati (per esempio l'aspetto quando il canvas si ridimensiona) va chiamato `updateProjectionMatrix()`, altrimenti l'immagine resta deformata.
+**Dove**: `src/engine/camera/createCamera.ts` (FOV 50°, near 0,5 m, far 4000 m, con motivazioni), `src/engine/core/Engine.ts` (aspetto al resize).
 
 ### Frustum e frustum culling
 
@@ -121,12 +121,12 @@ Il **frustum** è il volume visibile dalla camera (una piramide tronca tra *near
 ### Depth buffer e z-fighting
 
 Il **depth buffer** memorizza per ogni pixel la distanza della superficie più vicina, così le superfici dietro restano nascoste. Due superfici quasi coincidenti (strada e terreno) "litigano" e sfarfallano: **z-fighting**. Soluzioni: sollevare leggermente la strada, `polygonOffset`, rapporto *near/far* non eccessivo.
-**Dove**: strade (`roads.py`, layer `roads`), configurazione della camera.
+**Dove**: strade (`roads.py`, layer `roads`), configurazione della camera (`src/engine/camera/createCamera.ts`: rapporto far/near 8000).
 
 ### Device pixel ratio
 
-Rapporto tra pixel fisici e pixel CSS (2–3 sui telefoni). Renderizzare a piena densità su un telefono con DPR 3 significa 9 volte i pixel di DPR 1: è il primo parametro da limitare per le prestazioni.
-**Dove**: `src/engine/rendering/QualityTier.ts`.
+Rapporto tra pixel fisici e pixel CSS (2–3 sui telefoni). Renderizzare a piena densità su un telefono con DPR 3 significa 9 volte i pixel di DPR 1: è il primo parametro da limitare per le prestazioni. Il canvas ha quindi due dimensioni: quella CSS (quanto spazio occupa nella pagina) e quella interna in pixel reali (`larghezza CSS × pixel ratio`), che decide la nitidezza e il costo.
+**Dove**: `src/engine/rendering/QualityTier.ts` (limiti per livello: 1 / 1,5 / 2), `src/engine/rendering/viewport.ts`, `src/engine/rendering/ViewportSubsystem.ts`.
 
 ### Raycasting
 

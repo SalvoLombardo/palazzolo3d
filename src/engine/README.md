@@ -13,5 +13,7 @@ Rendering, camera, input, caricamento degli asset e gestione del mondo, costruit
 ## Sottocartelle previste
 
 - [`core/`](core/) (M1.1): `Engine`, ciclo di vita dei sottosistemi (`Subsystem`, `SubsystemGroup`), `EventBus` tipizzato, `RenderLoop` con rendering on demand e adattatori del browser (`browser.ts`).
+- [`rendering/`](rendering/) (M1.2): creazione del renderer (`createRenderer.ts`, unico punto, ADR-0002), livelli di qualità e pixel ratio, sottosistemi renderer e viewport.
+- [`camera/`](camera/) (M1.2): camera prospettica con parametri motivati; controlli e transizioni in M1.4.
 
-Le altre verranno create man mano nella roadmap (M1–M4): `rendering/`, `camera/`, `input/`, `assets/`, `world/`, `procedural/`, `picking/`, `geo/`, `debug/`. Responsabilità di ciascuna: [architettura §5.1](../../docs/architecture.md#51-moduli-e-responsabilità).
+Le altre verranno create man mano nella roadmap (M1–M4): `input/`, `assets/`, `world/`, `procedural/`, `picking/`, `geo/`, `debug/`. Responsabilità di ciascuna: [architettura §5.1](../../docs/architecture.md#51-moduli-e-responsabilità).
