@@ -16,7 +16,9 @@ export default getViteConfig({
       exclude: ['**/*.test.ts', '**/*.fixture.ts', '**/*.d.ts'],
       reporter: ['text', 'html', 'json-summary'],
       // Soglie solo sui moduli di logica (docs/testing.md §1): nucleo del motore,
-      // coordinate, contenuti, asset, mondo e i18n. Il codice di sola presentazione non ha soglia.
+      // coordinate, contenuti, asset, mondo, i18n e la logica di app/ (sessione e opzioni
+      // della pagina Esplora). Il codice di sola presentazione e il cablaggio con il DOM
+      // (boot.ts, viewer.ts) non hanno soglia: li verificano gli e2e.
       thresholds: {
         'src/i18n/**/*.ts': { lines: 80, functions: 80, branches: 80, statements: 80 },
         'src/engine/core/**/*.ts': { lines: 80, functions: 80, branches: 80, statements: 80 },
@@ -26,6 +28,12 @@ export default getViteConfig({
         'src/engine/assets/**/*.ts': { lines: 80, functions: 80, branches: 80, statements: 80 },
         'src/engine/world/**/*.ts': { lines: 80, functions: 80, branches: 80, statements: 80 },
         'src/content/schema/**/*.ts': { lines: 80, functions: 80, branches: 80, statements: 80 },
+        'src/app/explore/{session,options}.ts': {
+          lines: 80,
+          functions: 80,
+          branches: 80,
+          statements: 80,
+        },
       },
     },
   },
