@@ -8,6 +8,10 @@ import { defineConfig, devices } from '@playwright/test';
  *   impostata da scripts/test-visual.sh dentro il container Docker ufficiale di Playwright.
  *   Così le immagini di riferimento vengono generate e confrontate sempre nello stesso
  *   ambiente: sul Mac (GPU, font e antialiasing diversi) i pixel non coinciderebbero.
+ * - `e2e-webkit`: il motore di Safari (e di TUTTI i browser su iPhone e iPad) per i test in
+ *   cui i browser si comportano diversamente: il worker del decoder KTX2 con la propria CSP
+ *   (ADR-0008) e la memoria. Anche questo solo nel container, che contiene già WebKit:
+ *   in locale non serve installare altri browser.
  */
 const isCI = Boolean(process.env.CI);
 const runVisual = process.env.PLAYWRIGHT_VISUAL === '1';
@@ -53,6 +57,12 @@ export default defineConfig({
     },
     ...(runVisual
       ? [
+          {
+            name: 'e2e-webkit',
+            testDir: 'tests/e2e',
+            testMatch: /(assets|memory)\.spec\.ts$/,
+            use: { ...devices['Desktop Safari'] },
+          },
           {
             name: 'visual',
             testDir: 'tests/visual',
