@@ -73,7 +73,7 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | M0.5.1 | Progetto Cloudflare, token a privilegi minimi in GitHub Secrets, deploy da Actions | URL di anteprima commentato su ogni PR | — |
 | M0.5.2 | Verifica header sull'anteprima | Test che legge gli header della URL di anteprima | Test e2e `security-headers.spec.ts` |
 
-**Chiusura M0**: tag `v0.1.0`, CHANGELOG, devlog `M0` con screenshot della CI e della pagina segnaposto.
+**Chiusura M0**: tag `v0.1.0`, CHANGELOG, devlog `M0` con screenshot della CI e della pagina segnaposto. ✅ Tag apposto il 2026-12-05 sull'ultimo merge di M0, con M0.5 rimandato (in attesa dell'account Cloudflare).
 
 ---
 
@@ -109,7 +109,7 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | M1.8.1 ✅ | Schermata di caricamento accessibile (progresso annunciato) | Progresso visibile e annunciato | E2E + axe |
 | M1.8.2 ✅ | Fallback senza WebGL2 → elenco luoghi e pagine testuali (per ora versione testuale della scena e link alla home: l'elenco dei luoghi si aggiunge con M4.2 e M6.3, quando esistono dati e pagine) | Nessun vicolo cieco | E2E con WebGL disabilitato |
 
-**Chiusura M1**: tag `v0.2.0`, devlog con screenshot/video della scena di prova su desktop e telefono.
+**Chiusura M1**: tag `v0.2.0`, devlog con screenshot/video della scena di prova su desktop e telefono. ✅ 2026-12-05.
 
 ---
 

@@ -6,6 +6,40 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
+Milestone M1 — Motore: motore 3D, pagina Esplora con scena di prova, navigazione da mouse, touch e tastiera, caricamento di modelli compressi, pannello di debug, caricamento accessibile e versione testuale.
+
+### Aggiunto
+
+- Nucleo del motore 3D (`src/engine/core/`): `Engine` con ciclo di vita ordinato dei sottosistemi (init in ordine, dispose in ordine inverso, pulizia su errore o chiusura durante il caricamento), `EventBus` tipizzato, `RenderLoop` con rendering on demand e pausa a pagina nascosta.
+- Renderer e ridimensionamento (`src/engine/rendering/`, `src/engine/camera/`): `WebGLRenderer` creato in un solo punto con spazio colore sRGB e tone mapping Neutral, livelli di qualità con pixel ratio limitato (1 / 1,5 / 2), adattamento a ogni dimensione del canvas con `ResizeObserver`, camera prospettica con parametri motivati. L'`Engine` ora crea renderer, scena e camera a partire dal canvas.
+- Pagina "Esplora in 3D" (`/it/esplora/`, `/en/explore/`) con scena di prova (piano, luci, solidi, indicatore del nord): il motore viene scaricato con un import dinamico solo lì e solo con WebGL2 (altrimenti un messaggio con link alla home); motore liberato quando si lascia la pagina. Link dalla home. Percorsi tradotti in un'unica tabella (`src/i18n/routes.ts`).
+- Motore: sottosistemi aggiuntivi come factory con accesso a scena e camera, evento `rendered`, modalità deterministica (tempo congelato, DPR 1) per i test.
+- Modalità test `?test` con sonda di sola lettura caricata solo in quel caso; e2e della pagina Esplora (avvio, ridimensionamento, pixel ratio, fallback senza WebGL2, bfcache) e primo test visivo della scena 3D.
+- Script di budget: nessun Three.js nel JavaScript iniziale di alcuna pagina; resoconto del peso di ogni file JavaScript.
+- Navigazione della camera in orbita (ADR-0007, `OrbitControls` di Three.js): mouse e touch, limiti di distanza, inclinazione e area, inerzia; transizioni animate tra inquadrature con taglio netto se `prefers-reduced-motion`; pulsanti "Vista d'insieme" e "Verso il nord" e istruzioni d'uso nella pagina Esplora; modalità `?test=live`; e2e dei gesti (anche touch a due dita) e test visivo del secondo bookmark.
+- Scena utilizzabile da tastiera (frecce, Maiusc + frecce / W A S D, `+`/`−`) quando ha il focus, tramite azioni della camera normalizzate (`Engine.perform`); finestra di aiuto con i comandi (`<dialog>` modale nativo, `?` per aprirla); e2e di navigazione solo da tastiera, gestione del focus e axe a finestra aperta.
+- Caricamento dei modelli GLB compressi (ADR-0008): `AssetManager` con cache e reference counting (un solo download per URL, risorse GPU liberate all'ultimo rilascio o alla chiusura, anche a caricamento in corso), `GLTFLoader` con meshopt e KTX2/Basis, decoder serviti dal nostro dominio con l'hash nel nome; il worker del decoder Basis è un file generato da Three.js con una CSP propria. Contatori del renderer (`Engine.renderStats`).
+- Modello di prova `public/models/test-pillar.glb` (pilastro in conci di calcare, 13 KB) generato in modo deterministico da `scripts/build-test-model.ts` con KTX-Software in Docker (`tools/ktx/`) e glTF Transform; mostrato nella scena di prova.
+- E2e del caricamento compresso e della CSP del decoder, test di memoria (10 cicli carica/scarica tornano ai contatori iniziali), progetto `e2e-webkit` in CI per il motore di Safari.
+- Pannello di debug con `?debug` (ADR-0009): FPS, durata del frame, draw call, triangoli, geometrie e texture in memoria GPU, modelli in cache, inquadratura, opzione di rendering continuo; scritto senza dipendenze e senza HTML come stringa, scaricato solo con `?debug`. Lo script di budget verifica che il suo codice resti nel proprio chunk (regola `isolatedModules`).
+- Schermata di caricamento accessibile nella pagina Esplora: barra di progresso nativa con i passi (download del motore, avvio della scena), annunciati con la scena pronta e gli errori da una regione `role="status"`.
+- Versione testuale della pagina Esplora, raggiungibile in un clic da un link in cima e da ogni messaggio (senza WebGL2, senza JavaScript, dopo un errore); senza scena il riquadro si riduce al messaggio. E2e con caricamento trattenuto, WebGL2 assente e JavaScript disattivato; test visivi di caricamento e fallback.
+- Dipendenze di sviluppo `@gltf-transform/core` e `@gltf-transform/extensions` 4.5.1, `meshoptimizer` 1.3.0 (MIT) per comporre i GLB.
+- Dipendenza `three` 0.187.0 (MIT), con i tipi `@types/three` in sviluppo.
+
+### Modificato
+
+- CSP della pagina: `script-src 'self' 'wasm-unsafe-eval'` e `worker-src 'self'` (niente `blob:`, niente `'unsafe-eval'`); `'unsafe-eval'` confinato al worker del decoder Basis, senza accesso alla rete. Il server di test interpreta anche il distacco `! Header` di `_headers`.
+- `SubsystemGroup`: un sottosistema il cui avvio fallisce dopo la chiusura del gruppo viene comunque distrutto; `Engine.init()` si conclude senza errore se il motore è stato chiuso durante l'avvio.
+- Regressione visiva: tolleranza portata a **zero pixel diversi** (era lo 0,1% dei pixel, che lasciava passare modifiche reali); immagini di riferimento della home rigenerate in Docker.
+- `localeHomePath` sostituita da `localePath(locale, 'home')` del nuovo modulo dei percorsi.
+
+## [0.1.0] - 2026-12-04
+
+Milestone M0 — Fondamenta: documentazione, progetto web e pipeline, qualità e CI. Tag apposto a posteriori (2026-12-05) sull'ultimo merge di M0. **Rimandato**: M0.5 (hosting e anteprime su Cloudflare), in attesa dell'account; entrerà in una versione successiva.
+
 ### Aggiunto
 
 - Ricerca sulle best practice per web 3D, dati geografici, accessibilità PA, privacy, licenze e sicurezza (`docs/research/best-practices.md`).
@@ -24,27 +58,8 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 - CI su GitHub Actions (`.github/workflows/ci.yml`): job web, pipeline, e2e con regressione visiva nel container Playwright, Lighthouse CI, sicurezza (npm audit, pip-audit, zizmor); Actions fissate a SHA e permessi minimi.
 - Dependabot per npm, uv e GitHub Actions con cooldown di 7 giorni (esclusi gli aggiornamenti major di TypeScript e `@types/node`, motivati in ADR-0001); `SECURITY.md`; template delle PR con la checklist di self-review; test di coerenza tra configurazioni (`tests/unit/ci-consistency.test.ts`).
 - Impostazioni di sicurezza del repository GitHub: secret scanning con push protection, Dependabot alerts e security updates, segnalazione privata delle vulnerabilità, token dei workflow in sola lettura, pinning obbligatorio delle Actions, ruleset su `main` (PR e CI verde obbligatorie) versionato in `.github/rulesets/main.json`.
-- Nucleo del motore 3D (`src/engine/core/`): `Engine` con ciclo di vita ordinato dei sottosistemi (init in ordine, dispose in ordine inverso, pulizia su errore o chiusura durante il caricamento), `EventBus` tipizzato, `RenderLoop` con rendering on demand e pausa a pagina nascosta.
-- Renderer e ridimensionamento (`src/engine/rendering/`, `src/engine/camera/`): `WebGLRenderer` creato in un solo punto con spazio colore sRGB e tone mapping Neutral, livelli di qualità con pixel ratio limitato (1 / 1,5 / 2), adattamento a ogni dimensione del canvas con `ResizeObserver`, camera prospettica con parametri motivati. L'`Engine` ora crea renderer, scena e camera a partire dal canvas.
-- Pagina "Esplora in 3D" (`/it/esplora/`, `/en/explore/`) con scena di prova (piano, luci, solidi, indicatore del nord): il motore viene scaricato con un import dinamico solo lì e solo con WebGL2 (altrimenti un messaggio con link alla home); motore liberato quando si lascia la pagina. Link dalla home. Percorsi tradotti in un'unica tabella (`src/i18n/routes.ts`).
-- Motore: sottosistemi aggiuntivi come factory con accesso a scena e camera, evento `rendered`, modalità deterministica (tempo congelato, DPR 1) per i test.
-- Modalità test `?test` con sonda di sola lettura caricata solo in quel caso; e2e della pagina Esplora (avvio, ridimensionamento, pixel ratio, fallback senza WebGL2, bfcache) e primo test visivo della scena 3D.
-- Script di budget: nessun Three.js nel JavaScript iniziale di alcuna pagina; resoconto del peso di ogni file JavaScript.
-- Navigazione della camera in orbita (ADR-0007, `OrbitControls` di Three.js): mouse e touch, limiti di distanza, inclinazione e area, inerzia; transizioni animate tra inquadrature con taglio netto se `prefers-reduced-motion`; pulsanti "Vista d'insieme" e "Verso il nord" e istruzioni d'uso nella pagina Esplora; modalità `?test=live`; e2e dei gesti (anche touch a due dita) e test visivo del secondo bookmark.
-- Scena utilizzabile da tastiera (frecce, Maiusc + frecce / W A S D, `+`/`−`) quando ha il focus, tramite azioni della camera normalizzate (`Engine.perform`); finestra di aiuto con i comandi (`<dialog>` modale nativo, `?` per aprirla); e2e di navigazione solo da tastiera, gestione del focus e axe a finestra aperta.
-- Caricamento dei modelli GLB compressi (ADR-0008): `AssetManager` con cache e reference counting (un solo download per URL, risorse GPU liberate all'ultimo rilascio o alla chiusura, anche a caricamento in corso), `GLTFLoader` con meshopt e KTX2/Basis, decoder serviti dal nostro dominio con l'hash nel nome; il worker del decoder Basis è un file generato da Three.js con una CSP propria. Contatori del renderer (`Engine.renderStats`).
-- Modello di prova `public/models/test-pillar.glb` (pilastro in conci di calcare, 13 KB) generato in modo deterministico da `scripts/build-test-model.ts` con KTX-Software in Docker (`tools/ktx/`) e glTF Transform; mostrato nella scena di prova.
-- E2e del caricamento compresso e della CSP del decoder, test di memoria (10 cicli carica/scarica tornano ai contatori iniziali), progetto `e2e-webkit` in CI per il motore di Safari.
-- Pannello di debug con `?debug` (ADR-0009): FPS, durata del frame, draw call, triangoli, geometrie e texture in memoria GPU, modelli in cache, inquadratura, opzione di rendering continuo; scritto senza dipendenze e senza HTML come stringa, scaricato solo con `?debug`. Lo script di budget verifica che il suo codice resti nel proprio chunk (regola `isolatedModules`).
-- Schermata di caricamento accessibile nella pagina Esplora: barra di progresso nativa con i passi (download del motore, avvio della scena), annunciati con la scena pronta e gli errori da una regione `role="status"`.
-- Versione testuale della pagina Esplora, raggiungibile in un clic da un link in cima e da ogni messaggio (senza WebGL2, senza JavaScript, dopo un errore); senza scena il riquadro si riduce al messaggio. E2e con caricamento trattenuto, WebGL2 assente e JavaScript disattivato; test visivi di caricamento e fallback.
-- Dipendenze di sviluppo `@gltf-transform/core` e `@gltf-transform/extensions` 4.5.1, `meshoptimizer` 1.3.0 (MIT) per comporre i GLB.
-- Dipendenza `three` 0.187.0 (MIT), con i tipi `@types/three` in sviluppo.
 - `README.md`, `CLAUDE.md`, configurazione minima del repository (`.gitignore`, `.editorconfig`, `.gitattributes`).
 
-### Modificato
-
-- CSP della pagina: `script-src 'self' 'wasm-unsafe-eval'` e `worker-src 'self'` (niente `blob:`, niente `'unsafe-eval'`); `'unsafe-eval'` confinato al worker del decoder Basis, senza accesso alla rete. Il server di test interpreta anche il distacco `! Header` di `_headers`.
-- `SubsystemGroup`: un sottosistema il cui avvio fallisce dopo la chiusura del gruppo viene comunque distrutto; `Engine.init()` si conclude senza errore se il motore è stato chiuso durante l'avvio.
-- Regressione visiva: tolleranza portata a **zero pixel diversi** (era lo 0,1% dei pixel, che lasciava passare modifiche reali); immagini di riferimento della home rigenerate in Docker.
-- `localeHomePath` sostituita da `localePath(locale, 'home')` del nuovo modulo dei percorsi.
+[Unreleased]: https://github.com/SalvoLombardo/palazzolo3d/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/SalvoLombardo/palazzolo3d/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/SalvoLombardo/palazzolo3d/releases/tag/v0.1.0
