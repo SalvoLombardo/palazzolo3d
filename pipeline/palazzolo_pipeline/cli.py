@@ -19,8 +19,10 @@ from pathlib import Path
 
 from palazzolo_pipeline import __version__
 from palazzolo_pipeline.config import ConfigError, load_config
+from palazzolo_pipeline.world import REPO_ROOT, WorldError, load_world
 
 DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "config" / "palazzolo.toml"
+DEFAULT_WORLD = REPO_ROOT / "content" / "world.json"
 
 # Codici di uscita: 0 successo, 1 errore di dati/configurazione, 2 uso errato (argparse),
 # 3 comando non ancora implementato.
@@ -42,6 +44,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_CONFIG,
         help="path to the TOML configuration (default: config/palazzolo.toml)",
     )
+    parser.add_argument(
+        "--world",
+        type=Path,
+        default=DEFAULT_WORLD,
+        help="path to the world file with origin, area and zones (default: content/world.json)",
+    )
 
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
     commands.add_parser("fetch", help="download sources and verify checksums")
@@ -56,10 +64,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
     try:
-        config = load_config(args.config)
+        load_config(args.config)
+        world = load_world(args.world)
         if args.command == "build" and args.zone is not None:
-            config.zone(args.zone)  # fallisce subito se la zona non esiste
-    except ConfigError as error:
+            world.zone(args.zone)  # fallisce subito se la zona non esiste
+    except (ConfigError, WorldError) as error:
         print(f"error: {error}", file=sys.stderr)
         return EXIT_CONFIG_ERROR
 

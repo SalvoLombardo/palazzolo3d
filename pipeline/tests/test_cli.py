@@ -58,3 +58,12 @@ def test_an_invalid_config_path_fails_cleanly(
 ) -> None:
     assert main(["--config", str(tmp_path / "nope.toml"), "fetch"]) == EXIT_CONFIG_ERROR
     assert "Configuration file not found" in capsys.readouterr().err
+
+
+def test_an_invalid_world_file_stops_every_command(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world = tmp_path / "world.json"
+    world.write_text('{"crs": "EPSG:4326"}', encoding="utf-8")
+    assert main(["--world", str(world), "fetch"]) == EXIT_CONFIG_ERROR
+    assert "does not match schemas/world.schema.json" in capsys.readouterr().err

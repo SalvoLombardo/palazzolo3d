@@ -1,15 +1,6 @@
 # Configurazione della pipeline dei dati (docs/data-pipeline.md).
-# Area di interesse, fonti e parametri verranno aggiunti in M2 (terreno) e M3 (edifici).
+# Fonti e parametri verranno aggiunti in M2 (terreno) e M3 (edifici).
+# Area di interesse e zone sono dati del mondo: stanno in content/world.json (M2.2.1).
 
 # Sistema di riferimento di lavoro: WGS 84 / UTM fuso 33N. Fisso per ADR-0003.
 crs = "EPSG:32633"
-
-# Zone del mondo (docs/architecture.md §6). I confini geografici arriveranno in M2.2.1.
-[[zones]]
-id = "piazza-del-popolo"
-
-[[zones]]
-id = "piazza-san-paolo"
-
-[[zones]]
-id = "corso-vittorio-emanuele"
