@@ -21,5 +21,5 @@ Una voce per milestone: cosa è stato fatto, cosa si è imparato, problemi incon
 
 | Milestone | Voce | Stato |
 |---|---|---|
-| M0 — Fondamenta | [m0-fondamenta.md](m0-fondamenta.md) | In corso (manca M0.5) |
-| M1 — Motore di base | [m1-motore.md](m1-motore.md) | In corso |
+| M0 — Fondamenta | [m0-fondamenta.md](m0-fondamenta.md) | `v0.1.0` (M0.5 rimandato) |
+| M1 — Motore di base | [m1-motore.md](m1-motore.md) | `v0.2.0` |
