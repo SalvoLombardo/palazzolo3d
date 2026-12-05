@@ -46,7 +46,11 @@ const t = useTranslations(locale);
    * Scelta dell'utente (docs/accessibility.md): la versione testuale è raggiungibile in un
    * clic anche quando la scena 3D funziona.
    */}
-  <p><a class="text-version-link" href="#explore-text">{t('explore.textVersionLink')}</a></p>
+  <p>
+    <a class="text-version-link" href="#explore-text">
+      {t('explore.textVersionLink')}
+    </a>
+  </p>
   <div class="viewer" data-viewer>
     {/*
      * Il contenitore della scena è un elemento interattivo da tastiera (M1.5): riceve il
@@ -76,8 +80,12 @@ const t = useTranslations(locale);
      * solo i cambiamenti di una regione già presente, non una regione appena comparsa.
      * Il testo di "pronta" è in un attributo: non serve un elemento visibile.
      */}
-    <p class="visually-hidden" role="status" data-viewer-status data-ready-text={t('explore.ready')}>
-    </p>
+    <p
+      class="visually-hidden"
+      role="status"
+      data-viewer-status
+      data-ready-text={t('explore.ready')}
+    ></p>
     {/*
      * Schermata di caricamento: un `<progress>` nativo (ruolo e valore già esposti alle
      * tecnologie assistive) e l'elenco dei passi, con il passo in corso marcato da
@@ -86,8 +94,14 @@ const t = useTranslations(locale);
      * (app/explore/session.ts).
      */}
     <div class="viewer-message viewer-loading" data-viewer-message="loading" hidden>
-      <p class="viewer-loading-title" id="explore-loading-title">{t('explore.loading')}</p>
-      <progress max="2" value="0" aria-labelledby="explore-loading-title" data-loading-progress
+      <p class="viewer-loading-title" id="explore-loading-title">
+        {t('explore.loading')}
+      </p>
+      <progress
+        max="2"
+        value="0"
+        aria-labelledby="explore-loading-title"
+        data-loading-progress
       ></progress>
       <ol class="viewer-loading-steps">
         <li data-loading-step="engine">{t('explore.loadingEngine')}</li>
@@ -140,7 +154,9 @@ const t = useTranslations(locale);
     <p>{t('explore.textVersionIntro')}</p>
     <p>{t('explore.canvasLabel')}</p>
     <p>{t('explore.textVersionPlaces')}</p>
-    <p><a href={localePath(locale, 'home')}>{t('explore.backHome')}</a></p>
+    <p>
+      <a href={localePath(locale, 'home')}>{t('explore.backHome')}</a>
+    </p>
   </section>
 
   {/*

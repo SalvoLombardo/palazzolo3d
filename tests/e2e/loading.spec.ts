@@ -55,7 +55,9 @@ test('the loading screen shows and announces each step, then the scene being rea
     'Passo 2 di 2: avvio della scena e caricamento dei modelli',
   );
   await expect(progress(page)).toHaveAttribute('value', '1');
-  await expect(status(page)).toHaveText('Passo 2 di 2: avvio della scena e caricamento dei modelli');
+  await expect(status(page)).toHaveText(
+    'Passo 2 di 2: avvio della scena e caricamento dei modelli',
+  );
   await expect(viewer(page)).toHaveAttribute('data-state', 'loading');
 
   releaseModel();

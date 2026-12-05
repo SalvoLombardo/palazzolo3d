@@ -1,8 +1,12 @@
 import type { ExploreState, LoadingStep } from './session.ts';
 
+/**
+ * Funzioni come proprietà, non metodi: non usano `this`, quindi si possono passare
+ * direttamente come callback alla sessione (`setState: status.setState`).
+ */
 export interface StatusView {
-  setState(state: ExploreState): void;
-  setStep(step: LoadingStep): void;
+  readonly setState: (state: ExploreState) => void;
+  readonly setStep: (step: LoadingStep) => void;
 }
 
 export interface StatusElements {
