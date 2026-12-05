@@ -5,16 +5,20 @@ description = "Data pipeline for Palazzolo Acreide 3D: OpenStreetMap + DEM to gl
 readme = "README.md"
 license = "EUPL-1.2"
 requires-python = ">=3.14,<3.15"
-# Nessuna dipendenza di runtime finché non servono davvero (principio delle dipendenze
-# minime, docs/security.md): pyproj, rasterio, shapely, numpy, trimesh arriveranno
-# con M2-M3, ciascuna motivata nella PR che la introduce.
-dependencies = []
+# Solo le dipendenze che servono davvero (principio delle dipendenze minime,
+# docs/security.md), ciascuna motivata nella PR che la introduce:
+# - pyproj (MIT, con PROJ incluso nel wheel): da longitudine/latitudine WGS84 a UTM 33N
+#   (M2.1, ADR-0003). Le altre (rasterio, shapely, numpy, trimesh) arriveranno con M2-M3.
+dependencies = [
+  "pyproj==3.8.0",
+]
 
 [project.scripts]
 palazzolo-pipeline = "palazzolo_pipeline.cli:main"
 
 [dependency-groups]
 dev = [
+  "hypothesis==6.170.28",
   "mypy==2.4.1",
   "pip-audit==2.10.1",
   "pytest==9.2.0",

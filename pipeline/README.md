@@ -31,6 +31,8 @@ pipeline/
 ├── config/palazzolo.toml      # configurazione: CRS, zone (poi AOI, fonti, parametri)
 ├── palazzolo_pipeline/
 │   ├── cli.py                 # comandi
-│   └── config.py              # lettura e convalida della configurazione
+│   ├── config.py              # lettura e convalida della configurazione
+│   ├── geo.py                 # WGS84 → UTM 33N (pyproj) → scena (ADR-0003)
+│   └── world.py               # lettura di content/world.json (origine della scena)
 └── tests/
 ```

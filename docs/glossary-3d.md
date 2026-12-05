@@ -44,7 +44,7 @@ Posizione (traslazione), rotazione e scala di un oggetto, combinate in una **mat
 
 Three.js usa un sistema **destrorso** con **Y verso l'alto**: X a destra, Y in alto, Z verso l'osservatore. Noi abbiamo deciso: 1 unità = 1 metro, X = Est, Y = quota, **Z = Sud** (quindi il Nord è −Z). I dati geografici arrivano in UTM (metri) e vengono convertiti sottraendo un'origine locale.
 **Perché conta**: è la fonte più comune di bug "il modello è ruotato/specchiato/sottoterra".
-**Dove**: [ADR-0003](adr/0003-sistema-di-coordinate.md), `src/engine/geo/`, `pipeline/palazzolo_pipeline/geo.py`.
+**Dove**: [ADR-0003](adr/0003-sistema-di-coordinate.md), `src/engine/geo/coordinates.ts`, `pipeline/palazzolo_pipeline/geo.py`, origine in `content/world.json`, vettori di test condivisi in `tests/fixtures/geo-vectors.json` (M2.1).
 
 ### Render loop
 
