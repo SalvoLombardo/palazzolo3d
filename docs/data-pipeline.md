@@ -157,6 +157,10 @@ Definite in `content/world.json` (M2.2.1), in metri UTM 33N. Le zone sono i riqu
 
 L'**area di interesse** (Est 490 430 – 492 090, Nord 4 101 090 – 4 102 630, circa 1,7 × 1,5 km) è l'unione delle zone con 500 m di margine. Il margine serve a dare un orizzonte credibile intorno ai luoghi: DEM e OSM si scaricano e si ritagliano su quest'area.
 
+**DEM**: un solo riquadro TINITALY 1.1 basta: `w41010` (UTM fuso 32N, Est 999 950 – 1 050 050, Nord 4 099 950 – 4 150 050, 5010 × 5010 celle da 10 m, Float32, nodata −9999; 87 MB compressi). Il nome del riquadro indica l'angolo Sud-Ovest in decine di km, ricavato dai tag GeoTIFF del file. `fetch` controlla prima di scaricare che le fonti coprano l'area di interesse, con una griglia di 21 × 21 punti riproiettati.
+
+**DTM SITR a 2 m (M2.2.3, in sospeso)**: nessuna fonte consultata conferma una licenza CC BY 4.0. L'unica licenza trovata sul sito del SITR riguarda i dati tematici in formato shapefile: la proprietà resta alla Regione, che può modificarne le condizioni a sua discrezione. Finché la licenza non è chiara il prototipo usa solo TINITALY; la decisione spetta al proprietario del progetto (eventuale richiesta scritta al SITR).
+
 Osservazione dai dati OSM, da verificare con lo studio: il Corso Vittorio Emanuele parte da Piazza del Popolo verso **Ovest** e non arriva a Piazza San Paolo, che sta circa 300 m più a Nord (tra il Corso e la piazza restano circa 210 m senza zona). Il collegamento tra i due luoghi (M4.5.3) andrà definito su un percorso reale.
 
 ## Licenze e attribuzioni
@@ -166,7 +170,7 @@ Registro unico (fonte di verità), da cui verrà generata la pagina dei crediti 
 | Fonte | Licenza | Attribuzione richiesta | Uso nel progetto | Stato |
 |---|---|---|---|---|
 | OpenStreetMap | ODbL 1.0 | "© OpenStreetMap contributors", con link a <https://www.openstreetmap.org/copyright>, visibile senza interazione | Origine della scena (un solo punto, `content/world.json`); poi edifici, strade, arredi | In uso (M2.1); edifici e strade previsti (M3) |
-| TINITALY 1.1 (INGV) | CC BY 4.0 | Tarquini S., Isola I., Favalli M., Battistini A., Dotta G. (2023). TINITALY, a digital elevation model of Italy with a 10 meters cell size (Version 1.1). INGV. <https://doi.org/10.13127/tinitaly/1.1> | Terreno | Previsto (M2) |
+| TINITALY 1.1 (INGV) | CC BY 4.0 | Tarquini S., Isola I., Favalli M., Battistini A., Dotta G. (2023). TINITALY, a digital elevation model of Italy with a 10 meters cell size (Version 1.1). INGV. <https://doi.org/10.13127/tinitaly/1.1> | Terreno | Scaricato (M2.2.2): riquadro `w41010` (sha256 in `pipeline/data/manifest.lock.json`) |
 | DTM SITR Regione Siciliana (ATA 2012-13) | **Da verificare** (presumibilmente CC BY 4.0) | Da definire sul metadato | Terreno di dettaglio | 🔴 verifica in M2.2.3 |
 | Copernicus DEM GLO-30 | Licenza Copernicus WorldDEM-30 | "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved" (testo esatto da verificare sulla licenza al momento dell'uso) | Solo riserva | Non usato |
 | Basis Universal transcoder (Binomial, via Three.js) | Apache-2.0 | Avviso di licenza nella pagina crediti | Decoder delle texture KTX2 servito con il sito (`basis_transcoder.wasm`, worker generato) | In uso (M1.6) |
@@ -174,6 +178,7 @@ Registro unico (fonte di verità), da cui verrà generata la pagina dei crediti 
 | KTX-Software (Khronos Group) | Apache-2.0 | Nessuna nel sito (strumento di sviluppo, non distribuito) | Encoder KTX2 in Docker (`tools/ktx/`) | In uso (M1.6) |
 | pyproj + PROJ (inclusa nel wheel) | MIT | Nessuna nel sito (strumento della pipeline, non distribuito) | Conversione WGS84 → UTM 33N in `pipeline/palazzolo_pipeline/geo.py` | In uso (M2.1) |
 | hypothesis | MPL-2.0 | Nessuna (solo test, non distribuito) | Test di proprietà della pipeline | In uso (M2.1) |
+| certifi | MPL-2.0 | Nessuna (strumento della pipeline, non distribuito) | Certificati per verificare il TLS dei download | In uso (M2.2.2) |
 | jsonschema | MIT | Nessuna nel sito (strumento della pipeline, non distribuito) | Validazione di `content/world.json` con lo schema esportato da Zod | In uso (M2.2.1) |
 
 **ODbL e share-alike.** Le nostre geometrie degli edifici sono costruite direttamente da dati OSM: potrebbero essere considerate un *Derivative Database*. Per essere conformi in ogni interpretazione:
