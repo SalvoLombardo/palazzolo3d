@@ -7,16 +7,42 @@ un errore di battitura deve fermare la pipeline all'inizio, non a metà di un'el
 
 from __future__ import annotations
 
+import re
 import tomllib
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from urllib.parse import urlparse
 
 # Sistema di riferimento di lavoro: WGS 84 / UTM fuso 33N (ADR-0003).
 WORKING_CRS = "EPSG:32633"
 
 
+_SOURCE_ID = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+_CRS = re.compile(r"^EPSG:\d+$")
+_SOURCE_KINDS = frozenset({"dem"})
+
+
 class ConfigError(ValueError):
     """La configurazione non è valida. Il messaggio indica cosa correggere."""
+
+
+@dataclass(frozen=True, slots=True)
+class SourceConfig:
+    """Un file da scaricare (per ora i riquadri del DEM), con licenza e copertura."""
+
+    id: str
+    kind: str
+    url: str
+    license: str
+    attribution: str
+    #: Sistema di riferimento del file e sua copertura (min Est, min Nord, max Est, max Nord):
+    #: permettono di verificare che l'area di interesse sia coperta senza scaricare nulla.
+    crs: str
+    bounds: tuple[float, float, float, float]
+
+    @property
+    def filename(self) -> str:
+        return PurePosixPath(urlparse(self.url).path).name
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,6 +54,7 @@ class PipelineConfig:
     """
 
     crs: str
+    sources: tuple[SourceConfig, ...]
 
 
 def load_config(path: Path) -> PipelineConfig:
@@ -50,4 +77,56 @@ def parse_config(raw: dict[str, object]) -> PipelineConfig:
         # compreso) assume EPSG:32633. Cambiarlo richiede un nuovo ADR, non una modifica qui.
         raise ConfigError(f"'crs' must be '{WORKING_CRS}' (ADR-0003), got {crs!r}")
 
-    return PipelineConfig(crs=crs)
+    raw_sources = raw.get("sources", [])
+    if not isinstance(raw_sources, list):
+        raise ConfigError("'sources' must be a list of [[sources]] tables")
+    sources = tuple(_parse_source(index, item) for index, item in enumerate(raw_sources))
+    ids = [source.id for source in sources]
+    duplicates = sorted({source_id for source_id in ids if ids.count(source_id) > 1})
+    if duplicates:
+        raise ConfigError(f"Duplicate source id(s): {', '.join(duplicates)}")
+    return PipelineConfig(crs=crs, sources=sources)
+
+
+def _parse_source(index: int, item: object) -> SourceConfig:
+    where = f"sources[{index}]"
+    if not isinstance(item, dict):
+        raise ConfigError(f"{where} must be a table")
+
+    def text(key: str) -> str:
+        value = item.get(key)
+        if not isinstance(value, str) or not value:
+            raise ConfigError(f"{where}.{key} must be a non-empty string")
+        return value
+
+    source_id = text("id")
+    if not _SOURCE_ID.fullmatch(source_id):
+        raise ConfigError(f"{where}.id must be a kebab-case slug, got {source_id!r}")
+    kind = text("kind")
+    if kind not in _SOURCE_KINDS:
+        raise ConfigError(f"{where}.kind must be one of {sorted(_SOURCE_KINDS)}, got {kind!r}")
+    url = text("url")
+    parsed = urlparse(url)
+    # Solo HTTPS: niente download in chiaro, né schemi come file:// che leggerebbero dal disco.
+    if parsed.scheme != "https" or not parsed.netloc or not PurePosixPath(parsed.path).name:
+        raise ConfigError(f"{where}.url must be an https:// URL ending with a file name")
+    crs = text("crs")
+    if not _CRS.fullmatch(crs):
+        raise ConfigError(f"{where}.crs must look like 'EPSG:32632', got {crs!r}")
+    bounds = item.get("bounds")
+    if (
+        not isinstance(bounds, list)
+        or len(bounds) != 4
+        or not all(isinstance(v, int | float) and not isinstance(v, bool) for v in bounds)
+        or not (bounds[0] < bounds[2] and bounds[1] < bounds[3])
+    ):
+        raise ConfigError(f"{where}.bounds must be [min_e, min_n, max_e, max_n] with min < max")
+    return SourceConfig(
+        id=source_id,
+        kind=kind,
+        url=url,
+        license=text("license"),
+        attribution=text("attribution"),
+        crs=crs,
+        bounds=(float(bounds[0]), float(bounds[1]), float(bounds[2]), float(bounds[3])),
+    )

@@ -6,8 +6,7 @@ Comandi (docs/data-pipeline.md):
 - `validate`: verifica output e manifest contro gli schemi.
 
 Si usa `argparse` della libreria standard: per pochi comandi non serve una dipendenza.
-In questa fase (M0.3) i comandi esistono ma non contengono ancora logica: verranno
-riempiti in M2 (terreno) e M3 (edifici e strade).
+`fetch` è attivo da M2.2.2 (DEM); `build` e `validate` verranno riempiti in M2.3 e M3.
 """
 
 from __future__ import annotations
@@ -18,11 +17,21 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from palazzolo_pipeline import __version__
-from palazzolo_pipeline.config import ConfigError, load_config
+from palazzolo_pipeline.config import ConfigError, SourceConfig, load_config
+from palazzolo_pipeline.sources.coverage import uncovered_points
+from palazzolo_pipeline.sources.fetch import (
+    Downloader,
+    FetchError,
+    fetch_source,
+    http_download,
+    read_lock,
+    write_lock,
+)
 from palazzolo_pipeline.world import REPO_ROOT, WorldError, load_world
 
 DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "config" / "palazzolo.toml"
 DEFAULT_WORLD = REPO_ROOT / "content" / "world.json"
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
 # Codici di uscita: 0 successo, 1 errore di dati/configurazione, 2 uso errato (argparse),
 # 3 comando non ancora implementato.
@@ -52,19 +61,33 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
-    commands.add_parser("fetch", help="download sources and verify checksums")
+    fetch = commands.add_parser("fetch", help="download sources and verify checksums")
+    fetch.add_argument(
+        "--update-lock",
+        action="store_true",
+        help="accept changed sources and rewrite their checksums in data/manifest.lock.json",
+    )
+    fetch.add_argument(
+        "--data-dir",
+        type=Path,
+        default=DATA_DIR,
+        help="where to put raw files and the lock (default: pipeline/data)",
+    )
     build = commands.add_parser("build", help="generate terrain, buildings and roads")
     build.add_argument("--zone", help="build only this zone (default: all zones)")
     commands.add_parser("validate", help="validate outputs and manifest against the schemas")
     return parser
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """Punto di ingresso. Restituisce il codice di uscita invece di chiamare `sys.exit`."""
+def main(argv: Sequence[str] | None = None, *, download: Downloader = http_download) -> int:
+    """Punto di ingresso. Restituisce il codice di uscita invece di chiamare `sys.exit`.
+
+    `download` si può sostituire nei test: nessun test scarica davvero dalla rete.
+    """
     args = build_parser().parse_args(argv)
 
     try:
-        load_config(args.config)
+        config = load_config(args.config)
         world = load_world(args.world)
         if args.command == "build" and args.zone is not None:
             world.zone(args.zone)  # fallisce subito se la zona non esiste
@@ -72,12 +95,44 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"error: {error}", file=sys.stderr)
         return EXIT_CONFIG_ERROR
 
-    milestone = {"fetch": "M2.2", "build": "M2.3", "validate": "M2.3"}[args.command]
+    if args.command == "fetch":
+        missing = uncovered_points(world.aoi, config.sources)
+        if missing:
+            easting, northing = missing[0]
+            print(
+                f"error: the configured sources do not cover the area of interest "
+                f"(e.g. E {easting:.0f}, N {northing:.0f}, EPSG:32633)",
+                file=sys.stderr,
+            )
+            return EXIT_CONFIG_ERROR
+        return _fetch(config.sources, args.data_dir, args.update_lock, download)
+
+    milestone = {"build": "M2.3", "validate": "M2.3"}[args.command]
     print(
         f"'{args.command}' is not implemented yet (planned in {milestone}, see docs/roadmap.md)",
         file=sys.stderr,
     )
     return EXIT_NOT_IMPLEMENTED
+
+
+def _fetch(
+    sources: tuple[SourceConfig, ...], data_dir: Path, update_lock: bool, download: Downloader
+) -> int:
+    lock_path = data_dir / "manifest.lock.json"
+    lock = read_lock(lock_path)
+    try:
+        for source in sources:
+            path, outcome = fetch_source(
+                source, data_dir / "raw", lock, download=download, update_lock=update_lock
+            )
+            print(f"{source.id}: {outcome} ({path.name})")
+    except FetchError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return EXIT_CONFIG_ERROR
+    finally:
+        # Anche se una fonte fallisce, le voci già fissate dalle precedenti restano nel lock.
+        write_lock(lock_path, lock)
+    return EXIT_OK
 
 
 if __name__ == "__main__":

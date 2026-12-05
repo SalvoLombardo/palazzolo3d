@@ -84,3 +84,14 @@ def lonlat_to_utm33(lon: float, lat: float) -> tuple[float, float]:
     """Da longitudine/latitudine WGS84 (gradi) a (Est, Nord) UTM 33N (metri)."""
     easting, northing = _wgs84_to_utm33().transform(lon, lat, errcheck=True)
     return (float(easting), float(northing))
+
+
+@cache
+def _transformer(source_crs: str, target_crs: str) -> Transformer:
+    return Transformer.from_crs(source_crs, target_crs, always_xy=True)
+
+
+def transform_point(source_crs: str, target_crs: str, x: float, y: float) -> tuple[float, float]:
+    """Converte un punto (x = Est/longitudine, y = Nord/latitudine) tra due sistemi EPSG."""
+    tx, ty = _transformer(source_crs, target_crs).transform(x, y, errcheck=True)
+    return (float(tx), float(ty))

@@ -11,7 +11,52 @@ from palazzolo_pipeline.config import WORKING_CRS, ConfigError, load_config, par
 
 
 def test_the_repository_configuration_is_valid() -> None:
-    assert load_config(DEFAULT_CONFIG).crs == WORKING_CRS
+    config = load_config(DEFAULT_CONFIG)
+    assert config.crs == WORKING_CRS
+    (tinitaly,) = config.sources
+    assert tinitaly.id == "tinitaly-w41010"
+    assert tinitaly.filename == "w41010_s10.zip"
+    assert tinitaly.license == "CC BY 4.0"
+
+
+SOURCE = {
+    "id": "dem-a",
+    "kind": "dem",
+    "url": "https://example.org/a.zip",
+    "license": "CC BY 4.0",
+    "attribution": "Someone",
+    "crs": "EPSG:32632",
+    "bounds": [0, 0, 10, 10],
+}
+
+
+@pytest.mark.parametrize(
+    ("override", "message"),
+    [
+        ({"id": "Tile A"}, "kebab-case slug"),
+        ({"kind": "lidar"}, "kind must be one of"),
+        ({"url": "http://example.org/a.zip"}, "must be an https:// URL"),
+        ({"url": "file:///etc/passwd"}, "must be an https:// URL"),
+        ({"url": "https://example.org/"}, "ending with a file name"),
+        ({"crs": "UTM32"}, "crs must look like"),
+        ({"bounds": [0, 0, 10]}, "bounds must be"),
+        ({"bounds": [10, 0, 0, 10]}, "bounds must be"),
+        ({"bounds": [0, 0, True, 10]}, "bounds must be"),
+        ({"license": ""}, "license must be a non-empty string"),
+    ],
+)
+def test_invalid_sources_are_rejected(override: dict[str, object], message: str) -> None:
+    with pytest.raises(ConfigError, match=message):
+        parse_config({"crs": WORKING_CRS, "sources": [{**SOURCE, **override}]})
+
+
+def test_duplicate_or_malformed_source_lists_are_rejected() -> None:
+    with pytest.raises(ConfigError, match="Duplicate source id"):
+        parse_config({"crs": WORKING_CRS, "sources": [SOURCE, SOURCE]})
+    with pytest.raises(ConfigError, match="must be a list"):
+        parse_config({"crs": WORKING_CRS, "sources": {}})
+    with pytest.raises(ConfigError, match=r"sources\[0\] must be a table"):
+        parse_config({"crs": WORKING_CRS, "sources": ["x"]})
 
 
 @pytest.mark.parametrize(

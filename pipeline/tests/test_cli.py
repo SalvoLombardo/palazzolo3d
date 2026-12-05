@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -40,7 +42,7 @@ def test_build_accepts_an_optional_zone() -> None:
     assert args.zone == "piazza-san-paolo"
 
 
-@pytest.mark.parametrize("command", ["fetch", "build", "validate"])
+@pytest.mark.parametrize("command", ["build", "validate"])
 def test_commands_exist_but_are_not_implemented_yet(
     command: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -67,3 +69,61 @@ def test_an_invalid_world_file_stops_every_command(
     world.write_text('{"crs": "EPSG:4326"}', encoding="utf-8")
     assert main(["--world", str(world), "fetch"]) == EXIT_CONFIG_ERROR
     assert "does not match schemas/world.schema.json" in capsys.readouterr().err
+
+
+def _fake_download(url: str) -> Iterator[bytes]:
+    yield f"content of {url}".encode()
+
+
+def test_fetch_downloads_the_configured_sources_and_writes_the_lock(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["fetch", "--data-dir", str(tmp_path)], download=_fake_download) == 0
+    assert "tinitaly-w41010: locked (w41010_s10.zip)" in capsys.readouterr().out
+    assert (tmp_path / "raw" / "w41010_s10.zip").exists()
+    lock = json.loads((tmp_path / "manifest.lock.json").read_text())
+    assert set(lock["sources"]) == {"tinitaly-w41010"}
+
+    # Seconda esecuzione: il file c'è ed è quello fissato, niente da scaricare.
+    def no_download(url: str) -> Iterator[bytes]:
+        raise AssertionError(f"unexpected download of {url}")
+
+    assert main(["fetch", "--data-dir", str(tmp_path)], download=no_download) == 0
+    assert "up to date" in capsys.readouterr().out
+
+
+def test_fetch_stops_when_a_source_has_changed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["fetch", "--data-dir", str(tmp_path)], download=_fake_download) == 0
+    (tmp_path / "raw" / "w41010_s10.zip").unlink()
+
+    def changed(url: str) -> Iterator[bytes]:
+        yield b"a different file"
+
+    assert main(["fetch", "--data-dir", str(tmp_path)], download=changed) == EXIT_CONFIG_ERROR
+    assert "checksum mismatch" in capsys.readouterr().err
+    assert main(["fetch", "--data-dir", str(tmp_path), "--update-lock"], download=changed) == 0
+    assert "lock updated" in capsys.readouterr().out
+
+
+def test_fetch_refuses_sources_that_miss_the_area_of_interest(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = tmp_path / "palazzolo.toml"
+    config.write_text(
+        """crs = "EPSG:32633"
+[[sources]]
+id = "elsewhere"
+kind = "dem"
+url = "https://example.org/tile.zip"
+license = "CC BY 4.0"
+attribution = "Someone"
+crs = "EPSG:32632"
+bounds = [0, 0, 1000, 1000]
+""",
+        encoding="utf-8",
+    )
+    args = ["--config", str(config), "fetch", "--data-dir", str(tmp_path)]
+    assert main(args, download=_fake_download) == EXIT_CONFIG_ERROR
+    assert "do not cover the area of interest" in capsys.readouterr().err
