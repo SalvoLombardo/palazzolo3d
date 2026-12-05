@@ -34,3 +34,12 @@ export {
   testScene,
   type TestSceneOptions,
 } from './world/testScene.ts';
+export {
+  azimuthToDirection,
+  azimuthToYaw,
+  sceneToUtm,
+  utmToScene,
+  type SceneOrigin,
+  type UtmPoint,
+  type Vector3Tuple,
+} from './geo/coordinates.ts';
