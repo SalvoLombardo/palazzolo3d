@@ -1,4 +1,5 @@
 {
+  "$schema": "../schemas/world.schema.json",
   "crs": "EPSG:32633",
   "origin": {
     "easting": 491489,
@@ -10,5 +11,43 @@
       "lon": 14.9042656,
       "lat": 37.0617953
     }
-  }
+  },
+  "aoi": {
+    "minEasting": 490430,
+    "minNorthing": 4101090,
+    "maxEasting": 492090,
+    "maxNorthing": 4102630
+  },
+  "zones": [
+    {
+      "id": "piazza-del-popolo",
+      "name": "Piazza del Popolo",
+      "bounds": {
+        "minEasting": 491380,
+        "minNorthing": 4101590,
+        "maxEasting": 491590,
+        "maxNorthing": 4101810
+      }
+    },
+    {
+      "id": "corso-vittorio-emanuele",
+      "name": "Corso Vittorio Emanuele",
+      "bounds": {
+        "minEasting": 490930,
+        "minNorthing": 4101600,
+        "maxEasting": 491380,
+        "maxNorthing": 4101760
+      }
+    },
+    {
+      "id": "piazza-san-paolo",
+      "name": "Piazza San Paolo",
+      "bounds": {
+        "minEasting": 491260,
+        "minNorthing": 4101970,
+        "maxEasting": 491440,
+        "maxNorthing": 4102130
+      }
+    }
+  ]
 }
