@@ -488,6 +488,7 @@ name = "palazzolo-pipeline"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "certifi" },
     { name = "jsonschema" },
     { name = "pyproj" },
 ]
@@ -504,6 +505,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "certifi", specifier = "==2026.11.20" },
     { name = "jsonschema", specifier = "==4.26.0" },
     { name = "pyproj", specifier = "==3.8.0" },
 ]
