@@ -1,0 +1,28 @@
+{
+  "description": "Shared test vectors for the UTM 33N -> scene conversion (ADR-0003). Read by pipeline/tests/test_geo.py and src/engine/geo/coordinates.test.ts: both implementations must give the same results.",
+  "origin": { "easting": 491489, "northing": 4101732, "elevation": 670 },
+  "utmToScene": [
+    { "name": "origin", "utm": [491489, 4101732, 670], "scene": [0, 0, 0] },
+    { "name": "100 m north", "utm": [491489, 4101832, 670], "scene": [0, 0, -100] },
+    { "name": "100 m south", "utm": [491489, 4101632, 670], "scene": [0, 0, 100] },
+    { "name": "50 m east", "utm": [491539, 4101732, 670], "scene": [50, 0, 0] },
+    { "name": "30 m higher", "utm": [491489, 4101732, 700], "scene": [0, 30, 0] },
+    {
+      "name": "north-west and lower, fractional",
+      "utm": [491234.25, 4102000.5, 612.75],
+      "scene": [-254.75, -57.25, -268.5]
+    }
+  ],
+  "azimuth": [
+    { "azimuthDeg": 0, "yawRad": 0, "direction": [0, 0, -1] },
+    { "azimuthDeg": 90, "yawRad": -1.5707963267948966, "direction": [1, 0, 0] },
+    { "azimuthDeg": 180, "yawRad": 3.141592653589793, "direction": [0, 0, 1] },
+    { "azimuthDeg": 270, "yawRad": 1.5707963267948966, "direction": [-1, 0, 0] },
+    { "azimuthDeg": -90, "yawRad": 1.5707963267948966, "direction": [-1, 0, 0] },
+    {
+      "azimuthDeg": 405,
+      "yawRad": -0.7853981633974483,
+      "direction": [0.7071067811865476, 0, -0.7071067811865476]
+    }
+  ]
+}
