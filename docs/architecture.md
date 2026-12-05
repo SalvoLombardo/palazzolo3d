@@ -169,7 +169,7 @@ Il motore definisce **i propri tipi di input** (es. `EngineWorldDescriptor`); è
 | `world/layers` | Terreno, edifici, strade, monumenti, arredi: ogni layer sa costruirsi da un descrittore e distruggersi | [mesh](glossary-3d.md#mesh-geometria-materiale), [instancing](glossary-3d.md#instancing) |
 | `procedural/` | Genera segnaposto low-poly da parametri (chiesa barocca, campanile, fontana) | [geometria](glossary-3d.md#mesh-geometria-materiale) |
 | `picking/` | Raycasting dal puntatore; mappa oggetto → id di POI | [raycasting](glossary-3d.md#raycasting) |
-| `geo/` | `utmToScene`, `sceneToUtm`, `azimuthToRotationY` — funzioni pure | [sistema di coordinate](glossary-3d.md#sistema-di-coordinate) |
+| `geo/` | `utmToScene`, `sceneToUtm`, `azimuthToYaw`, `azimuthToDirection` — funzioni pure, stessi vettori di test della pipeline Python (M2.1) | [sistema di coordinate](glossary-3d.md#sistema-di-coordinate) |
 | `debug/` | Pannello di debug proprio ([ADR-0009](adr/0009-pannello-di-debug.md)): FPS, durata del frame, draw call, triangoli, memoria GPU, modelli in cache, inquadratura, rendering continuo. `loadDebugPanel` lo carica con un import dinamico solo con `?debug`; lo script di budget verifica che resti nel suo chunk | [draw call](glossary-3d.md#draw-call), [render loop](glossary-3d.md#render-loop) |
 
 ### 5.2 Ciclo di vita

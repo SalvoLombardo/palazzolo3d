@@ -38,6 +38,13 @@ Palazzolo Acreide (≈ 14,90° E) cade nel **fuso UTM 33** (12°–18° E).
 - **Unità**: 1 unità di scena = **1 metro**. Gli angoli di orientamento nei contenuti sono in gradi, **azimut geografico** (0° = Nord, senso orario), convertiti nel motore.
 - **Unico punto di verità per la conversione**: in TypeScript `src/engine/geo/` (funzioni pure, testate) e in Python `pipeline/palazzolo_pipeline/geo.py` (stessa convenzione, testata con gli **stessi vettori di test** in un file JSON condiviso `tests/fixtures/geo-vectors.json`).
 
+### Valori fissati (M2.1, 2026-12-05)
+
+- **Origine**: Est **491 489 m**, Nord **4 101 732 m** (EPSG:32633). È il centro del riquadro (*bounding box*) dell'area OSM di Piazza del Popolo (`way/295517051`, lon 14,9042656°, lat 37,0617953°), convertito con pyproj e arrotondato al metro. Il punto OSM è registrato in `content/world.json`; un test ricalcola la conversione e fallisce se file e punto non coincidono.
+- **Quota di riferimento**: **670 m s.l.m.**, la quota ufficiale del comune. È una costante convenzionale, non la quota del suolo in piazza: serve solo a tenere piccoli i valori di `y`. Il terreno (M2.2–M2.4) avrà quindi in piazza una `y` vicina a zero ma non necessariamente nulla. Non dipendere dal DEM evita di spostare l'intera scena quando cambia la fonte del terreno.
+- **Azimut → rotazione**: `rotation.y = −azimut` (in radianti), normalizzata in (−π, π]. Un oggetto che a rotazione zero guarda verso −Z (Nord) viene così orientato verso l'azimut. Le direzioni orizzontali seguono `(sin a, 0, −cos a)`.
+- **Vettori condivisi**: `tests/fixtures/geo-vectors.json`, letti sia da `pipeline/tests/test_geo.py` sia da `src/engine/geo/coordinates.test.ts`.
+
 ## Conseguenze
 
 - Il client non contiene librerie di proiezione (nessun `proj4` nel bundle): converte solo da UTM a locale con sottrazioni. Per posizionare un POI dato in lat/lon, la conversione avviene in **build** (pipeline o script di validazione dei contenuti).

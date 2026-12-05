@@ -6,6 +6,11 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 
 ## [Unreleased]
 
+### Aggiunto
+
+- Sistema di coordinate (M2.1, ADR-0003): origine della scena in `content/world.json` (centro di Piazza del Popolo da OSM, UTM 33N arrotondato al metro, quota di riferimento 670 m); conversioni UTM ↔ scena e azimut → rotazione in TypeScript (`src/engine/geo/`) e in Python (`pipeline/palazzolo_pipeline/geo.py`, con WGS84 → UTM tramite pyproj), verificate con gli stessi vettori di test (`tests/fixtures/geo-vectors.json`) e con test di proprietà (hypothesis).
+- Dipendenze della pipeline: `pyproj` 3.8.0 (MIT) e, per i test, `hypothesis` 6.170.28 (MPL-2.0).
+
 ## [0.2.0] - 2026-12-05
 
 Milestone M1 — Motore: motore 3D, pagina Esplora con scena di prova, navigazione da mouse, touch e tastiera, caricamento di modelli compressi, pannello di debug, caricamento accessibile e versione testuale.
