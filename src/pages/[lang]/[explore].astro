@@ -95,7 +95,9 @@ const t = useTranslations(locale);
       </ol>
     </div>
     <p class="viewer-message" data-viewer-message="unsupported" hidden>
-      {t('explore.unsupported')} <a href="#explore-text">{t('explore.textVersionLink')}</a> ·
+      {t('explore.unsupported')} <a href="#explore-text">{t('explore.textVersionLink')}</a>
+      {/* Spazi espliciti: Astro elimina quello tra un testo e un a capo seguito da un tag. */}
+      {' · '}
       <a href={localePath(locale, 'home')}>{t('explore.backHome')}</a>
     </p>
     <p class="viewer-message" data-viewer-message="error" hidden>

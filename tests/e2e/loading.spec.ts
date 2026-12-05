@@ -99,6 +99,9 @@ test.describe('without WebGL2', () => {
     // Il riquadro della scena si riduce al messaggio: nessun rettangolo vuoto sopra il testo.
     await expect(page.locator('[data-viewer-scene]')).toBeHidden();
     expect((await viewer(page).boundingBox())?.height).toBeLessThan(200);
+    // Senza scena le istruzioni per muoversi non servono; i due link restano separati.
+    await expect(page.locator('#explore-hint')).toBeHidden();
+    await expect(message).toContainText('Leggi la versione testuale · Torna alla home');
 
     await message.getByRole('link', { name: 'Leggi la versione testuale' }).click();
     await expect(page.getByRole('heading', { name: 'Versione testuale' })).toBeInViewport();

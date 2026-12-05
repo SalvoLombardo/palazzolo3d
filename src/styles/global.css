@@ -309,6 +309,11 @@ kbd {
   position: static;
 }
 
+/* Le istruzioni per muoversi nella scena non servono se la scena non c'è. */
+.viewer:is([data-state='unsupported'], [data-state='error']) + .viewer-help {
+  display: none;
+}
+
 .text-version {
   max-width: 70ch;
 }
