@@ -23,10 +23,18 @@ export const it = {
   'explore.canvasLabel':
     'Scena 3D di prova: un piano chiaro con un blocco, una colonna, una cupola, un pilastro in conci di pietra e un cono rosso che indica il nord, sotto un cielo azzurro.',
   'explore.loading': 'Caricamento della scena 3D…',
+  'explore.loadingEngine': 'Passo 1 di 2: download del motore 3D',
+  'explore.loadingScene': 'Passo 2 di 2: avvio della scena e caricamento dei modelli',
+  'explore.ready': 'La scena 3D è pronta.',
   'explore.unsupported':
     'Questo browser non può mostrare la scena 3D (serve WebGL2). Puoi comunque leggere i contenuti del sito.',
   'explore.error': 'Non è stato possibile avviare la scena 3D. Prova a ricaricare la pagina.',
   'explore.noscript': 'La scena 3D richiede JavaScript.',
+  'explore.textVersionLink': 'Leggi la versione testuale',
+  'explore.textVersion': 'Versione testuale',
+  'explore.textVersionIntro': 'Ciò che mostra la scena 3D, senza bisogno della grafica.',
+  'explore.textVersionPlaces':
+    'Le schede dei luoghi, leggibili anche senza 3D, arriveranno con i prossimi aggiornamenti del sito.',
   'explore.backHome': 'Torna alla home',
   'explore.views': 'Inquadrature',
   'explore.view.overview': 'Vista d’insieme',

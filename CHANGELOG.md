@@ -36,6 +36,8 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 - Modello di prova `public/models/test-pillar.glb` (pilastro in conci di calcare, 13 KB) generato in modo deterministico da `scripts/build-test-model.ts` con KTX-Software in Docker (`tools/ktx/`) e glTF Transform; mostrato nella scena di prova.
 - E2e del caricamento compresso e della CSP del decoder, test di memoria (10 cicli carica/scarica tornano ai contatori iniziali), progetto `e2e-webkit` in CI per il motore di Safari.
 - Pannello di debug con `?debug` (ADR-0009): FPS, durata del frame, draw call, triangoli, geometrie e texture in memoria GPU, modelli in cache, inquadratura, opzione di rendering continuo; scritto senza dipendenze e senza HTML come stringa, scaricato solo con `?debug`. Lo script di budget verifica che il suo codice resti nel proprio chunk (regola `isolatedModules`).
+- Schermata di caricamento accessibile nella pagina Esplora: barra di progresso nativa con i passi (download del motore, avvio della scena), annunciati con la scena pronta e gli errori da una regione `role="status"`.
+- Versione testuale della pagina Esplora, raggiungibile in un clic da un link in cima e da ogni messaggio (senza WebGL2, senza JavaScript, dopo un errore); senza scena il riquadro si riduce al messaggio. E2e con caricamento trattenuto, WebGL2 assente e JavaScript disattivato; test visivi di caricamento e fallback.
 - Dipendenze di sviluppo `@gltf-transform/core` e `@gltf-transform/extensions` 4.5.1, `meshoptimizer` 1.3.0 (MIT) per comporre i GLB.
 - Dipendenza `three` 0.187.0 (MIT), con i tipi `@types/three` in sviluppo.
 - `README.md`, `CLAUDE.md`, configurazione minima del repository (`.gitignore`, `.editorconfig`, `.gitattributes`).

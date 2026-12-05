@@ -6,8 +6,9 @@
  * genera solo le coppie valide (it + esplora, en + explore), prese da `ROUTES`: non
  * esisteranno mai `/it/explore/` o `/en/esplora/`.
  *
- * L'HTML contiene già tutto il testo (titolo, descrizione della scena, messaggi): il
- * JavaScript si limita a mostrare il messaggio giusto e ad avviare il motore. Lo script
+ * L'HTML contiene già tutto il testo (titolo, descrizione della scena, messaggi, passi del
+ * caricamento, versione testuale): il JavaScript si limita a mostrare il messaggio giusto,
+ * ad annunciarlo e ad avviare il motore. Lo script
  * è un modulo esterno (mai inline: CSP `script-src 'self'`) e scarica il motore 3D con un
  * import dinamico, solo su questa pagina.
  */
@@ -41,6 +42,15 @@ const t = useTranslations(locale);
 >
   <h1>{t('explore.title')}</h1>
   <p class="notice">{t('explore.status')}</p>
+  {/*
+   * Scelta dell'utente (docs/accessibility.md): la versione testuale è raggiungibile in un
+   * clic anche quando la scena 3D funziona.
+   */}
+  <p>
+    <a class="text-version-link" href="#explore-text">
+      {t('explore.textVersionLink')}
+    </a>
+  </p>
   <div class="viewer" data-viewer>
     {/*
      * Il contenitore della scena è un elemento interattivo da tastiera (M1.5): riceve il
@@ -62,17 +72,55 @@ const t = useTranslations(locale);
     >
       <canvas class="viewer-canvas" data-viewer-canvas></canvas>
     </div>
-    <p class="viewer-message" data-viewer-message="loading" hidden>
-      {t('explore.loading')}
-    </p>
+    {/*
+     * Regione di stato (M1.8): i lettori di schermo leggono ogni testo che lo script ci
+     * scrive (passo del caricamento, scena pronta, errore) senza spostare il focus.
+     * `role="status"` è una regione "polite": aspetta che l'utente finisca ciò che sta
+     * ascoltando. Esiste vuota fin dall'inizio, perché molti lettori di schermo annunciano
+     * solo i cambiamenti di una regione già presente, non una regione appena comparsa.
+     * Il testo di "pronta" è in un attributo: non serve un elemento visibile.
+     */}
+    <p
+      class="visually-hidden"
+      role="status"
+      data-viewer-status
+      data-ready-text={t('explore.ready')}
+    ></p>
+    {/*
+     * Schermata di caricamento: un `<progress>` nativo (ruolo e valore già esposti alle
+     * tecnologie assistive) e l'elenco dei passi, con il passo in corso marcato da
+     * `aria-current="step"`. Nessuna animazione: niente da adattare a
+     * `prefers-reduced-motion`. Le chiavi dei passi corrispondono a `LOADING_STEPS`
+     * (app/explore/session.ts).
+     */}
+    <div class="viewer-message viewer-loading" data-viewer-message="loading" hidden>
+      <p class="viewer-loading-title" id="explore-loading-title">
+        {t('explore.loading')}
+      </p>
+      <progress
+        max="2"
+        value="0"
+        aria-labelledby="explore-loading-title"
+        data-loading-progress
+      ></progress>
+      <ol class="viewer-loading-steps">
+        <li data-loading-step="engine">{t('explore.loadingEngine')}</li>
+        <li data-loading-step="scene">{t('explore.loadingScene')}</li>
+      </ol>
+    </div>
     <p class="viewer-message" data-viewer-message="unsupported" hidden>
-      {t('explore.unsupported')} <a href={localePath(locale, 'home')}>{t('explore.backHome')}</a>
+      {t('explore.unsupported')} <a href="#explore-text">{t('explore.textVersionLink')}</a>
+      {/* Spazi espliciti: Astro elimina quello tra un testo e un a capo seguito da un tag. */}
+      {' · '}
+      <a href={localePath(locale, 'home')}>{t('explore.backHome')}</a>
     </p>
     <p class="viewer-message" data-viewer-message="error" hidden>
-      {t('explore.error')}
+      {t('explore.error')} <a href="#explore-text">{t('explore.textVersionLink')}</a>
     </p>
     <noscript>
-      <p class="viewer-message">{t('explore.noscript')}</p>
+      <p class="viewer-message">
+        {t('explore.noscript')} <a href="#explore-text">{t('explore.textVersionLink')}</a>
+      </p>
     </noscript>
     {/*
      * Pulsanti veri (focus, ruolo, nome) per saltare tra le inquadrature: funzionano anche
@@ -94,6 +142,22 @@ const t = useTranslations(locale);
   <p class="viewer-help" id="explore-hint">
     {t('explore.hint')}
   </p>
+
+  {/*
+   * Versione testuale (M1.8): ciò che la scena mostra, sempre presente nell'HTML, quindi
+   * leggibile senza WebGL2, senza JavaScript e dai motori di ricerca. Nessun vicolo cieco:
+   * ogni messaggio di errore porta qui. Le schede dei luoghi si aggiungeranno con i dati
+   * (M4.2) e le pagine non-3D (M6.3).
+   */}
+  <section class="text-version" id="explore-text" aria-labelledby="explore-text-title">
+    <h2 id="explore-text-title">{t('explore.textVersion')}</h2>
+    <p>{t('explore.textVersionIntro')}</p>
+    <p>{t('explore.canvasLabel')}</p>
+    <p>{t('explore.textVersionPlaces')}</p>
+    <p>
+      <a href={localePath(locale, 'home')}>{t('explore.backHome')}</a>
+    </p>
+  </section>
 
   {/*
    * Finestra di aiuto: `<dialog>` nativo aperto come modale (vedi app/explore/help.ts).

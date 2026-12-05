@@ -1,6 +1,7 @@
 import { setupHelpDialog } from './help.ts';
 import { parseExploreOptions } from './options.ts';
-import { ExploreSession, type ExploreState } from './session.ts';
+import { ExploreSession } from './session.ts';
+import { createStatusView } from './status.ts';
 import { supportsWebGL2 } from './webgl.ts';
 
 /**
@@ -14,7 +15,8 @@ import { supportsWebGL2 } from './webgl.ts';
  * Collega la sessione al DOM:
  * - la finestra di aiuto con i comandi (`help.ts`), attiva per tutta la vita della pagina:
  *   i suoi listener spariscono con la pagina stessa, non serve un `dispose`;
- * - `data-state` sul contenitore e i messaggi corrispondenti (gli altri restano `hidden`);
+ * - `data-state` sul contenitore, il messaggio corrispondente e i passi del caricamento,
+ *   annunciati ai lettori di schermo (`status.ts`);
  * - chiusura su `pagehide` e riapertura su `pageshow` se la pagina torna dalla cache
  *   avanti/indietro del browser (bfcache): una pagina in cache non deve tenere occupata
  *   la GPU.
@@ -39,14 +41,7 @@ function boot(): void {
 
   const options = parseExploreOptions(window.location.search);
 
-  const setState = (state: ExploreState): void => {
-    container.dataset.state = state;
-    // La scena entra nell'ordine di tabulazione solo quando risponde ai tasti.
-    keyboardTarget.tabIndex = state === 'ready' ? 0 : -1;
-    for (const message of container.querySelectorAll<HTMLElement>('[data-viewer-message]')) {
-      message.hidden = message.dataset.viewerMessage !== state;
-    }
-  };
+  const status = createStatusView({ container, keyboardTarget });
 
   let session: ExploreSession | undefined;
   const open = (): void => {
@@ -62,7 +57,8 @@ function boot(): void {
           options,
         );
       },
-      setState,
+      setState: status.setState,
+      reportProgress: status.setStep,
       reportError: (error) => {
         console.error('Unable to start the 3D viewer', error);
       },

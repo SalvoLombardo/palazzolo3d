@@ -3,12 +3,23 @@ import type { Viewer } from './viewer.ts';
 /** Stato visibile della pagina Esplora (attributo `data-state` del contenitore). */
 export type ExploreState = 'loading' | 'ready' | 'unsupported' | 'error';
 
+/**
+ * Passi del caricamento mostrati e annunciati (M1.8). Sono le due attese reali che la
+ * sessione osserva: il download del viewer (con Three.js, il grosso dei byte) e l'avvio del
+ * motore con il caricamento dei modelli. Il browser non dà la percentuale di un `import()`,
+ * quindi il progresso è per passi, non per byte: niente barre che fingono precisione.
+ */
+export const LOADING_STEPS = ['engine', 'scene'] as const;
+export type LoadingStep = (typeof LOADING_STEPS)[number];
+
 export interface ExploreSessionOptions {
   /** Il browser può disegnare la scena? (WebGL2, vedi `webgl.ts`) */
   readonly isSupported: () => boolean;
   /** Scarica il viewer (import dinamico) e lo crea. */
   readonly loadViewer: () => Promise<Viewer>;
   readonly setState: (state: ExploreState) => void;
+  /** Chiamata all'inizio di ogni passo del caricamento, sempre dopo `setState('loading')`. */
+  readonly reportProgress: (step: LoadingStep) => void;
   readonly reportError: (error: unknown) => void;
 }
 
@@ -38,6 +49,7 @@ export class ExploreSession {
       return;
     }
     this.options.setState('loading');
+    this.options.reportProgress('engine');
     try {
       const viewer = await this.options.loadViewer();
       if (this.isClosed()) {
@@ -45,6 +57,7 @@ export class ExploreSession {
         return;
       }
       this.viewer = viewer;
+      this.options.reportProgress('scene');
       await viewer.ready;
       if (!this.isClosed()) this.options.setState('ready');
     } catch (error) {

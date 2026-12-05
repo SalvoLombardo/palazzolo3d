@@ -229,12 +229,13 @@ sequenceDiagram
   end
 ```
 
-Se WebGL2 non è disponibile (o l'utente lo preferisce), la pagina mostra direttamente l'elenco dei luoghi con link alle pagine non-3D: nessun vicolo cieco.
+Se WebGL2 non è disponibile (o l'utente lo preferisce), la pagina porta alla versione testuale: nessun vicolo cieco. Oggi (M1.8) contiene la descrizione della scena e il link alla home; con i dati dei luoghi (M4.2) e le pagine non-3D (M6.3) conterrà l'elenco dei luoghi con i link alle loro pagine.
 
 Implementazione attuale (M1.3), in `src/app/explore/`:
 
 - `boot.ts` è l'unico JavaScript iniziale della pagina (≈ 1,5 KiB gzip) e non importa nulla del motore; controlla WebGL2 (`webgl.ts`, con un canvas temporaneo il cui contesto viene subito rilasciato) e solo allora scarica `viewer.ts` con un import dinamico: Three.js arriva in quel chunk separato;
-- `session.ts` gestisce il ciclo di vita della vista e le gare (pagina chiusa durante il download o l'avvio: il viewer arrivato in ritardo viene liberato, niente stato "pronto");
+- `session.ts` gestisce il ciclo di vita della vista e le gare (pagina chiusa durante il download o l'avvio: il viewer arrivato in ritardo viene liberato, niente stato "pronto"); segnala i due passi del caricamento (`engine`: download del viewer; `scene`: avvio del motore e modelli). Il progresso è per passi, non per byte: il browser non dà la percentuale di un `import()`;
+- `status.ts` mostra stato e passo (`<progress>` nativo, `aria-current="step"`) e copia lo stesso testo nella regione `role="status"`, letta dai lettori di schermo (M1.8);
 - lo stato è esposto come `data-state` (`loading`, `ready`, `unsupported`, `error`) sul contenitore, che mostra il messaggio corrispondente già presente nell'HTML (testi tradotti nella pagina, mai costruiti in JavaScript);
 - su `pagehide` il motore viene liberato; su `pageshow` da bfcache viene ricreato;
 - la scena è per ora quella di prova (`world/testScene`); il manifest del mondo arriverà da M2.
