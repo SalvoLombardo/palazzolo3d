@@ -32,6 +32,13 @@ Luoghi, punti di interesse (POI), testi, traduzioni e riferimenti ai modelli 3D 
   - Markdown limitato: **niente HTML grezzo** (rifiutato in build), link esterni marcati e con `rel="noopener noreferrer"`.
 - La CI fallisce se: un file non rispetta lo schema; manca una traduzione obbligatoria; un riferimento (POI → luogo, luogo → zona) non esiste; un'immagine non ha testo alternativo.
 
+### Attuazione (M2.2.1, 2026-12-05)
+
+- Il primo schema è `src/content/schema/world.ts` (`WorldSchema`). Zod si importa da **`astro/zod`**, la copia di Zod 4 che Astro usa per le content collections: nessuna dipendenza in più e la stessa versione ovunque.
+- `npm run schema:export` (`scripts/export-schemas.ts`) scrive `schemas/world.schema.json` con `z.toJSONSchema(…, { io: 'input' })`. Un test Vitest fallisce se il file versionato non è aggiornato.
+- La pipeline lo usa con **jsonschema** (Draft 2020-12) in `pipeline/palazzolo_pipeline/world.py`.
+- **Limite del JSON Schema**: i `refine` di Zod (per esempio min < max di un rettangolo) e le regole tra più campi (zone dentro l'area, zone senza sovrapposizioni, identificativi unici) non vengono esportati. Sono scritti in entrambi i linguaggi (`worldRuleViolations` in TS, `rule_violations` in Python), con gli stessi messaggi e con casi di test condivisi (`tests/fixtures/world-rule-cases.json`).
+
 ## Conseguenze
 
 - Il motore riceve solo **oggetti già validati e tipizzati** (`WorldManifest`), mai file grezzi.

@@ -1,0 +1,122 @@
+{
+  "description": "Cross-field rules of content/world.json that JSON Schema cannot express. Each case replaces the given top-level keys of the real content/world.json; the result must be rejected with a message containing `error`. Read by src/content/schema/world.test.ts and pipeline/tests/test_world.py.",
+  "cases": [
+    {
+      "name": "origin outside the aoi",
+      "override": {
+        "aoi": { "minEasting": 0, "minNorthing": 0, "maxEasting": 10, "maxNorthing": 10 },
+        "zones": [
+          {
+            "id": "a",
+            "name": "A",
+            "bounds": { "minEasting": 1, "minNorthing": 1, "maxEasting": 2, "maxNorthing": 2 }
+          }
+        ]
+      },
+      "error": "origin must lie inside aoi"
+    },
+    {
+      "name": "zone outside the aoi",
+      "override": {
+        "zones": [
+          {
+            "id": "far",
+            "name": "Far",
+            "bounds": {
+              "minEasting": 500000,
+              "minNorthing": 4101100,
+              "maxEasting": 500100,
+              "maxNorthing": 4101200
+            }
+          }
+        ]
+      },
+      "error": "\"far\" must lie inside aoi"
+    },
+    {
+      "name": "duplicate zone ids",
+      "override": {
+        "zones": [
+          {
+            "id": "same",
+            "name": "One",
+            "bounds": {
+              "minEasting": 491000,
+              "minNorthing": 4101100,
+              "maxEasting": 491100,
+              "maxNorthing": 4101200
+            }
+          },
+          {
+            "id": "same",
+            "name": "Two",
+            "bounds": {
+              "minEasting": 491200,
+              "minNorthing": 4101100,
+              "maxEasting": 491300,
+              "maxNorthing": 4101200
+            }
+          }
+        ]
+      },
+      "error": "duplicate id \"same\""
+    },
+    {
+      "name": "overlapping zones",
+      "override": {
+        "zones": [
+          {
+            "id": "west",
+            "name": "West",
+            "bounds": {
+              "minEasting": 491000,
+              "minNorthing": 4101100,
+              "maxEasting": 491150,
+              "maxNorthing": 4101200
+            }
+          },
+          {
+            "id": "east",
+            "name": "East",
+            "bounds": {
+              "minEasting": 491100,
+              "minNorthing": 4101100,
+              "maxEasting": 491300,
+              "maxNorthing": 4101200
+            }
+          }
+        ]
+      },
+      "error": "zones \"west\" and \"east\" overlap"
+    }
+  ],
+  "valid": [
+    {
+      "name": "zones sharing an edge",
+      "override": {
+        "zones": [
+          {
+            "id": "west",
+            "name": "West",
+            "bounds": {
+              "minEasting": 491000,
+              "minNorthing": 4101100,
+              "maxEasting": 491100,
+              "maxNorthing": 4101200
+            }
+          },
+          {
+            "id": "east",
+            "name": "East",
+            "bounds": {
+              "minEasting": 491100,
+              "minNorthing": 4101100,
+              "maxEasting": 491300,
+              "maxNorthing": 4101200
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

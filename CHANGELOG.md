@@ -9,7 +9,9 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 ### Aggiunto
 
 - Sistema di coordinate (M2.1, ADR-0003): origine della scena in `content/world.json` (centro di Piazza del Popolo da OSM, UTM 33N arrotondato al metro, quota di riferimento 670 m); conversioni UTM ↔ scena e azimut → rotazione in TypeScript (`src/engine/geo/`) e in Python (`pipeline/palazzolo_pipeline/geo.py`, con WGS84 → UTM tramite pyproj), verificate con gli stessi vettori di test (`tests/fixtures/geo-vectors.json`) e con test di proprietà (hypothesis).
-- Dipendenze della pipeline: `pyproj` 3.8.0 (MIT) e, per i test, `hypothesis` 6.170.28 (MPL-2.0).
+- Area di interesse e zone (M2.2.1) in `content/world.json`: Piazza del Popolo, Corso Vittorio Emanuele, Piazza San Paolo, rettangoli UTM ricavati dai riquadri OSM; primo schema Zod (`src/content/schema/world.ts`, da `astro/zod`), `npm run schema:export` verso `schemas/world.schema.json`, usato dalla pipeline con jsonschema; regole tra più campi nei due linguaggi con casi di test condivisi.
+- Comando `palazzolo-pipeline fetch` (M2.2.2): scarica le fonti dichiarate in `pipeline/config/palazzolo.toml` (per ora il riquadro TINITALY 1.1 `w41010`, CC BY 4.0) con sha256 fissati in `pipeline/data/manifest.lock.json`; si ferma se una fonte cambia (`--update-lock` per accettarla), non lascia file parziali e verifica che le fonti coprano l'area di interesse.
+- Dipendenze della pipeline: `pyproj` 3.8.0 (MIT), `jsonschema` 4.26.0 (MIT), `certifi` (MPL-2.0) e, per i test, `hypothesis` 6.170.28 (MPL-2.0) e `types-jsonschema`.
 
 ## [0.2.0] - 2026-12-05
 

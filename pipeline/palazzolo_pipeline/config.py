@@ -10,12 +10,16 @@ from __future__ import annotations
 import re
 import tomllib
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from urllib.parse import urlparse
 
 # Sistema di riferimento di lavoro: WGS 84 / UTM fuso 33N (ADR-0003).
 WORKING_CRS = "EPSG:32633"
 
-_ZONE_ID = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+_SOURCE_ID = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+_CRS = re.compile(r"^EPSG:\d+$")
+_SOURCE_KINDS = frozenset({"dem"})
 
 
 class ConfigError(ValueError):
@@ -23,26 +27,34 @@ class ConfigError(ValueError):
 
 
 @dataclass(frozen=True, slots=True)
-class ZoneConfig:
-    """Una zona del mondo (vedi docs/architecture.md §6), identificata da uno slug."""
+class SourceConfig:
+    """Un file da scaricare (per ora i riquadri del DEM), con licenza e copertura."""
 
     id: str
+    kind: str
+    url: str
+    license: str
+    attribution: str
+    #: Sistema di riferimento del file e sua copertura (min Est, min Nord, max Est, max Nord):
+    #: permettono di verificare che l'area di interesse sia coperta senza scaricare nulla.
+    crs: str
+    bounds: tuple[float, float, float, float]
+
+    @property
+    def filename(self) -> str:
+        return PurePosixPath(urlparse(self.url).path).name
 
 
 @dataclass(frozen=True, slots=True)
 class PipelineConfig:
-    """Configurazione completa e già convalidata."""
+    """Parametri di elaborazione, già convalidati.
+
+    Le zone e l'area di interesse non stanno qui ma in `content/world.json` (M2.2.1): sono
+    dati del mondo, condivisi con il sito; qui restano fonti e parametri della pipeline.
+    """
 
     crs: str
-    zones: tuple[ZoneConfig, ...]
-
-    def zone(self, zone_id: str) -> ZoneConfig:
-        """Restituisce la zona richiesta o solleva `ConfigError` se non esiste."""
-        for zone in self.zones:
-            if zone.id == zone_id:
-                return zone
-        known = ", ".join(z.id for z in self.zones)
-        raise ConfigError(f"Unknown zone '{zone_id}'. Known zones: {known}")
+    sources: tuple[SourceConfig, ...]
 
 
 def load_config(path: Path) -> PipelineConfig:
@@ -65,19 +77,56 @@ def parse_config(raw: dict[str, object]) -> PipelineConfig:
         # compreso) assume EPSG:32633. Cambiarlo richiede un nuovo ADR, non una modifica qui.
         raise ConfigError(f"'crs' must be '{WORKING_CRS}' (ADR-0003), got {crs!r}")
 
-    raw_zones = raw.get("zones")
-    if not isinstance(raw_zones, list) or not raw_zones:
-        raise ConfigError("'zones' must be a non-empty list of [[zones]] tables")
+    raw_sources = raw.get("sources", [])
+    if not isinstance(raw_sources, list):
+        raise ConfigError("'sources' must be a list of [[sources]] tables")
+    sources = tuple(_parse_source(index, item) for index, item in enumerate(raw_sources))
+    ids = [source.id for source in sources]
+    duplicates = sorted({source_id for source_id in ids if ids.count(source_id) > 1})
+    if duplicates:
+        raise ConfigError(f"Duplicate source id(s): {', '.join(duplicates)}")
+    return PipelineConfig(crs=crs, sources=sources)
 
-    zones: list[ZoneConfig] = []
-    for index, item in enumerate(raw_zones):
-        if not isinstance(item, dict):
-            raise ConfigError(f"zones[{index}] must be a table")
-        zone_id = item.get("id")
-        if not isinstance(zone_id, str) or not _ZONE_ID.fullmatch(zone_id):
-            raise ConfigError(f"zones[{index}].id must be a kebab-case slug, got {zone_id!r}")
-        if any(zone.id == zone_id for zone in zones):
-            raise ConfigError(f"Duplicate zone id '{zone_id}'")
-        zones.append(ZoneConfig(id=zone_id))
 
-    return PipelineConfig(crs=crs, zones=tuple(zones))
+def _parse_source(index: int, item: object) -> SourceConfig:
+    where = f"sources[{index}]"
+    if not isinstance(item, dict):
+        raise ConfigError(f"{where} must be a table")
+
+    def text(key: str) -> str:
+        value = item.get(key)
+        if not isinstance(value, str) or not value:
+            raise ConfigError(f"{where}.{key} must be a non-empty string")
+        return value
+
+    source_id = text("id")
+    if not _SOURCE_ID.fullmatch(source_id):
+        raise ConfigError(f"{where}.id must be a kebab-case slug, got {source_id!r}")
+    kind = text("kind")
+    if kind not in _SOURCE_KINDS:
+        raise ConfigError(f"{where}.kind must be one of {sorted(_SOURCE_KINDS)}, got {kind!r}")
+    url = text("url")
+    parsed = urlparse(url)
+    # Solo HTTPS: niente download in chiaro, né schemi come file:// che leggerebbero dal disco.
+    if parsed.scheme != "https" or not parsed.netloc or not PurePosixPath(parsed.path).name:
+        raise ConfigError(f"{where}.url must be an https:// URL ending with a file name")
+    crs = text("crs")
+    if not _CRS.fullmatch(crs):
+        raise ConfigError(f"{where}.crs must look like 'EPSG:32632', got {crs!r}")
+    bounds = item.get("bounds")
+    if (
+        not isinstance(bounds, list)
+        or len(bounds) != 4
+        or not all(isinstance(v, int | float) and not isinstance(v, bool) for v in bounds)
+        or not (bounds[0] < bounds[2] and bounds[1] < bounds[3])
+    ):
+        raise ConfigError(f"{where}.bounds must be [min_e, min_n, max_e, max_n] with min < max")
+    return SourceConfig(
+        id=source_id,
+        kind=kind,
+        url=url,
+        license=text("license"),
+        attribution=text("attribution"),
+        crs=crs,
+        bounds=(float(bounds[0]), float(bounds[1]), float(bounds[2]), float(bounds[3])),
+    )
