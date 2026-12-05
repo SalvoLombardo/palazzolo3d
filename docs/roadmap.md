@@ -105,9 +105,9 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | M1.6.3 ✅ | Test di memoria | Carica/scarica 10 volte → `renderer.info.memory` torna al valore iniziale | E2E `memory.spec.ts` |
 | **M1.7** ✅ | **Debug** | | |
 | M1.7.1 ✅ | Pannello di debug + statistiche (FPS, draw call, triangoli, memoria GPU) con `?debug` (pannello proprio invece di lil-gui, ADR-0009) | Pannello visibile solo con `?debug` | Test di budget: il pannello è assente dal bundle principale |
-| **M1.8** | **Caricamento e fallback** | | |
-| M1.8.1 | Schermata di caricamento accessibile (progresso annunciato) | Progresso visibile e annunciato | E2E + axe |
-| M1.8.2 | Fallback senza WebGL2 → elenco luoghi e pagine testuali | Nessun vicolo cieco | E2E con WebGL disabilitato |
+| **M1.8** ✅ | **Caricamento e fallback** | | |
+| M1.8.1 ✅ | Schermata di caricamento accessibile (progresso annunciato) | Progresso visibile e annunciato | E2E + axe |
+| M1.8.2 ✅ | Fallback senza WebGL2 → elenco luoghi e pagine testuali (per ora versione testuale della scena e link alla home: l'elenco dei luoghi si aggiunge con M4.2 e M6.3, quando esistono dati e pagine) | Nessun vicolo cieco | E2E con WebGL disabilitato |
 
 **Chiusura M1**: tag `v0.2.0`, devlog con screenshot/video della scena di prova su desktop e telefono.
 
@@ -211,7 +211,7 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 |---|---|---|---|
 | M6.1 | Infrastruttura i18n: rotte, dizionari UI tipizzati, selettore lingua, `hreflang` | Ogni pagina esiste in IT e EN | Typecheck (chiavi mancanti); E2E: cambio lingua mantiene la pagina |
 | M6.2 | Schede POI nell'overlay con rendering sicuro | Schede leggibili e accessibili | Unit/E2E: stringa con `<script>` mostrata come testo; axe |
-| M6.3 | Pagine non-3D dei luoghi: testo, immagini con alt, POI, pianta statica | Contenuto equivalente al 3D | E2E navigazione; axe; Lighthouse a11y = 100 |
+| M6.3 | Pagine non-3D dei luoghi: testo, immagini con alt, POI, pianta statica; elenco dei luoghi nella versione testuale di Esplora (M1.8.2) | Contenuto equivalente al 3D | E2E navigazione; axe; Lighthouse a11y = 100 |
 | M6.4 🔴 | Testi IT/EN dei tre luoghi con fonti (bozze marcate "da revisionare") | Testi approvati da te/lo studio | `content:check` |
 | M6.5 | Pagina crediti generata dal registro attribuzioni e dal manifest | Ogni fonte usata è citata | Test: ogni sorgente nel manifest compare nei crediti |
 

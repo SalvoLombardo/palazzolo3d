@@ -32,8 +32,8 @@ Nota: sarà il Comune (o il soggetto erogatore) a pubblicare la dichiarazione uf
 | **Target** | Pulsanti ≥ 44×44 px su touch (supera il minimo 24×24 di WCAG 2.5.8) |
 | **Contrasto** | Testo ≥ 4,5:1, componenti UI ≥ 3:1; le etichette sopra la scena hanno sempre uno sfondo opaco |
 | **Zoom e reflow** | L'overlay funziona a zoom 200% e con reflow a 320 px CSS di larghezza (WCAG 1.4.10) |
-| **Caricamento** | Barra di progresso con `role="progressbar"` e valori; messaggio alternativo se il caricamento fallisce, con link alle pagine testuali |
-| **Fallback** | Senza WebGL2, o su scelta dell'utente ("Versione testuale"), si arriva ai contenuti equivalenti in un clic |
+| **Caricamento** | `<progress>` nativo (ruolo `progressbar` e valori già esposti) con l'elenco dei passi e il passo in corso marcato da `aria-current="step"`; ogni passo, la scena pronta e gli errori sono annunciati da una regione `role="status"` presente fin dall'inizio (M1.8, `tests/e2e/loading.spec.ts`); messaggio alternativo se il caricamento fallisce, con link alla versione testuale |
+| **Fallback** | Senza WebGL2, senza JavaScript, dopo un errore o su scelta dell'utente (link "Leggi la versione testuale" in cima alla pagina), si arriva ai contenuti equivalenti in un clic (M1.8). Senza scena il riquadro si riduce al messaggio e le istruzioni per muoversi spariscono |
 | **Lingua** | `lang` corretto su ogni pagina e sui frammenti in altra lingua |
 | **Audio futuro** | Audioguide sempre con trascrizione; nessuna riproduzione automatica |
 

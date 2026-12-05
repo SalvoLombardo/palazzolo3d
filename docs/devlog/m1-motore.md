@@ -112,6 +112,24 @@ Il motore 3D prende forma: prima il nucleo che orchestra i sottosistemi, poi ren
   - lo script di budget ha una regola nuova: il testo "Continuous rendering" deve comparire solo in `_astro/DebugPanel.*`, e la regola fallisce se non compare affatto.
 - **Posizione**: in basso a sinistra, perché in alto i pulsanti delle inquadrature devono restare cliccabili.
 
+### 2026-12-05 — M1.8 Caricamento e fallback
+
+- **Progresso per passi, non per byte**: il browser non dà la percentuale di un `import()` dinamico, quindi la barra mostra le due attese reali che la sessione osserva: il download del motore (con Three.js, il grosso dei byte) e l'avvio della scena con il caricamento dei modelli. Una barra percentuale avrebbe finto una precisione che non c'è.
+- **Annunci**:
+  - una regione `role="status"`, presente vuota fin dall'inizio, riceve lo stesso testo che si vede: passo 1, passo 2, "La scena 3D è pronta.", oppure il messaggio di errore;
+  - presente fin dall'inizio perché molti lettori di schermo annunciano solo i cambiamenti di una regione che esiste già;
+  - i testi stanno nell'HTML tradotto in build: lo script li copia con `textContent`.
+- **Nessun vicolo cieco**:
+  - sotto la scena c'è una "Versione testuale", con un link in cima alla pagina per chi la preferisce anche quando il 3D funziona;
+  - senza WebGL2, dopo un errore o senza JavaScript, il messaggio porta lì; il riquadro della scena si riduce al messaggio e le istruzioni per muoversi spariscono;
+  - l'elenco dei luoghi arriverà con i dati (M4.2) e le pagine non-3D (M6.3): oggi la versione testuale descrive la scena di prova e rimanda alla home.
+- **Test**: le richieste del motore e del modello vengono trattenute dal test (`page.route`), così il caricamento si ferma esattamente al passo da verificare, su qualunque macchina. Scoperto strada facendo: `getByText` di Playwright ignora il contenuto di `<noscript>`.
+- **Dettaglio trovato dal test visivo**: Astro toglie lo spazio tra un testo e un a capo seguito da un tag ("·Torna alla home"); ora gli spazi sono espliciti.
+
+![Schermata di caricamento (immagine di riferimento del test visivo)](img/m1/explore-loading.png)
+
+![Pagina Esplora senza WebGL2 (immagine di riferimento del test visivo)](img/m1/explore-unsupported.png)
+
 ## Concetti 3D introdotti
 
 - [Render loop](../glossary-3d.md#render-loop): `requestAnimationFrame`, `dt`, rendering on demand.
@@ -123,4 +141,4 @@ Il motore 3D prende forma: prima il nucleo che orchestra i sottosistemi, poi ren
 
 ## Prossimi passi
 
-M1.8: schermata di caricamento accessibile e fallback senza WebGL2 con l'elenco dei luoghi.
+Chiusura di M1: tag `v0.2.0`. Poi M2: il terreno di Palazzolo dai dati altimetrici.
