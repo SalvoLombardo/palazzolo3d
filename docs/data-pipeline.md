@@ -73,7 +73,7 @@ pipeline/
 ├── pyproject.toml
 ├── uv.lock
 ├── config/
-│   └── palazzolo.toml          # AOI, zone, fonti, parametri (altezza di piano, tolleranze…)
+│   └── palazzolo.toml          # fonti, parametri (altezza di piano, tolleranze…); AOI e zone in content/world.json
 ├── palazzolo_pipeline/
 │   ├── cli.py                  # comandi: fetch, prepare, build, validate
 │   ├── geo.py                  # conversioni (stessa convenzione di src/engine/geo)
@@ -145,6 +145,20 @@ Consiglio pratico: installare **QGIS** per ispezionare visivamente i file interm
 - Tetti: piani nel prototipo M3; a falde semplici per impronte quasi rettangolari in M5.
 - Unione per zona e per materiale; un attributo per vertice conserva l'indice dell'edificio (per selezione/evidenziazione future).
 
+## Area di interesse e zone
+
+Definite in `content/world.json` (M2.2.1), in metri UTM 33N. Le zone sono i riquadri OSM dei luoghi, allargati di 40 m e arrotondati a 10 m:
+
+| Zona | Est (m) | Nord (m) | Fonte OSM |
+|---|---|---|---|
+| `piazza-del-popolo` | 491 380 – 491 590 | 4 101 590 – 4 101 810 | `way/295517051` (piazza), `way/1060285144` (Basilica di San Sebastiano) |
+| `corso-vittorio-emanuele` | 490 930 – 491 380 | 4 101 600 – 4 101 760 | `way/295578451`, `way/837942637`; tagliato a Est dove inizia Piazza del Popolo |
+| `piazza-san-paolo` | 491 260 – 491 440 | 4 101 970 – 4 102 130 | `way/295392399` (piazza), `way/302410132` (Basilica di San Paolo Apostolo) |
+
+L'**area di interesse** (Est 490 430 – 492 090, Nord 4 101 090 – 4 102 630, circa 1,7 × 1,5 km) è l'unione delle zone con 500 m di margine. Il margine serve a dare un orizzonte credibile intorno ai luoghi: DEM e OSM si scaricano e si ritagliano su quest'area.
+
+Osservazione dai dati OSM, da verificare con lo studio: il Corso Vittorio Emanuele parte da Piazza del Popolo verso **Ovest** e non arriva a Piazza San Paolo, che sta circa 300 m più a Nord (tra il Corso e la piazza restano circa 210 m senza zona). Il collegamento tra i due luoghi (M4.5.3) andrà definito su un percorso reale.
+
 ## Licenze e attribuzioni
 
 Registro unico (fonte di verità), da cui verrà generata la pagina dei crediti (M6.5):
@@ -160,6 +174,7 @@ Registro unico (fonte di verità), da cui verrà generata la pagina dei crediti 
 | KTX-Software (Khronos Group) | Apache-2.0 | Nessuna nel sito (strumento di sviluppo, non distribuito) | Encoder KTX2 in Docker (`tools/ktx/`) | In uso (M1.6) |
 | pyproj + PROJ (inclusa nel wheel) | MIT | Nessuna nel sito (strumento della pipeline, non distribuito) | Conversione WGS84 → UTM 33N in `pipeline/palazzolo_pipeline/geo.py` | In uso (M2.1) |
 | hypothesis | MPL-2.0 | Nessuna (solo test, non distribuito) | Test di proprietà della pipeline | In uso (M2.1) |
+| jsonschema | MIT | Nessuna nel sito (strumento della pipeline, non distribuito) | Validazione di `content/world.json` con lo schema esportato da Zod | In uso (M2.2.1) |
 
 **ODbL e share-alike.** Le nostre geometrie degli edifici sono costruite direttamente da dati OSM: potrebbero essere considerate un *Derivative Database*. Per essere conformi in ogni interpretazione:
 

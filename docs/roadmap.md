@@ -121,7 +121,7 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | M2.1.1 ✅ | Origine della scena fissata (centro Piazza del Popolo, da OSM) in `content/world.json`; ADR-0003 → Accettato | Valori documentati | — |
 | M2.1.2 ✅ | `geo` in Python e TypeScript con vettori di test condivisi | Stessi risultati nei due linguaggi | pytest + Vitest su `tests/fixtures/geo-vectors.json`; proprietà andata/ritorno (hypothesis) |
 | **M2.2** | **Acquisizione DEM** | | |
-| M2.2.1 | Area di interesse (AOI) e zone iniziali definite | Poligoni in `content/world.json` | Validazione schema |
+| M2.2.1 ✅ | Area di interesse (AOI) e zone iniziali definite | Poligoni in `content/world.json` | Validazione schema |
 | M2.2.2 | Download TINITALY 1.1 con checksum; registro attribuzioni | `pipeline/data/manifest.lock.json` con sha256 | pytest: verifica checksum (con file finto) |
 | M2.2.3 🔴 | Verifica licenza DTM SITR 2 m; se CC BY 4.0, download via WCS | Licenza documentata con fonte; se dubbia → richiesta scritta al SITR | — |
 | **M2.3** | **Elaborazione terreno** | | |
