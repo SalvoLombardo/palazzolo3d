@@ -1,0 +1,14 @@
+{
+  "crs": "EPSG:32633",
+  "origin": {
+    "easting": 491489,
+    "northing": 4101732,
+    "elevation": 670,
+    "osm": {
+      "element": "way/295517051",
+      "name": "Piazza del Popolo",
+      "lon": 14.9042656,
+      "lat": 37.0617953
+    }
+  }
+}
