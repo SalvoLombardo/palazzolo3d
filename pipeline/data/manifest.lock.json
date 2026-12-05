@@ -1,0 +1,11 @@
+{
+  "description": "Exact versions of the downloaded sources (docs/data-pipeline.md). Written by `palazzolo-pipeline fetch`; change only with --update-lock.",
+  "sources": {
+    "tinitaly-w41010": {
+      "url": "https://tinitaly.pi.ingv.it/data_1.1/w41010_s10/w41010_s10.zip",
+      "sha256": "2f805468705933b393b3da19c5ad434bfff5bcc36b846fd4407df8636934037f",
+      "size": 87161101,
+      "retrieved": "2026-12-05"
+    }
+  }
+}
