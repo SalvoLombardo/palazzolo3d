@@ -20,6 +20,13 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from palazzolo_pipeline import __version__
+from palazzolo_pipeline.building_layer import (
+    BuildingFootprint,
+    BuildingLayerError,
+    build_zone_buildings,
+    load_footprints,
+    zone_footprints,
+)
 from palazzolo_pipeline.config import ConfigError, PipelineConfig, SourceConfig, load_config
 from palazzolo_pipeline.manifest import (
     MANIFEST_NAME,
@@ -144,6 +151,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=OUTPUT_DIR,
         help="where GLB files and manifest.json go (default: public/world)",
     )
+    build.add_argument(
+        "--odbl-dir",
+        type=Path,
+        default=ODBL_DIR,
+        help="where buildings.geojson from `extract-osm` is (default: pipeline/output/odbl)",
+    )
     validate = commands.add_parser(
         "validate", help="check the world manifest against its schema and the generated files"
     )
@@ -199,7 +212,7 @@ def main(
 
     if args.command == "build":
         zones = world.zones if args.zone is None else (world.zone(args.zone),)
-        return _build(world, config.sources, zones, args.data_dir, args.output_dir)
+        return _build(world, config, zones, args.data_dir, args.output_dir, args.odbl_dir)
 
     return _validate(world, args.output_dir)
 
@@ -289,13 +302,16 @@ def _prepare(sources: tuple[SourceConfig, ...], zones: tuple[Zone, ...], data_di
 
 def _build(
     world: World,
-    sources: tuple[SourceConfig, ...],
+    config: PipelineConfig,
     zones: tuple[Zone, ...],
     data_dir: Path,
     output_dir: Path,
+    odbl_dir: Path,
 ) -> int:
+    sources = config.sources
     lock = read_lock(data_dir / "manifest.lock.json")
-    unlocked = [source.id for source in sources if source.id not in lock]
+    locked_ids = [source.id for source in sources] + ([config.osm.id] if config.osm else [])
+    unlocked = [source_id for source_id in locked_ids if source_id not in lock]
     if unlocked:
         print(f"error: {', '.join(unlocked)} not in the lock: run `fetch` first", file=sys.stderr)
         return EXIT_CONFIG_ERROR
@@ -304,6 +320,18 @@ def _build(
     if missing:
         print(f"error: missing {', '.join(missing)}: run `prepare` first", file=sys.stderr)
         return EXIT_CONFIG_ERROR
+    # Edifici (M3.3): solo se la configurazione chiede i dati OSM; allora il GeoJSON serve.
+    footprints: list[BuildingFootprint] = []
+    if config.osm is not None:
+        geojson = odbl_dir / "buildings.geojson"
+        if not geojson.exists():
+            print(f"error: missing {geojson.name}: run `extract-osm` first", file=sys.stderr)
+            return EXIT_CONFIG_ERROR
+        try:
+            footprints = load_footprints(geojson)
+        except BuildingLayerError as error:
+            print(f"error: {error}", file=sys.stderr)
+            return EXIT_CONFIG_ERROR
 
     manifest_path = output_dir / MANIFEST_NAME
     entries: dict[str, dict[str, object]] = {}
@@ -319,13 +347,31 @@ def _build(
         for zone in zones:
             mesh, data = build_zone_terrain(rasters[zone.id], zone.id, world.origin)
             file = f"terrain/{zone.id}.glb"
-            (output_dir / file).parent.mkdir(parents=True, exist_ok=True)
-            (output_dir / file).write_bytes(data)
-            entries[zone.id] = zone_entry(zone.id, mesh, file, data)
+            _write(output_dir / file, data)
             skirts = len(mesh.triangles) - mesh.surface_triangles
             print(
                 f"{zone.id}: {mesh.surface_triangles} triangles + {skirts} skirt, "
                 f"max error {mesh.max_error:.2f} m -> {file} ({len(data)} bytes)"
+            )
+            in_zone = zone_footprints(footprints, zone.bounds)
+            built = build_zone_buildings(in_zone, rasters[zone.id], zone.id, world.origin)
+            buildings_file = f"buildings/{zone.id}.glb"
+            if built is None:
+                (output_dir / buildings_file).unlink(missing_ok=True)
+                entries[zone.id] = zone_entry(zone.id, mesh, file, data)
+                continue
+            solids, buildings_data = built
+            _write(output_dir / buildings_file, buildings_data)
+            entries[zone.id] = zone_entry(
+                zone.id,
+                mesh,
+                file,
+                data,
+                (solids.positions, len(solids.triangles), buildings_file, buildings_data),
+            )
+            print(
+                f"{zone.id}: {len(in_zone)} buildings, {len(solids.triangles)} triangles "
+                f"-> {buildings_file} ({len(buildings_data)} bytes)"
             )
         manifest = build_manifest(
             world,
@@ -338,7 +384,19 @@ def _build(
                     "sha256": lock[source.id].sha256,
                 }
                 for source in sources
-            ],
+            ]
+            + (
+                [
+                    {
+                        "id": config.osm.id,
+                        "license": config.osm.license,
+                        "attribution": config.osm.attribution,
+                        "sha256": lock[config.osm.id].sha256,
+                    }
+                ]
+                if config.osm is not None
+                else []
+            ),
         )
         write_manifest(manifest_path, manifest)
     except (RasterError, MeshError, ManifestError) as error:
@@ -346,6 +404,11 @@ def _build(
         return EXIT_CONFIG_ERROR
     print(f"{MANIFEST_NAME}: {len(manifest['zones'])} zones")
     return EXIT_OK
+
+
+def _write(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
 
 
 def _validate(world: World, output_dir: Path) -> int:

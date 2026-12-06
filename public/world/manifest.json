@@ -12,14 +12,14 @@
       "id": "piazza-del-popolo",
       "bounds": {
         "min": [
-          -109.0,
-          2.96,
-          -78.0
+          -119.84,
+          1.83,
+          -103.89
         ],
         "max": [
-          101.0,
-          18.7,
-          142.0
+          110.57,
+          24.57,
+          156.29
         ]
       },
       "layers": {
@@ -28,6 +28,12 @@
           "sha256": "d72a470f73a1ef3904e6ce94af6b8a4d7b6ef9d9ef82bc9b5cf64aa66314e0ef",
           "bytes": 8184,
           "triangles": 338
+        },
+        "buildings": {
+          "file": "buildings/piazza-del-popolo.glb",
+          "sha256": "2668c3f1cbe1bf8a5bc679d4f5f1abcde694218142d304b8c3d70f15a8e8123f",
+          "bytes": 204812,
+          "triangles": 2712
         }
       }
     },
@@ -37,12 +43,12 @@
         "min": [
           -559.0,
           -36.02,
-          -28.0
+          -39.25
         ],
         "max": [
-          -109.0,
+          -95.39,
           30.37,
-          132.0
+          141.56
         ]
       },
       "layers": {
@@ -51,6 +57,12 @@
           "sha256": "7dc7d5c5dd258418c58f221612b7c9b698aecb08ba82bf982a979f39f83ca298",
           "bytes": 15724,
           "triangles": 732
+        },
+        "buildings": {
+          "file": "buildings/corso-vittorio-emanuele.glb",
+          "sha256": "25c6d4fe40b2c03d2d1462d71190b5baccc2277487d5ed2d2aa8342bd7be07f8",
+          "bytes": 341820,
+          "triangles": 4548
         }
       }
     },
@@ -58,14 +70,14 @@
       "id": "piazza-san-paolo",
       "bounds": {
         "min": [
-          -229.0,
+          -236.73,
           -35.76,
-          -398.0
+          -401.19
         ],
         "max": [
-          -49.0,
-          16.57,
-          -238.0
+          -37.53,
+          28.63,
+          -218.29
         ]
       },
       "layers": {
@@ -74,6 +86,12 @@
           "sha256": "1bafb899827f7c677af9081689e4a7911d3c1101020ca302e4b400ddc1ed264a",
           "bytes": 8656,
           "triangles": 376
+        },
+        "buildings": {
+          "file": "buildings/piazza-san-paolo.glb",
+          "sha256": "3fd59e2d20f8e5f12b17b4d1b6d6a3a63dbf0da228d2398b7ddd996e47dc3569",
+          "bytes": 124144,
+          "triangles": 1640
         }
       }
     }
@@ -84,6 +102,12 @@
       "license": "CC BY 4.0",
       "attribution": "Tarquini S., Isola I., Favalli M., Battistini A., Dotta G. (2023). TINITALY, a digital elevation model of Italy with a 10 meters cell size (Version 1.1). INGV. https://doi.org/10.13127/tinitaly/1.1",
       "sha256": "2f805468705933b393b3da19c5ad434bfff5bcc36b846fd4407df8636934037f"
+    },
+    {
+      "id": "osm-palazzolo",
+      "license": "ODbL 1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "sha256": "5cead8528f8f858021312962b0117fe50d7154f9ce0ea92e1ed0fd55002ac64f"
     }
   ]
 }

@@ -192,6 +192,9 @@ def test_build_is_deterministic_and_validate_accepts_its_output(
 
     files = sorted(path.relative_to(first) for path in first.rglob("*") if path.is_file())
     assert [str(path) for path in files] == [
+        "buildings/corso-vittorio-emanuele.glb",
+        "buildings/piazza-del-popolo.glb",
+        "buildings/piazza-san-paolo.glb",
         "manifest.json",
         "terrain/corso-vittorio-emanuele.glb",
         "terrain/piazza-del-popolo.glb",
@@ -200,9 +203,25 @@ def test_build_is_deterministic_and_validate_accepts_its_output(
     for path in files:  # due esecuzioni, stessi byte (quindi stesso hash)
         assert (first / path).read_bytes() == (second / path).read_bytes(), path
 
+    manifest = json.loads((first / "manifest.json").read_text())
+    # Gli edifici sono un layer della zona, e i dati OSM compaiono tra le fonti (ODbL).
+    zone = next(z for z in manifest["zones"] if z["id"] == "piazza-del-popolo")
+    assert zone["layers"]["buildings"]["file"] == "buildings/piazza-del-popolo.glb"
+    assert [source["id"] for source in manifest["sources"]][-1] == "osm-palazzolo"
+
     capsys.readouterr()
     assert main(["validate", "--output-dir", str(first)]) == 0
     assert "valid, 3 zones, files match" in capsys.readouterr().out
+
+
+def test_build_requires_the_osm_extract_first(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data = _with_synthetic_dem(tmp_path / "data")
+    assert main(["prepare", "--data-dir", str(data)]) == 0
+    capsys.readouterr()
+    assert _build(data, tmp_path / "world", "--odbl-dir", str(tmp_path)) == EXIT_CONFIG_ERROR
+    assert "run `extract-osm` first" in capsys.readouterr().err
 
 
 def test_building_one_zone_keeps_the_others(tmp_path: Path) -> None:
