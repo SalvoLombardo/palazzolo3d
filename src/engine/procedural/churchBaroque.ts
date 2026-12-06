@@ -273,19 +273,40 @@ export function churchBaroqueGeometry(
       );
       const bodyTop = tower.height - CENTRE_TOWER.spireShare * (tower.height - params.facadeHeight);
       const z0 = CENTRE_TOWER.setback;
-      addBox(builder, [-size / 2, naveWall, z0], [size / 2, bodyTop, z0 + size]);
-      addPyramid(builder, [-size / 2, z0], [size / 2, z0 + size], bodyTop, tower.height);
+      addTower(builder, [-size / 2, z0], size, naveWall, bodyTop, tower.height);
     } else if (layout.sideTower !== undefined) {
       const { size, minX } = layout.sideTower;
       const bodyTop = tower.height * (1 - SIDE_TOWER.spireShare);
-      addBox(builder, [minX, -foundation, 0], [minX + size, bodyTop, size]);
-      addPyramid(builder, [minX, 0], [minX + size, size], bodyTop, tower.height);
+      addTower(builder, [minX, 0], size, -foundation, bodyTop, tower.height);
     }
   }
 
   if (params.dome === true) addDomeOnNave(builder, layout);
 
   return builder.build();
+}
+
+/**
+ * Una torre quadrata di lato `size` a partire dall'angolo `[x, z]`: il fusto da `bottom` a
+ * `bodyTop`, chiuso da una cornice, e la cuspide fino a `top`. Il fusto finisce dentro la
+ * cornice, perché le due facce di sopra non stiano sullo stesso piano (z-fighting).
+ */
+function addTower(
+  builder: SolidBuilder,
+  [x, z]: Vec2,
+  size: number,
+  bottom: number,
+  bodyTop: number,
+  top: number,
+): void {
+  addBox(builder, [x, bottom, z], [x + size, bodyTop - CORNICE.height / 2, z + size]);
+  const out = CORNICE.side;
+  addBox(
+    builder,
+    [x - out, bodyTop - CORNICE.height, z - out],
+    [x + size + out, bodyTop, z + size + out],
+  );
+  addPyramid(builder, [x, z], [x + size, z + size], bodyTop, top);
 }
 
 /** Tamburo, cupola e lanterna verso il fondo della navata (all'incrocio con il transetto). */

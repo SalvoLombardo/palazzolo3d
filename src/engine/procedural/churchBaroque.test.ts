@@ -70,15 +70,15 @@ describe('churchBaroqueGeometry', () => {
   });
 
   it('puts a side bell tower beside the facade: "right" for who looks at it is −X', () => {
-    // Lato: il 30 % della facciata, 6 m.
+    // Lato: il 30 % della facciata, 6 m; la cornice in cima alla torre sporge di 0,2 m.
     const right = boxOf({ ...PLAIN, bellTower: { height: 30, position: 'right' } });
-    expect(right.min[0]).toBeCloseTo(-16);
+    expect(right.min[0]).toBeCloseTo(-16.2);
     expect(right.max[0]).toBeCloseTo(10);
     expect(right.max[1]).toBeCloseTo(30);
 
     const left = boxOf({ ...PLAIN, bellTower: { height: 20, position: 'left' } }, 1);
     expect(left.min[0]).toBeCloseTo(-10);
-    expect(left.max[0]).toBeCloseTo(16);
+    expect(left.max[0]).toBeCloseTo(16.2);
     // Più bassa della facciata: comanda il timpano. La torre scende con la fondazione.
     expect(left.max[1]).toBeCloseTo(24);
     expect(left.min[1]).toBeCloseTo(-1);
