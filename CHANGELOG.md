@@ -29,7 +29,17 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
   - `palazzolo-pipeline build` scrive `public/world/roads/<zona>.glb`: una mesh con il colore per vertice (`COLOR_0`, una draw call per zona), quantizzata e compressa con meshopt;
   - layer `roads` facoltativo nel manifest del mondo;
   - lo scrittore GLB accetta i colori per vertice.
+- Edifici e strade nella pagina Esplora (M3.6.1, [ADR-0016](docs/adr/0016-layer-delle-zone-nel-motore.md)):
+  - il motore riceve per ogni zona un elenco di layer con il loro trattamento (`terrain`, `solid`, `draped`), li scarica in parallelo e mette in scena la zona intera;
+  - i modelli quantizzati entrano in scena interi, con la scala del nodo;
+  - le strade usano una copia del materiale con `polygonOffset`, posseduta e liberata dal layer: seconda difesa contro lo z-fighting;
+  - E2E: ogni layer scaricato una volta e disegnato; budget di rendering alle inquadrature di riferimento (9 draw call e 14 086 triangoli alla vista d'insieme).
+- Attribuzione dei dati sempre visibile nel viewer (M3.6.2): "© OpenStreetMap contributors" con il link a openstreetmap.org/copyright e il terreno TINITALY (INGV, CC BY 4.0) con il DOI, sopra la scena in alto a sinistra fin dal caricamento.
 - Dipendenze della pipeline: `shapely` 2.2.0 (BSD-3-Clause, GEOS LGPL-2.1) e, per i tipi, `types-shapely` (Apache-2.0).
+
+### Modificato
+
+- Pagina Esplora: l'avviso di anteprima e la descrizione testuale della scena citano edifici e strade.
 
 ## [0.3.0] - 2026-12-06
 

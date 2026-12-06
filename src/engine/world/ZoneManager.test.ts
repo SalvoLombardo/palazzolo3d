@@ -1,4 +1,4 @@
-import { BoxGeometry, Group, Mesh, PerspectiveCamera, Scene } from 'three';
+import { BoxGeometry, Group, Mesh, PerspectiveCamera, Scene, type Material } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AssetManager, type AssetLoader } from '../assets/AssetManager.ts';
@@ -12,9 +12,18 @@ import { zoneManager, type WorldZone, type ZoneEvent } from './ZoneManager.ts';
  * Due zone di 100 × 100 m, a ovest e a est dell'origine, con raggi di 150 m (caricamento)
  * e 250 m (scaricamento). Con la camera in x = 0 entrambe sono a 200 m: nessuna si carica.
  */
+const terrainOnly = (url: string) => [{ kind: 'terrain', name: 'terrain', url }] as const;
 const ZONES: readonly WorldZone[] = [
-  { id: 'west', bounds: { min: [-300, 0, -50], max: [-200, 0, 50] }, terrainUrl: 'west.glb' },
-  { id: 'east', bounds: { min: [200, 0, -50], max: [300, 0, 50] }, terrainUrl: 'east.glb' },
+  {
+    id: 'west',
+    bounds: { min: [-300, 0, -50], max: [-200, 0, 50] },
+    layers: terrainOnly('west.glb'),
+  },
+  {
+    id: 'east',
+    bounds: { min: [200, 0, -50], max: [300, 0, 50] },
+    layers: terrainOnly('east.glb'),
+  },
 ];
 const RADII = { loadRadius: 150, unloadRadius: 250 };
 
@@ -50,7 +59,7 @@ function fakeWorld() {
 /** Lascia completare le promesse già risolte (l'arrivo di un file è asincrono). */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-function setup(startX = 0) {
+function setup(startX = 0, zones: readonly WorldZone[] = ZONES) {
   const world = fakeWorld();
   const events: string[] = [];
   const invalidate = vi.fn();
@@ -65,7 +74,7 @@ function setup(startX = 0) {
   const onEvent = (event: ZoneEvent): void => {
     events.push(`${event.type} ${event.zoneId}`);
   };
-  const subsystem: Subsystem = zoneManager({ zones: ZONES, radii: RADII, onEvent })(context);
+  const subsystem: Subsystem = zoneManager({ zones, radii: RADII, onEvent })(context);
   /** Sposta la camera ed esegue un frame. */
   const moveTo = (x: number): void => {
     context.camera.position.set(x, 0, 0);
@@ -270,6 +279,70 @@ describe('zoneManager', () => {
     const { world, moveTo } = setup();
     moveTo(-100);
     expect(world.loads).toEqual([]);
+  });
+
+  describe('a zone with several layers (M3.6)', () => {
+    const LAYERED: readonly WorldZone[] = [
+      {
+        id: 'west',
+        bounds: { min: [-300, 0, -50], max: [-200, 0, 50] },
+        layers: [
+          { kind: 'terrain', name: 'terrain', url: 'terrain.glb' },
+          { kind: 'draped', name: 'roads', url: 'roads.glb' },
+          { kind: 'solid', name: 'buildings', url: 'buildings.glb' },
+        ],
+      },
+    ];
+
+    it('appears only when all its files have arrived, each layer with its treatment', async () => {
+      const { world, context, subsystem, zonesInScene } = setup(-100, LAYERED);
+      const init = subsystem.init?.();
+      expect(world.loads).toEqual(['terrain.glb', 'roads.glb', 'buildings.glb']); // in parallelo
+
+      await world.finish('terrain.glb');
+      await world.finish('buildings.glb');
+      expect(zonesInScene()).toEqual([]);
+
+      await world.finish('roads.glb');
+      await init;
+      const zone = context.scene.getObjectByName('zone-west');
+      expect(zone?.children.map((child) => child.name)).toEqual(['terrain', 'roads', 'buildings']);
+      // Solo il terreno va nella quota del suolo.
+      expect(context.ground.size).toBe(1);
+      // Le strade hanno una copia del materiale con il polygon offset; gli edifici no.
+      const roads = zone?.getObjectByName('roads')?.children[0] as Mesh<BoxGeometry, Material>;
+      const buildings = zone?.getObjectByName('buildings')?.children[0] as Mesh<
+        BoxGeometry,
+        Material
+      >;
+      expect(roads.material.polygonOffset).toBe(true);
+      expect(buildings.material.polygonOffset).toBe(false);
+    });
+
+    it('releases the files that arrived when another one fails', async () => {
+      const { world, events, subsystem } = setup(-100, LAYERED);
+      const init = subsystem.init?.();
+      const failed = expect(init).rejects.toThrow('404 roads.glb');
+
+      await world.finish('terrain.glb');
+      await world.finish('buildings.glb');
+      await world.fail('roads.glb');
+
+      await failed;
+      expect(events).toEqual(['loading west', 'failed west']);
+      expect(world.freed.sort()).toEqual(['buildings.glb', 'terrain.glb']);
+    });
+
+    it('returns every file to the cache when the zone is unloaded', async () => {
+      const { world, subsystem, moveTo, zonesInScene } = setup(-100, LAYERED);
+      const init = subsystem.init?.();
+      for (const url of ['terrain.glb', 'roads.glb', 'buildings.glb']) await world.finish(url);
+      await init;
+
+      moveTo(200); // 400 m dalla zona: oltre il raggio di scaricamento
+      expect(zonesInScene()).toEqual([]);
+      expect(world.freed.sort()).toEqual(['buildings.glb', 'roads.glb', 'terrain.glb']);
+    });
   });
 
   it('rejects duplicate zone ids', () => {

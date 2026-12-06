@@ -23,9 +23,9 @@ export const en = {
   'explore.description':
     'Technical preview of the interactive 3D scene of Palazzolo Acreide, right in your browser.',
   'explore.status':
-    'Technical preview: for now the scene only shows the relief of the terrain around three places of Palazzolo, without buildings.',
+    'Technical preview: for now the scene shows the terrain, the buildings and the streets around three places of Palazzolo; churches and monuments will come later.',
   'explore.canvasLabel':
-    '3D scene of the terrain of Palazzolo Acreide under a blue sky: three earth-coloured patches of relief around Piazza del Popolo, Corso Vittorio Emanuele, which runs west, and Piazza San Paolo, about 300 metres further north. The buildings are not there yet.',
+    '3D scene of Palazzolo Acreide under a blue sky: three patches of the old town around Piazza del Popolo, Corso Vittorio Emanuele, which runs west, and Piazza San Paolo, about 300 metres further north. On earth-coloured ground, the buildings are light blocks with simple shapes, the streets grey ribbons and the footpaths lighter ribbons. Churches and monuments are not there yet.',
   'explore.loading': 'Loading the 3D scene…',
   'explore.loadingEngine': 'Step 1 of 2: downloading the 3D engine',
   'explore.loadingScene': 'Step 2 of 2: starting the scene and loading the models',
@@ -62,6 +62,7 @@ export const en = {
   'explore.helpShiftArrows': 'Shift + arrow keys, or W A S D',
   'explore.helpPlusMinus': '+ and −',
   'explore.helpClose': 'Close',
+  'explore.creditsTerrain': 'Terrain:',
   'footer.license': 'Source code released under the EUPL-1.2 licence.',
   'footer.source': 'Source code',
 } as const satisfies Record<keyof typeof it, string>;

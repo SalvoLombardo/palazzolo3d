@@ -4,6 +4,7 @@ import type { AssetHandle } from '../assets/AssetManager.ts';
 import type { ModelAsset } from '../assets/gltf.ts';
 import type { EngineContext, SubsystemFactory } from '../core/Engine.ts';
 import type { Subsystem } from '../core/Subsystem.ts';
+import { placeDraped, placeSolid } from './modelLayers.ts';
 import { placeTerrain, type PlacedLayer } from './terrainLayer.ts';
 import { ZoneStreamer, type StreamingRadii, type ZoneBounds } from './zoneStreaming.ts';
 
@@ -27,13 +28,28 @@ import { ZoneStreamer, type StreamingRadii, type ZoneBounds } from './zoneStream
  * Il motore non sa nulla di Palazzolo: zone, file e raggi arrivano da chi lo usa (`app/`).
  */
 
-/** Una zona del mondo con i file dei suoi layer (per ora solo il terreno). */
+/**
+ * Come il motore tratta un layer (M3.6): `terrain` va anche nella quota del suolo (M2.4.2),
+ * `solid` si disegna così com'è, `draped` è una superficie posata su un'altra (polygon
+ * offset, vedi `modelLayers.ts`). Il motore non sa che cosa contengano i file.
+ */
+export type ZoneLayerKind = 'terrain' | 'solid' | 'draped';
+
+export interface ZoneLayerSource {
+  readonly kind: ZoneLayerKind;
+  /** Nome dell'oggetto in scena (`terrain`, `buildings`…): per i test e il debug. */
+  readonly name: string;
+  /** Indirizzo completo del GLB: il motore non conosce la struttura del sito. */
+  readonly url: string;
+}
+
+/** Una zona del mondo con i file dei suoi layer. */
 export interface WorldZone {
   readonly id: string;
   /** Scatola che contiene la zona, in coordinate di scena: decide quando caricarla. */
   readonly bounds: ZoneBounds;
-  /** Indirizzo completo del GLB del terreno: il motore non conosce la struttura del sito. */
-  readonly terrainUrl: string;
+  /** I layer della zona; la zona è in scena quando sono arrivati tutti. */
+  readonly layers: readonly ZoneLayerSource[];
 }
 
 /** Cosa succede alle zone: per l'interfaccia (annunci, pannello di debug) e per i test. */
@@ -164,48 +180,71 @@ class ZoneManagerSubsystem implements Subsystem {
   }
 
   private async load(slot: ZoneSlot): Promise<void> {
-    const { id, terrainUrl } = slot.zone;
+    const { id, layers } = slot.zone;
     slot.status = 'loading';
     this.emit({ type: 'loading', zoneId: id });
-    let handle: AssetHandle<ModelAsset>;
-    try {
-      handle = await this.context.assets.acquire(terrainUrl);
-    } catch (error) {
+    // I file della zona si scaricano in parallelo. `allSettled` aspetta anche quelli che
+    // arrivano dopo un errore: così ogni handle ottenuto viene restituito, nessuno si perde.
+    const results = await Promise.allSettled(
+      layers.map((layer) => this.context.assets.acquire(layer.url)),
+    );
+    slot.pending = undefined;
+    const handles = results.flatMap((result) =>
+      result.status === 'fulfilled' ? [result.value] : [],
+    );
+    const failure = results.find((result) => result.status === 'rejected');
+    if (failure !== undefined) {
+      for (const handle of handles) handle.release();
       if (this.isDisposed()) return;
+      const error: unknown = failure.reason;
       slot.status = slot.wanted ? 'failed' : 'unloaded';
       slot.error = error;
       this.emit({ type: 'failed', zoneId: id, error });
       return;
-    } finally {
-      slot.pending = undefined;
     }
 
     if (this.isDisposed()) {
-      handle.release();
+      for (const handle of handles) handle.release();
       return;
     }
     if (!slot.wanted) {
-      // Annullata: la camera si è allontanata mentre il file arrivava.
-      handle.release();
+      // Annullata: la camera si è allontanata mentre i file arrivavano.
+      for (const handle of handles) handle.release();
       slot.status = 'unloaded';
       this.emit({ type: 'cancelled', zoneId: id });
       return;
     }
-    this.mount(slot, handle);
+    this.mount(slot, handles);
     slot.status = 'loaded';
     this.emit({ type: 'loaded', zoneId: id });
     this.context.invalidate();
   }
 
-  private mount(slot: ZoneSlot, handle: AssetHandle<ModelAsset>): void {
+  /** `handles` è nello stesso ordine dei layer della zona. */
+  private mount(slot: ZoneSlot, handles: AssetHandle<ModelAsset>[]): void {
     const node = new Group();
     node.name = `zone-${slot.zone.id}`;
-    const terrain = placeTerrain(handle.asset, this.context.ground);
-    node.add(terrain.object);
+    const placed = slot.zone.layers.flatMap((layer, index) => {
+      const handle = handles[index];
+      if (handle === undefined) return [];
+      return [this.place(layer, handle.asset)];
+    });
+    for (const layer of placed) node.add(layer.object);
     this.root.add(node);
     slot.node = node;
-    slot.layers = [terrain];
-    slot.handles = [handle];
+    slot.layers = placed;
+    slot.handles = handles;
+  }
+
+  private place(layer: ZoneLayerSource, asset: ModelAsset): PlacedLayer {
+    switch (layer.kind) {
+      case 'terrain':
+        return placeTerrain(asset, this.context.ground, layer.name);
+      case 'solid':
+        return placeSolid(asset, layer.name);
+      case 'draped':
+        return placeDraped(asset, layer.name);
+    }
   }
 
   /** Toglie la zona dalla scena e restituisce i file alla cache. Nessun effetto se non c'è. */

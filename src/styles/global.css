@@ -158,13 +158,28 @@ main.wide {
 }
 
 /*
- * Barra delle inquadrature sopra la scena, in alto a sinistra. Nascosta finché la scena non
- * è pronta: prima i pulsanti non farebbero nulla.
+ * Colonna sopra la scena, in alto a sinistra: barra delle inquadrature e attribuzione.
+ * La colonna in sé non intercetta il puntatore (`pointer-events: none`): lo spazio vuoto
+ * tra i suoi figli resta della scena, che si può trascinare anche lì.
  */
-.viewer-toolbar {
+.viewer-overlay {
   position: absolute;
   top: 0.75rem;
+  right: 0.75rem;
   left: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+.viewer-overlay > * {
+  pointer-events: auto;
+}
+
+/* Barra delle inquadrature: nascosta finché la scena non è pronta, prima i pulsanti non farebbero nulla. */
+.viewer-toolbar {
   display: none;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -189,6 +204,22 @@ main.wide {
 
 .viewer-toolbar button:hover {
   background: var(--color-notice-bg);
+}
+
+/*
+ * Attribuzione dei dati (M3.6.2), sotto i pulsanti. Sfondo pieno (non trasparente): il
+ * contrasto del testo non deve dipendere da ciò che la scena disegna dietro (WCAG 1.4.3).
+ * I link sono dentro una frase, quindi fuori dal requisito dei 44 px (eccezione "inline"
+ * di WCAG 2.5.8). Sugli schermi stretti il testo va a capo dentro la colonna.
+ */
+.viewer-attribution {
+  margin: 0;
+  padding: 0.2rem 0.5rem;
+  border-radius: 0.4rem;
+  background: var(--color-background);
+  color: var(--color-text);
+  font-size: 0.8125rem;
+  line-height: 1.4;
 }
 
 .viewer-help {
@@ -307,6 +338,15 @@ kbd {
 
 .viewer:is([data-state='unsupported'], [data-state='error']) .viewer-message {
   position: static;
+}
+
+/*
+ * L'attribuzione accompagna la scena: c'è durante il caricamento e a scena pronta. Senza
+ * scena (WebGL2 assente, errore, JavaScript spento: nessun `data-state`) non si mostra
+ * nessun dato OSM, e il riquadro si riduce al messaggio.
+ */
+.viewer:not([data-state='loading'], [data-state='ready']) .viewer-attribution {
+  display: none;
 }
 
 /* Le istruzioni per muoversi nella scena non servono se la scena non c'è. */

@@ -131,3 +131,45 @@ test('leaving the page releases the engine; coming back from the bfcache restart
   await expect(canvas(page)).toHaveAttribute('data-ready', '');
   expect((await snapshot(page)).viewport).toBeDefined();
 });
+
+/**
+ * Attribuzione dei dati (M3.6.2): la licenza ODbL chiede "© OpenStreetMap contributors" con
+ * un link alla pagina del copyright, visibile senza interazione. Il test non fa nulla sulla
+ * pagina prima di controllare: niente clic, niente scorrimento, niente focus.
+ */
+for (const path of ['/it/esplora/', '/en/explore/']) {
+  test(`${path} shows the data attribution over the scene without interaction`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    await expect(page.locator('[data-viewer]')).toHaveAttribute('data-state', 'ready');
+
+    const attribution = page.locator('[data-viewer-attribution]');
+    await expect(attribution).toBeInViewport();
+    const osm = attribution.getByRole('link', { name: '© OpenStreetMap contributors' });
+    await expect(osm).toBeVisible();
+    await expect(osm).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright');
+    // La formula OSM è inglese anche nella pagina italiana: lo dice al lettore di schermo.
+    if (path.startsWith('/it/')) await expect(osm).toHaveAttribute('lang', 'en');
+    await expect(attribution.getByRole('link', { name: 'TINITALY 1.1, INGV' })).toHaveAttribute(
+      'href',
+      'https://doi.org/10.13127/tinitaly/1.1',
+    );
+
+    // Dentro il riquadro della scena, sopra il canvas (non sotto, fuori vista).
+    const scene = await page.locator('[data-viewer]').boundingBox();
+    const box = await attribution.boundingBox();
+    expect(scene && box).toBeTruthy();
+    if (scene && box) {
+      expect(box.x + box.width).toBeLessThanOrEqual(scene.x + scene.width + 0.5);
+      expect(box.y + box.height).toBeLessThanOrEqual(scene.y + scene.height + 0.5);
+    }
+  });
+}
+
+test('without a scene there is no attribution to show', async ({ page }) => {
+  await simulateMissingWebGL2(page);
+  await page.goto('/it/esplora/');
+  await expect(page.locator('[data-viewer]')).toHaveAttribute('data-state', 'unsupported');
+  await expect(page.locator('[data-viewer-attribution]')).toBeHidden();
+});

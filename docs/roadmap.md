@@ -155,10 +155,10 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | **M3.4** ✅ | **Ottimizzazione** | | |
 | M3.4.1 ✅ | Merge per zona e materiale; export GLB meshopt | ≤ budget draw call e triangoli per zona | Script di budget in CI |
 | **M3.5** ✅ | **Strade** | | |
-| M3.5.1 ✅ | Nastri per tipo di strada drappeggiati sul terreno, senza z-fighting | Strade visibili e pulite | pytest geometrico; test visivo (con il layer nel motore, M3.6) |
-| **M3.6** | **Nel motore** | | |
-| M3.6.1 | Layer `buildings` e `roads` | Centro storico riconoscibile | Test visivi alle inquadrature di riferimento; E2E: `renderer.info.render.calls` ≤ budget |
-| M3.6.2 | Attribuzione "© OpenStreetMap contributors" sempre visibile nel viewer | Visibile senza interazione | E2E: testo presente e link a `openstreetmap.org/copyright` |
+| M3.5.1 ✅ | Nastri per tipo di strada drappeggiati sul terreno, senza z-fighting | Strade visibili e pulite | pytest geometrico; test visivo (con il layer nel motore, fatto in M3.6) |
+| **M3.6** ✅ | **Nel motore** | | |
+| M3.6.1 ✅ | Layer `buildings` e `roads` | Centro storico riconoscibile | Test visivi alle inquadrature di riferimento; E2E: `renderer.info.render.calls` ≤ budget |
+| M3.6.2 ✅ | Attribuzione "© OpenStreetMap contributors" sempre visibile nel viewer | Visibile senza interazione | E2E: testo presente e link a `openstreetmap.org/copyright` |
 
 **Chiusura M3**: tag `v0.4.0`, devlog con vista dall'alto e a livello strada.
 

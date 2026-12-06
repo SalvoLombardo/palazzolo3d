@@ -74,11 +74,28 @@ describe('worldZones', () => {
   it('points next to the manifest, with the content hash as cache key', () => {
     const zones = worldZones(manifest, '/');
     const popolo = zone('piazza-del-popolo');
+    const url = (layer: { file: string; sha256: string }) =>
+      `/world/${layer.file}?v=${layer.sha256.slice(0, 16)}`;
     expect(zones.map((z) => z.id)).toEqual(manifest.zones.map((z) => z.id));
-    expect(zones[0]?.terrainUrl).toBe(
-      `/world/${popolo.layers.terrain.file}?v=${popolo.layers.terrain.sha256.slice(0, 16)}`,
-    );
     expect(zones[0]?.bounds).toEqual(popolo.bounds);
+    if (popolo.layers.roads === undefined || popolo.layers.buildings === undefined) {
+      throw new Error('Piazza del Popolo has roads and buildings');
+    }
+    // Terreno (quota del suolo), strade drappeggiate, edifici solidi: in quest'ordine.
+    expect(zones[0]?.layers).toEqual([
+      { kind: 'terrain', name: 'terrain', url: url(popolo.layers.terrain) },
+      { kind: 'draped', name: 'roads', url: url(popolo.layers.roads) },
+      { kind: 'solid', name: 'buildings', url: url(popolo.layers.buildings) },
+    ]);
+  });
+
+  it('skips the layers a zone does not have', () => {
+    const [first] = manifest.zones;
+    if (first === undefined) throw new Error('Empty manifest');
+    const bare = { ...first, layers: { terrain: first.layers.terrain } };
+    expect(worldZones({ zones: [bare] }, '/')[0]?.layers.map((layer) => layer.name)).toEqual([
+      'terrain',
+    ]);
   });
 
   it('rejects a box without exactly three coordinates', () => {
@@ -89,7 +106,7 @@ describe('worldZones', () => {
   });
 
   it('respects the base URL of the site', () => {
-    expect(worldZones(manifest, '/preview/')[0]?.terrainUrl).toMatch(
+    expect(worldZones(manifest, '/preview/')[0]?.layers[0]?.url).toMatch(
       /^\/preview\/world\/terrain\//,
     );
   });
