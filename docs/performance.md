@@ -40,6 +40,9 @@
 | 2026-12-04 | M1.7 | Pannello di debug (`DebugPanel.*.js` + `debugPanel.*.css`, solo con `?debug`, ADR-0009) | 1,1 KiB + 0,3 KiB gzip | — |
 | 2026-12-06 | M2.4.1 | Motore + layer del terreno, ambiente e manifest del mondo importato (chunk `viewer`) | 191,7 KiB gzip | ≤ 250 KiB |
 | 2026-12-06 | M2.3 | Terreno delle tre zone (GLB non compressi: 8,0 + 15,4 + 8,5 KiB; 338 + 732 + 376 triangoli con le gonne) | 31,9 KiB | ≤ 3 MiB per zona, ≤ 20 MiB in tutto |
+| 2026-12-06 | M3.3 | Edifici delle tre zone (GLB float32 non compressi; 2712 + 4548 + 1640 triangoli) | 655 KiB | ≤ 3 MiB per zona |
+| 2026-12-06 | M3.4 | Edifici quantizzati al cm e compressi con meshopt (48,5 + 80,3 + 30,2 KiB, ADR-0014) | 159 KiB | ≤ 3 MiB per zona |
+| 2026-12-06 | M3.4 | Mondo intero (terreno + edifici): per zona 56,5 / 95,6 / 38,6 KiB, 2 draw call, 3050 / 5280 / 2016 triangoli | 191 KiB | ≤ 10 draw call e ≤ 30 000 triangoli per zona |
 
 Il decoder Basis vero e proprio (`basis_transcoder.*.wasm`, 515 KiB, circa 239 KiB con gzip) si scarica solo nella pagina Esplora, una volta (cache immutabile), e non rientra nei budget dei chunk JavaScript: lo script di budget misura i file `.js`. Con i modelli veri si valuterà un budget dedicato ai file WebAssembly.
 
@@ -52,10 +55,21 @@ L'avviso di Vite sui chunk oltre 500 KB *non compressi* è alzato a 800 KB (`ast
 | FPS | ≥ 30 stabili (p95 del tempo di frame ≤ 33 ms); 60 su desktop | Su dispositivo (protocollo sotto) |
 | Draw call per frame | ≤ 100 (tier medio), ≤ 60 (tier basso) | E2E alle inquadrature di riferimento (`renderer.info.render.calls`) |
 | Triangoli visibili | ≤ 300 000 (medio), ≤ 150 000 (basso) | E2E (`renderer.info.render.triangles`) |
+| Draw call di una zona (tutti i layer) | ≤ 10 | Script di budget sui GLB veri (`budgets.json` → `world.maxZoneDrawCalls`, da M3.4) |
+| Triangoli di una zona (tutti i layer) | ≤ 30 000 | Script di budget sui GLB veri (`world.maxZoneTriangles`, da M3.4) |
 | Memoria texture GPU stimata | ≤ 128 MB | Script (somma delle texture caricate, con mipmap) |
 | Heap JS | ≤ 150 MB | DevTools su dispositivo |
 | Pixel ratio massimo | 2 (alto), 1,5 (medio), 1 (basso) | Configurazione dei tier |
 | Shadow map | 2048² (alto), 1024² (medio), nessuna/precalcolate (basso) | Configurazione dei tier |
+
+### Quota di una zona nel budget di rendering
+
+I budget per zona (M3.4) dividono il budget per frame tra le zone che possono essere in scena insieme. Con il raggio di caricamento di 1100 m (ADR-0012) e zone di 200-450 m, nel prodotto saranno caricate **fino a circa 6 zone**:
+
+- 6 × 10 draw call = 60, sulle 100 del tier medio; le restanti 40 sono per monumenti, arredi e ambiente;
+- 6 × 30 000 triangoli = 180 000, sui 300 000 del tier medio; i restanti 120 000 sono per i monumenti.
+
+Oggi ogni zona ha 2 draw call (terreno ed edifici, un materiale ciascuno) e al massimo 5280 triangoli. I valori si ricalibreranno in M7 con le misure su dispositivo.
 
 ## Tier di qualità
 

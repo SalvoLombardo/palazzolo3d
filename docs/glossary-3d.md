@@ -10,7 +10,7 @@
 - Oggetti: [Mesh, geometria, materiale](#mesh-geometria-materiale) · [Vertici, triangoli e indici](#vertici-triangoli-e-indici) · [Normali](#normali) · [Solido chiuso](#solido-chiuso) · [UV mapping](#uv-mapping) · [Texture e mipmap](#texture-e-mipmap) · [Shader](#shader)
 - Luce e colore: [Luci](#luci) · [Materiali PBR](#materiali-pbr) · [Ombre e shadow map](#ombre-e-shadow-map) · [Spazio colore e tone mapping](#spazio-colore-e-tone-mapping)
 - Vista: [Camera](#camera) · [Coordinate sferiche](#coordinate-sferiche) · [Interpolazione ed easing](#interpolazione-ed-easing) · [Frustum e frustum culling](#frustum-e-frustum-culling) · [Quota del suolo](#quota-del-suolo) · [Depth buffer e z-fighting](#depth-buffer-e-z-fighting) · [Device pixel ratio](#device-pixel-ratio) · [Raycasting](#raycasting)
-- Asset: [glTF e GLB](#gltf-e-glb) · [Compressione: meshopt e KTX2](#compressione-meshopt-e-ktx2)
+- Asset: [glTF e GLB](#gltf-e-glb) · [Compressione: meshopt e KTX2](#compressione-meshopt-e-ktx2) · [Quantizzazione](#quantizzazione)
 - Prestazioni: [Draw call](#draw-call) · [Instancing](#instancing) · [Merge e BatchedMesh](#merge-e-batchedmesh) · [LOD](#lod) · [Streaming delle zone](#streaming-delle-zone) · [Dispose](#dispose) · [Precisione float32](#precisione-float32)
 - Dati geografici: [DEM, DTM, DSM](#dem-dtm-dsm) · [TIN](#tin) · [Gonne (skirts)](#gonne-skirts) · [LoD1 ed estrusione](#lod1-ed-estrusione) · [Proiezione UTM](#proiezione-utm)
 
@@ -165,14 +165,19 @@ Lanciare un raggio (dalla camera attraverso il punto toccato sullo schermo) e tr
 ### Compressione: meshopt e KTX2
 
 **meshopt** (`EXT_meshopt_compression`) comprime le geometrie e si decomprime molto velocemente nel browser. **KTX2/Basis Universal** è un formato di texture che resta **compresso anche nella memoria GPU** (a differenza di PNG/JPEG), riducendo memoria e tempo di caricamento; viene "transcodificato" al formato supportato dal dispositivo. Entrambi richiedono decoder WebAssembly.
-**Dove**: `scripts/build-test-model.ts` (compressione), `src/engine/assets/gltf.ts` (decoder; il worker Basis servito come file, [ADR-0008](adr/0008-caricamento-degli-asset.md)), CSP in [security.md](security.md#header-http); in futuro `scripts/optimize-assets.ts`.
+**Dove**: `scripts/build-test-model.ts` (compressione), `scripts/lib/meshopt.ts` e `scripts/compress-glb.ts` (meshopt senza perdita dei GLB degli edifici, chiamato dalla pipeline: `pipeline/palazzolo_pipeline/compression.py`, [ADR-0014](adr/0014-compressione-dei-glb-del-mondo.md)), `src/engine/assets/gltf.ts` (decoder; il worker Basis servito come file, [ADR-0008](adr/0008-caricamento-degli-asset.md)), CSP in [security.md](security.md#header-http); in futuro `scripts/optimize-assets.ts`.
+
+### Quantizzazione
+
+Salvare i numeri dei vertici come **interi piccoli** invece che come float32: per esempio una posizione come numero di centimetri (uint16, 2 byte) da un'origine, invece che metri in virgola mobile (4 byte). Il file dice alla GPU come tornare ai metri con la trasformazione del nodo (traslazione = origine, scala = passo), quindi lo shader non cambia. Si perde precisione, ma in modo controllato: con passo di 1 cm l'errore massimo è mezzo centimetro. Analogia: salvare i prezzi in centesimi (`int`) invece che in euro (`float`). Oltre a dimezzare i byte, gli interi hanno sequenze ripetitive che meshopt comprime molto meglio dei float. In glTF serve l'estensione `KHR_mesh_quantization`.
+**Dove**: `pipeline/palazzolo_pipeline/gltf.py` (`quantize_positions`, M3.4, [ADR-0014](adr/0014-compressione-dei-glb-del-mondo.md)), `pipeline/palazzolo_pipeline/building_layer.py` (passo di 1 cm per gli edifici), `scripts/build-test-model.ts` (normali del modello di prova).
 
 ## Prestazioni
 
 ### Draw call
 
 Ogni volta che la CPU chiede alla GPU di disegnare un gruppo di triangoli con un certo materiale è una **draw call**. Il costo non è tanto nei triangoli quanto nella preparazione di ogni chiamata. Analogia perfetta: il **problema N+1 delle query**. 1000 edifici come 1000 mesh = 1000 draw call (lento su mobile); uniti in una mesh = 1 draw call. Budget: ≤ 100 su mobile.
-**Dove**: `src/engine/rendering/RendererSubsystem.ts` (`RenderStats`: draw call e triangoli dell'ultimo frame), pannello di debug `?debug` (`src/engine/debug/`), merge in pipeline (`building_layer.py`: una mesh e un materiale per zona, una draw call), verifica in E2E (`renderer.info.render.calls`).
+**Dove**: `src/engine/rendering/RendererSubsystem.ts` (`RenderStats`: draw call e triangoli dell'ultimo frame), pannello di debug `?debug` (`src/engine/debug/`), merge in pipeline (`building_layer.py`: una mesh e un materiale per zona, una draw call), budget per zona contati sui GLB (`scripts/lib/glb.ts`, M3.4), verifica in E2E (`renderer.info.render.calls`).
 
 ### Instancing
 

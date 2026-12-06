@@ -96,7 +96,7 @@ Obiettivo: accorgersi automaticamente se una modifica cambia l'aspetto della sce
 | Job | Runner | Cosa verifica |
 |---|---|---|
 | `web` | ubuntu-24.04 | Prettier, ESLint, typecheck, Vitest con copertura, build, budget, link |
-| `pipeline` | ubuntu-24.04 | ruff (lint e formattazione), mypy strict, pytest |
+| `pipeline` | ubuntu-24.04 | ruff (lint e formattazione), mypy strict, pytest (con Node e `npm ci`, per la compressione meshopt di `build`) |
 | `e2e` | **ubuntu-24.04-arm**, container Playwright fissato per digest | e2e desktop e mobile, axe, header, **regressione visiva** |
 | `lighthouse` | ubuntu-24.04 | Lighthouse CI sulle pagine statiche |
 | `security` | ubuntu-24.04 | `npm audit --audit-level=high`, `pip-audit`, zizmor sui workflow |
@@ -157,6 +157,13 @@ Verifica una tantum del job `security` (M0.4.3, 2026-12-04): in un progetto di p
   - GLB della zona riletto con il lettore indipendente di `test_gltf.py`: una mesh, `_BUILDING_ID` coerente con le posizioni, `buildingIds` nelle `extras`.
 
   In `test_gltf.py`: attributi per vertice dell'applicazione ed `extras` con elenchi; nomi senza `_` o con il numero di valori sbagliato rifiutati. In `test_cli.py`: `build` scrive anche `buildings/*.glb` e la fonte OSM, ed esige `extract-osm` prima. In Vitest (`scenes.test.ts`): il `GLTFLoader` del motore legge i GLB degli edifici versionati, con `_building_id` su ogni vertice e indici validi in `userData.buildingIds`; la scatola del manifest contiene terreno ed edifici.
+
+- **Quantizzazione e compressione** (M3.4):
+  - `test_gltf.py`: posizioni uint16 con traslazione e scala sul nodo entro mezzo passo, normali int8 normalizzate, `byteStride` di 8 e 4 byte, `KHR_mesh_quantization` richiesta, mesh troppo grandi per il passo rifiutate, nessun cambiamento senza quantizzazione;
+  - `test_building_layer.py`: le posizioni del layer (usate per la scatola) sono quelle che la GPU ricostruisce dal file;
+  - `test_compression.py`: Node chiamato davvero, Node assente, script in errore e processo bloccato diventano errori leggibili; in `test_cli.py` una compressione fallita ferma `build` senza scrivere il manifest, e i GLB degli edifici pubblicati sono meshopt (il terreno no);
+  - Vitest `scripts/lib/meshopt.test.ts`: compressione senza perdita (vertici, indici, trasformazione, extras identici dopo la decodifica), deterministica, estensioni richieste; `scenes.test.ts` decodifica i GLB versionati con il decoder del motore;
+  - Vitest `scripts/lib/glb.test.ts` e `budgets.test.ts`: draw call e triangoli contati dal blocco JSON dei GLB, budget per zona superati e GLB illeggibili segnalati.
 
   In `test_osm_export.py`: altezza e fonte nelle feature, papillon riparato e segnalato, **ogni edificio versionato valido (shapely) e con altezza e fonte**.
 - **GeoJSON ODbL** (M3.1.2, `test_osm_export.py`):

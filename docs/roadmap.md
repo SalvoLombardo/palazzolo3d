@@ -152,8 +152,8 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | **M3.3** ✅ | **Estrusione** | | |
 | M3.3.1 ✅ | Estrusione LoD1 (tetto piano), base = min DEM sotto l'impronta, fondazione interrata | Nessun edificio sospeso | pytest: base ≤ quota terreno in ogni vertice; mesh chiusa |
 | M3.3.2 ✅ | Id dell'edificio come attributo dei vertici (per selezione futura) | Id leggibile in scena | pytest + unit TS |
-| **M3.4** | **Ottimizzazione** | | |
-| M3.4.1 | Merge per zona e materiale; export GLB meshopt | ≤ budget draw call e triangoli per zona | Script di budget in CI |
+| **M3.4** ✅ | **Ottimizzazione** | | |
+| M3.4.1 ✅ | Merge per zona e materiale; export GLB meshopt | ≤ budget draw call e triangoli per zona | Script di budget in CI |
 | **M3.5** | **Strade** | | |
 | M3.5.1 | Nastri per tipo di strada drappeggiati sul terreno, senza z-fighting | Strade visibili e pulite | pytest geometrico; test visivo |
 | **M3.6** | **Nel motore** | | |

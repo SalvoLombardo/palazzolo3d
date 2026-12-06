@@ -89,7 +89,8 @@ pipeline/
 │   ├── extrusion.py            # impronta → solido LoD1 chiuso posato sul terreno (M3.3)
 │   ├── building_layer.py       # GeoJSON ODbL → GLB degli edifici della zona (M3.3)
 │   ├── roads.py
-│   ├── gltf.py                 # scrittura GLB deterministica (M2.3.3)
+│   ├── gltf.py                 # scrittura GLB deterministica (M2.3.3), quantizzazione (M3.4)
+│   ├── compression.py          # compressione meshopt con Node: scripts/compress-glb.ts (M3.4)
 │   └── manifest.py             # manifest del mondo: schema, regole, controllo dei file (M2.3.3)
 ├── data/                       # NON versionato (.gitignore), tranne manifest.lock.json
 │   ├── raw/
@@ -139,7 +140,7 @@ uv run palazzolo-pipeline validate        # manifest contro lo schema, impronte 
 |---|---|---|
 | DEM di lavoro | GeoTIFF Float32, EPSG:32633, compressione DEFLATE | Standard, ispezionabile con QGIS |
 | Vettoriali | GeoJSON (EPSG:32633 per il lavoro; EPSG:4326 per gli export ODbL, come richiesto dalla specifica GeoJSON) | Leggibile, diff-abile, apribile in QGIS |
-| Mesh | GLB (glTF binario), coordinate di scena, metri, Y-up; per ora non compresso (terreno 8–16 KB, edifici 120–340 KB per zona) | Formato finale per il browser ([ADR-0011](adr/0011-output-della-pipeline.md)) |
+| Mesh | GLB (glTF binario), coordinate di scena, metri, Y-up; terreno float32 non compresso (8–16 KB per zona), edifici quantizzati al cm e compressi con meshopt (30–82 KB per zona, [ADR-0014](adr/0014-compressione-dei-glb-del-mondo.md)) | Formato finale per il browser ([ADR-0011](adr/0011-output-della-pipeline.md)) |
 | Manifest | `public/world/manifest.json`, validato con `schemas/world-manifest.schema.json` prima di essere scritto | Contratto con il sito |
 
 Consiglio pratico: installare **QGIS** per ispezionare visivamente i file intermedi; molti problemi (poligoni rovinati, sfasamenti di proiezione) si vedono subito su una mappa.
@@ -191,10 +192,16 @@ Consiglio pratico: installare **QGIS** per ispezionare visivamente i file interm
   - un GLB per zona in `public/world/buildings/<zona>.glb`, una mesh e un materiale (pietra chiara #D6CBB3): una draw call per zona;
   - ogni vertice ha l'attributo `_BUILDING_ID` (M3.3.2), l'indice dell'edificio nell'elenco `buildingIds` (id OSM) delle `extras` della mesh; il `GLTFLoader` di Three.js lo legge come `_building_id` e mette l'elenco in `userData`;
   - il layer `buildings` del manifest è facoltativo (una zona senza edifici non ha il file); la scatola della zona contiene anche gli edifici; la fonte OSM compare tra le `sources`;
-  - snapshot del 2026-12-01: 68 + 132 + 44 = 244 edifici, 8900 triangoli, 655 KiB in tutto (non compressi: meshopt in M3.4).
+  - snapshot del 2026-12-01: 68 + 132 + 44 = 244 edifici, 8900 triangoli.
+- Ottimizzazione (M3.4, [ADR-0014](adr/0014-compressione-dei-glb-del-mondo.md)):
+  - posizioni quantizzate a uint16 con passo di 1 cm (errore massimo 5 mm) e scala sul nodo, normali int8, con `KHR_mesh_quantization`: le scelte con perdita stanno nello scrittore Python (`gltf.py`), coperte da pytest;
+  - poi la compressione meshopt **senza perdita** (`EXT_meshopt_compression`): `build` passa ogni GLB a `scripts/compress-glb.ts` (glTF Transform + encoder ufficiale di meshoptimizer, le stesse librerie del modello di prova) e calcola l'impronta sul file compresso;
+  - per questo `build` richiede Node (`nvm use`) e le dipendenze npm (`npm ci`);
+  - risultato: da 655 a 159 KiB per le tre zone; la scatola della zona usa le posizioni ricostruite dagli interi;
+  - il terreno resta float32 non compresso: i vertici sul bordo comune a due zone devono coincidere esattamente (ADR-0010).
 - Gli edifici che saranno sostituiti da monumenti (es. le chiese dei luoghi) vengono **esclusi** in base al loro `osm_id` elencato nei contenuti, per non sovrapporre volume OSM e modello.
 - Tetti: piani nel prototipo M3; a falde semplici per impronte quasi rettangolari in M5.
-- Unione per zona e per materiale: oggi un solo materiale per tutti (M3.3); materiali per tipo di edificio in M3.4.
+- Unione per zona e per materiale: oggi un solo materiale per tutti, una draw call per zona; materiali per tipo di edificio solo se la revisione visiva della scena (M3.6) li chiederà, perché ognuno costa una draw call in più (ADR-0014).
 
 ## Area di interesse e zone
 
