@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { expect, test, type ConsoleMessage, type Locator, type Page } from '@playwright/test';
 
 import type { ExploreTestSnapshot } from '../../../src/app/explore/testProbe.ts';
@@ -69,6 +71,30 @@ export async function snapshot(page: Page): Promise<ExploreTestSnapshot> {
 
 /** Le zone del mondo vero, in ordine alfabetico come le riporta la sonda. */
 export const ALL_ZONES = ['corso-vittorio-emanuele', 'piazza-del-popolo', 'piazza-san-paolo'];
+
+interface ManifestLayer {
+  readonly file: string;
+  readonly sha256: string;
+  readonly triangles: number;
+}
+
+/** Il manifest del mondo versionato: i test confrontano la scena con ciò che dichiara. */
+export const WORLD_MANIFEST = JSON.parse(
+  readFileSync(new URL('../../../public/world/manifest.json', import.meta.url), 'utf8'),
+) as { zones: { id: string; layers: Record<string, ManifestLayer> }[] };
+
+/** I file (layer) di una zona del manifest: terreno, strade, edifici. */
+export function zoneLayers(zoneId: string): ManifestLayer[] {
+  const zone = WORLD_MANIFEST.zones.find((candidate) => candidate.id === zoneId);
+  if (zone === undefined) throw new Error(`No zone ${zoneId} in the manifest`);
+  return Object.values(zone.layers);
+}
+
+/**
+ * Budget di rendering del tier medio per frame (docs/performance.md, "Budget di rendering"):
+ * verificati alle inquadrature di riferimento con `renderer.info.render` (M3.6).
+ */
+export const RENDER_BUDGET = { maxDrawCalls: 100, maxTriangles: 300_000 } as const;
 
 /**
  * Il punto più lontano che la navigazione consente: bersaglio al margine est (415 m dal

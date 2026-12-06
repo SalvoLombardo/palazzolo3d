@@ -8,6 +8,7 @@ import {
   goTo,
   openExplore,
   snapshot,
+  zoneLayers,
 } from './support/explore.ts';
 
 /**
@@ -54,6 +55,9 @@ test('loading and releasing a model 10 times brings GPU memory back to its initi
   expect((await snapshot(page)).cachedModels).toBe(initial.cachedModels);
 });
 
+const FAR_GEOMETRIES =
+  zoneLayers('corso-vittorio-emanuele').length + zoneLayers('piazza-san-paolo').length;
+
 test('moving back and forth between near and far zones 10 times leaks no GPU memory (M2.5.2)', async ({
   page,
 }) => {
@@ -67,9 +71,10 @@ test('moving back and forth between near and far zones 10 times leaks no GPU mem
     const label = `cycle ${String(cycle)}`;
     await goTo(page, FAR_EAST_VIEW);
     await expect.poll(async () => (await snapshot(page)).loadedZones, label).toHaveLength(1);
-    // Lontano: due zone (un GLB con una geometria ciascuna) scaricate e liberate dalla GPU.
+    // Lontano: il Corso e Piazza San Paolo scaricati, con tutti i loro layer (un GLB con una
+    // geometria ciascuno: terreno, strade, edifici) liberati dalla GPU.
     expect((await snapshot(page)).renderStats?.geometries, label).toBe(
-      (baseline?.geometries ?? 0) - 2,
+      (baseline?.geometries ?? 0) - FAR_GEOMETRIES,
     );
 
     await page.getByRole('button', { name: 'Vista d’insieme' }).click();

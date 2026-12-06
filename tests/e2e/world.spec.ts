@@ -1,9 +1,14 @@
-import { readFileSync } from 'node:fs';
-
 import { expect, test } from '@playwright/test';
 
 import { GROUND_CLEARANCE_M } from '../../src/engine/camera/CameraControlsSubsystem.ts';
-import { failOnConsoleErrors, openExplore, snapshot } from './support/explore.ts';
+import {
+  failOnConsoleErrors,
+  goTo,
+  openExplore,
+  RENDER_BUDGET,
+  snapshot,
+  WORLD_MANIFEST,
+} from './support/explore.ts';
 
 /**
  * Il terreno di Palazzolo nella pagina Esplora (M2.4.1): i GLB elencati nel manifest del mondo
@@ -14,36 +19,44 @@ import { failOnConsoleErrors, openExplore, snapshot } from './support/explore.ts
 
 failOnConsoleErrors();
 
-interface ManifestZone {
-  readonly id: string;
-  readonly layers: { readonly terrain: { file: string; sha256: string; triangles: number } };
-}
-const manifest = JSON.parse(
-  readFileSync(new URL('../../public/world/manifest.json', import.meta.url), 'utf8'),
-) as { zones: ManifestZone[] };
+const allLayers = WORLD_MANIFEST.zones.flatMap((zone) => Object.values(zone.layers));
 
-test('the terrain of every zone is downloaded once and drawn', async ({ page }) => {
-  const terrainRequests: string[] = [];
+test('every layer of every zone is downloaded once and drawn (M3.6)', async ({ page }) => {
+  const worldRequests: string[] = [];
   page.on('request', (request) => {
     const url = new URL(request.url());
-    if (url.pathname.startsWith('/world/')) terrainRequests.push(url.pathname + url.search);
+    if (url.pathname.startsWith('/world/')) worldRequests.push(url.pathname + url.search);
   });
 
   await openExplore(page, '?test');
 
-  expect(terrainRequests.sort()).toEqual(
-    manifest.zones
-      .map(({ layers: { terrain } }) => `/world/${terrain.file}?v=${terrain.sha256.slice(0, 16)}`)
-      .sort(),
+  // Terreno, strade ed edifici di ogni zona, ciascuno con l'impronta come chiave di cache.
+  expect(worldRequests.sort()).toEqual(
+    allLayers.map((layer) => `/world/${layer.file}?v=${layer.sha256.slice(0, 16)}`).sort(),
   );
   const state = await snapshot(page);
-  expect(state.cachedModels).toBe(manifest.zones.length);
-  // Una mesh per zona, quindi una draw call ciascuna; i triangoli sono quelli del manifest
-  // (gonne comprese: stanno sotto il bordo ma vengono comunque disegnate).
-  expect(state.renderStats?.drawCalls).toBe(manifest.zones.length);
+  expect(state.cachedModels).toBe(allLayers.length);
+  // Un GLB per layer con una sola mesh e un solo materiale: una draw call ciascuno. I
+  // triangoli sono quelli del manifest (gonne del terreno e fondazioni comprese).
+  expect(state.renderStats?.drawCalls).toBe(allLayers.length);
   expect(state.renderStats?.triangles).toBe(
-    manifest.zones.reduce((sum, zone) => sum + zone.layers.terrain.triangles, 0),
+    allLayers.reduce((sum, layer) => sum + layer.triangles, 0),
   );
+});
+
+test('the reference views stay within the rendering budget (M3.6)', async ({ page }) => {
+  await openExplore(page, '?test');
+  for (const name of ['Vista d’insieme', 'Verso il nord']) {
+    await page.getByRole('button', { name }).click();
+    // Si riapplica l'inquadratura raggiunta e si aspetta il frame successivo: i contatori
+    // sono quelli di un frame disegnato da lì.
+    const view = (await snapshot(page)).cameraView;
+    if (view === undefined) throw new Error('No camera view');
+    await goTo(page, view);
+    const stats = (await snapshot(page)).renderStats;
+    expect(stats?.drawCalls, name).toBeLessThanOrEqual(RENDER_BUDGET.maxDrawCalls);
+    expect(stats?.triangles, name).toBeLessThanOrEqual(RENDER_BUDGET.maxTriangles);
+  }
 });
 
 test('the north view looks from Piazza del Popolo towards Piazza San Paolo', async ({ page }) => {
