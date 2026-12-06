@@ -1,0 +1,48 @@
+{
+  "$schema": "../../../schemas/place.schema.json",
+  "slug": "san-paolo",
+  "zone": "piazza-san-paolo",
+  "order": 3,
+  "location": { "easting": 491323.7, "northing": 4102042.0 },
+  "osm": "way/302410132",
+  "monument": {
+    "assetId": "san-paolo",
+    "osm": "way/302410132",
+    "anchor": { "easting": 491330.1, "northing": 4102028.0 },
+    "headingDeg": 155.6,
+    "placeholder": {
+      "kind": "church-baroque",
+      "width": 20,
+      "depth": 31,
+      "facadeHeight": 22,
+      "orders": 3,
+      "bellTower": { "height": 34, "position": "centre" }
+    }
+  },
+  "bookmarks": [
+    {
+      "id": "arrival",
+      "position": [-134, 38, -241],
+      "target": [-159, 18, -296],
+      "visualTest": true
+    },
+    { "id": "facade", "position": [-147, 24, -270], "target": [-159, 16, -296] }
+  ],
+  "pois": [
+    {
+      "id": "basilica",
+      "kind": "monument",
+      "position": { "frame": "monument", "offset": [0, 14, -15] }
+    },
+    {
+      "id": "bell-chamber",
+      "kind": "detail",
+      "position": { "frame": "monument", "offset": [0, 27, 0] }
+    },
+    {
+      "id": "portico",
+      "kind": "detail",
+      "position": { "frame": "monument", "offset": [0, 4, 1] }
+    }
+  ]
+}

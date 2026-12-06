@@ -79,6 +79,7 @@ Vincoli:
   - `place.ts`: `PlaceSchema`, `MonumentRefSchema`, `PlaceholderSpecSchema` (unione con `kind`, per ora `church-baroque`), `PoiSchema`, `CameraBookmarkSchema`;
   - `placeText.ts`: `PlaceTextSchema` (frontmatter: titolo, sommario, testi dei punti di interesse, immagini con testo alternativo obbligatorio);
   - `common.ts`: `UtmPointSchema`, `OsmElementSchema`.
+- **Monumento ed edificio OSM** (aggiunto in M4.2): `monument.osm` indica l'edificio OSM che il monumento rappresenta, perché la pipeline lo tolga dal layer degli edifici estrusi (M4.3) e non resti un doppione sotto il segnaposto.
 - **Regole dello stesso file** in `superRefine`, con il percorso del campo: identificativi unici, punti di interesse `monument` solo se c'è un monumento.
 - **Misure plausibili**: le dimensioni dei segnaposto hanno limiti (per esempio facciata tra 4 e 60 m), per scartare errori di unità come centimetri o chilometri.
 - **JSON Schema esportati**: `place.schema.json`, `place-text.schema.json`.

@@ -28,6 +28,25 @@ Modello completo e motivazioni: [ADR-0017](../docs/adr/0017-modello-dei-contenut
 - **`it.md`, `en.md`**: frontmatter YAML tra due righe `---` con `title`, `summary`, `pois` (nome e descrizione di ogni punto di interesse di `place.json`) e `images` (`file`, `alt` obbligatorio, `credit` se l'immagine non è nostra). Il corpo è Markdown **senza HTML**: per un `<` letterale si scrive `\<`. I link sono ammessi solo verso `https:`, `http:`, `mailto:` o percorsi relativi.
 - **`npm run content:check`** segnala ogni problema come `file:riga: messaggio`.
 
+## Provenienza dei dati dei tre luoghi (M4.2)
+
+Posizioni ed edifici dallo snapshot OSM del 2026-12-01 (ODbL), quote dal DEM TINITALY. Le misure che le fonti non danno sono **stime**, da verificare con lo studio o sul posto.
+
+| Luogo | Valore | Fonte |
+|---|---|---|
+| San Sebastiano | posizione, ancoraggio (centro del lato corto nord), larghezza 22 m e profondità 50 m | impronta OSM `way/1060285144`, rettangolo minimo |
+| | azimut 9,4° (facciata verso nord) | lato corto che guarda Piazza del Popolo: 55 m liberi davanti, nessun edificio |
+| | 3 ordini, campanile al centro della facciata, nessuna cupola, sommità a 42 m | voce di Wikipedia (it), sezione sulla facciata |
+| | altezza della facciata 26 m | **stima** (i primi due ordini sotto la cella campanaria) |
+| San Paolo | posizione, ancoraggio (centro del corpo che sporge verso la piazza) | impronta OSM `way/302410132` |
+| | azimut 155,6° (facciata verso sud-sud-est) | **dedotto**: lato con il corpo sporgente (facciata a torre con portico) e con lo spazio libero più ampio (49 m), rivolto verso la Chiesa Madre (San Nicolò, 79 m a 165°), che le fonti danno sulla stessa piazza. Da verificare |
+| | 3 ordini, cella campanaria al centro, cuspide a bulbo, portico a tre archi | voci di Wikipedia (it, en) |
+| | larghezza 20 m, profondità 31 m, facciata 22 m, campanile 34 m | **stime**: l'impronta OSM (53 × 21 m) comprende probabilmente edifici annessi |
+| Corso Vittorio Emanuele | posizione (punto medio del tratto nella zona) | `way/837942637` |
+| Tutti | quote delle inquadrature | DEM TINITALY nei punti di facciata e piazza |
+
+I testi (`it.md`, `en.md`) riportano solo fatti delle fonti citate, scritti con parole nostre: date, autori, numero di ordini e di gradini. Sono bozze brevi: i testi completi e la loro approvazione arrivano con M6.4.
+
 Come aggiungere un luogo: [architettura §13](../docs/architecture.md#13-come-si-aggiunge-un-nuovo-luogo).
 
 Licenza dei contenuti originali: CC BY 4.0 (vedi README principale).

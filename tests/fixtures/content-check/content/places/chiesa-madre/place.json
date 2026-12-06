@@ -6,6 +6,7 @@
   "osm": "way/123",
   "monument": {
     "assetId": "chiesa-madre",
+    "osm": "way/123",
     "anchor": { "easting": 500010, "northing": 4100020 },
     "headingDeg": 180,
     "placeholder": {

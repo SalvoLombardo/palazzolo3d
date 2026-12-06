@@ -1,0 +1,44 @@
+{
+  "$schema": "../../../schemas/place.schema.json",
+  "slug": "san-sebastiano",
+  "zone": "piazza-del-popolo",
+  "order": 1,
+  "location": { "easting": 491487.1, "northing": 4101675.8 },
+  "osm": "way/1060285144",
+  "monument": {
+    "assetId": "san-sebastiano",
+    "osm": "way/1060285144",
+    "anchor": { "easting": 491491.2, "northing": 4101700.3 },
+    "headingDeg": 9.4,
+    "placeholder": {
+      "kind": "church-baroque",
+      "width": 22,
+      "depth": 50,
+      "facadeHeight": 26,
+      "orders": 3,
+      "bellTower": { "height": 42, "position": "centre" }
+    }
+  },
+  "bookmarks": [
+    { "id": "arrival", "position": [14, 40, -37], "target": [2, 20, 32], "visualTest": true },
+    { "id": "facade", "position": [7, 28, 2], "target": [2, 18, 32] },
+    { "id": "from-above", "position": [40, 120, -30], "target": [0, 10, 45] }
+  ],
+  "pois": [
+    {
+      "id": "basilica",
+      "kind": "monument",
+      "position": { "frame": "monument", "offset": [0, 15, -25] }
+    },
+    {
+      "id": "bell-chamber",
+      "kind": "detail",
+      "position": { "frame": "monument", "offset": [0, 33, 0] }
+    },
+    {
+      "id": "staircase",
+      "kind": "detail",
+      "position": { "frame": "monument", "offset": [0, 1, 5] }
+    }
+  ]
+}

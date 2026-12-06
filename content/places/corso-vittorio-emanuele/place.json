@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../schemas/place.schema.json",
+  "slug": "corso-vittorio-emanuele",
+  "zone": "corso-vittorio-emanuele",
+  "order": 2,
+  "location": { "easting": 491178.8, "northing": 4101685.4 },
+  "osm": "way/837942637",
+  "bookmarks": [
+    { "id": "arrival", "position": [-110, 80, 18], "target": [-310, 21, 47], "visualTest": true },
+    { "id": "from-west", "position": [-520, 70, 85], "target": [-310, 21, 47] }
+  ],
+  "pois": []
+}
