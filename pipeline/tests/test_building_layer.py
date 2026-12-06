@@ -16,6 +16,7 @@ from test_gltf import accessor, read_glb
 
 from palazzolo_pipeline.building_layer import (
     BUILDING_ID_ATTRIBUTE,
+    BUILDING_QUANTIZATION_M,
     BuildingFootprint,
     BuildingLayerError,
     build_zone_buildings,
@@ -122,25 +123,31 @@ def test_a_zone_without_buildings_has_no_layer(flat_raster: Path) -> None:
     assert build_zone_buildings([], flat_raster, "empty", ORIGIN) is None
 
 
-def test_the_zone_glb_has_one_mesh_with_building_ids(flat_raster: Path) -> None:
+def test_the_zone_glb_has_one_quantized_mesh_with_building_ids(flat_raster: Path) -> None:
     buildings = [_building("way/1", _square(0, 0, 10)), _building("way/7", _square(20, 0, 10))]
     built = build_zone_buildings(buildings, flat_raster, "test", ORIGIN)
     assert built is not None
-    mesh, data = built
 
-    document, binary = read_glb(data)
+    document, binary = read_glb(built.data)
     [gltf_mesh] = document["meshes"]
     assert gltf_mesh["name"] == "buildings-test"
     assert gltf_mesh["extras"] == {"buildingIds": ["way/1", "way/7"]}
     assert len(gltf_mesh["primitives"]) == 1  # una draw call per zona
     primitive = gltf_mesh["primitives"][0]
+    assert built.triangles == document["accessors"][primitive["indices"]]["count"] // 3
+
+    # Posizioni al centimetro (M3.4): ciò che la GPU vedrà sono le posizioni del layer.
+    assert document["extensionsRequired"] == ["KHR_mesh_quantization"]
+    node = document["nodes"][0]
+    assert node["scale"] == [BUILDING_QUANTIZATION_M] * 3
+    values = accessor(document, binary, primitive["attributes"]["POSITION"])
+    restored = np.asarray(node["translation"]) + values * BUILDING_QUANTIZATION_M
+    np.testing.assert_allclose(restored, built.positions, atol=1e-9)
 
     ids = accessor(document, binary, primitive["attributes"][BUILDING_ID_ATTRIBUTE]).ravel()
-    positions = accessor(document, binary, primitive["attributes"]["POSITION"])
-    np.testing.assert_array_equal(ids, mesh.building_ids)
     assert sorted(set(ids.tolist())) == [0.0, 1.0]
     # Ogni indice punta all'edificio giusto: i vertici dell'edificio 1 stanno a est (x maggiore).
-    assert positions[ids == 1][:, 0].min() > positions[ids == 0][:, 0].max()
+    assert restored[ids == 1][:, 0].min() > restored[ids == 0][:, 0].max()
 
 
 def test_the_base_is_below_the_ground_and_the_roof_at_the_height(flat_raster: Path) -> None:
@@ -148,6 +155,7 @@ def test_the_base_is_below_the_ground_and_the_roof_at_the_height(flat_raster: Pa
         [_building("way/1", _square(0, 0, 10), 9.9)], flat_raster, "t", ORIGIN
     )
     assert built is not None
-    heights = built[0].positions[:, 1].astype(np.float64) + ORIGIN.elevation
-    assert heights.min() == pytest.approx(GROUND - FOUNDATION_M, abs=1e-3)
-    assert heights.max() == pytest.approx(GROUND + 9.9, abs=1e-3)
+    # Entro mezzo centimetro: il passo della quantizzazione.
+    heights = built.positions[:, 1] + ORIGIN.elevation
+    assert heights.min() == pytest.approx(GROUND - FOUNDATION_M, abs=0.005)
+    assert heights.max() == pytest.approx(GROUND + 9.9, abs=0.005)

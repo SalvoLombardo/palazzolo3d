@@ -20,6 +20,20 @@ ordine casuale delle chiavi) e non aggiunge dipendenze.
 
 Tutto è little-endian, come chiede la specifica: da qui i tipi numpy espliciti `<f4`, `<u2`,
 `<u4`.
+
+**Quantizzazione (M3.4, ADR-0014).** Su richiesta (`GltfMesh.quantization_step`), posizioni e
+normali si scrivono come interi invece che float32, con l'estensione `KHR_mesh_quantization`
+(glossario: "Quantizzazione"):
+
+- posizioni: uint16, multipli interi di un passo fisso (1 cm per gli edifici) a partire dal
+  minimo della mesh; il nodo porta traslazione (il minimo) e scala (il passo), così la GPU
+  ritrova i metri senza che il file contenga float. Errore massimo: mezzo passo;
+- normali: int8 "normalizzati" (127 = 1,0): per l'illuminazione un errore di 1/127 non si vede.
+
+Gli interi, a differenza dei float, si comprimono molto bene con meshopt (passo successivo,
+fuori da Python: `scripts/compress-glb.ts`). Ogni elemento di un attributo per vertice deve
+iniziare a un multiplo di 4 byte: tre uint16 (6 byte) si allargano a 8, tre int8 a 4, con
+un componente di riempimento a zero (`byteStride`).
 """
 
 from __future__ import annotations
@@ -33,6 +47,7 @@ import numpy as np
 import numpy.typing as npt
 
 # Costanti della specifica glTF 2.0 (sono i codici delle costanti WebGL corrispondenti).
+_BYTE = 5120
 _FLOAT = 5126
 _UNSIGNED_SHORT = 5123
 _UNSIGNED_INT = 5125
@@ -48,6 +63,9 @@ _CHUNK_BIN = b"BIN\x00"
 #: Con indici a 16 bit il valore 65535 è riservato (primitive restart): al massimo 65535
 #: vertici, cioè indici da 0 a 65534. Oltre si passa a 32 bit.
 _MAX_UINT16_VERTICES = 65535
+#: Valore massimo di una coordinata quantizzata (uint16).
+_MAX_QUANTIZED = 65535
+_KHR_MESH_QUANTIZATION = "KHR_mesh_quantization"
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,6 +96,41 @@ class GltfMesh:
     #: Attributi per vertice dell'applicazione (un float32 per vertice). La specifica vuole che
     #: il nome inizi con `_` (es. `_BUILDING_ID`); GLTFLoader lo rende minuscolo (`_building_id`).
     custom_attributes: Mapping[str, npt.NDArray[np.float32]] = field(default_factory=dict)
+    #: Passo della quantizzazione delle posizioni in metri (vedi docstring del modulo), o
+    #: `None` per scrivere float32 (il terreno: i vertici sul bordo comune a due zone devono
+    #: coincidere esattamente, ADR-0010).
+    quantization_step: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class QuantizedPositions:
+    """Posizioni come interi: `origin + values * step` restituisce i metri."""
+
+    values: npt.NDArray[np.uint16]  # (n, 3)
+    origin: tuple[float, float, float]
+    step: float
+
+    def dequantized(self) -> npt.NDArray[np.float64]:
+        """Le posizioni che la GPU ricostruirà: servono per le scatole del manifest."""
+        return np.asarray(self.origin) + self.values.astype(np.float64) * self.step
+
+
+def quantize_positions(positions: npt.NDArray[np.float32], step: float) -> QuantizedPositions:
+    """Posizioni arrotondate al passo, a partire dal minimo di ogni asse."""
+    low = positions.min(axis=0).astype(np.float64)
+    values = np.rint((positions.astype(np.float64) - low) / step)
+    if values.max() > _MAX_QUANTIZED:
+        extent = float((positions.max(axis=0) - positions.min(axis=0)).max())
+        raise ValueError(f"mesh spans {extent:.1f} m: too large for a {step} m step in uint16")
+    origin = (float(low[0]), float(low[1]), float(low[2]))
+    return QuantizedPositions(values.astype(np.uint16), origin, step)
+
+
+def _padded(array: npt.NDArray[np.generic], dtype: str) -> npt.NDArray[np.generic]:
+    """Elementi VEC3 allargati a 4 componenti (l'ultimo a zero) per l'allineamento a 4 byte."""
+    padded = np.zeros((len(array), 4), dtype=dtype)
+    padded[:, :3] = array
+    return padded
 
 
 def encode_glb(mesh: GltfMesh, *, generator: str) -> bytes:
@@ -92,8 +145,39 @@ def encode_glb(mesh: GltfMesh, *, generator: str) -> bytes:
         if not name.startswith("_") or values.shape != (vertex_count,):
             raise ValueError(f"custom attribute {name!r} must start with '_' and have n values")
 
-    positions = np.ascontiguousarray(mesh.positions, dtype="<f4")
-    normals = np.ascontiguousarray(mesh.normals, dtype="<f4")
+    node: dict[str, object] = {"name": mesh.name, "mesh": 0}
+    position_accessor: dict[str, object]
+    normal_accessor: dict[str, object]
+    vertex_views: list[tuple[npt.NDArray[np.generic], int | None]]
+    if mesh.quantization_step is None:
+        positions = np.ascontiguousarray(mesh.positions, dtype="<f4")
+        normals = np.ascontiguousarray(mesh.normals, dtype="<f4")
+        position_accessor = {
+            "componentType": _FLOAT,
+            # Obbligatori per POSITION: il loader li usa come bounding box senza leggere i
+            # vertici. Devono essere i valori float32 esatti, non arrotondati.
+            "min": [float(v) for v in positions.min(axis=0)],
+            "max": [float(v) for v in positions.max(axis=0)],
+        }
+        normal_accessor = {"componentType": _FLOAT}
+        vertex_views = [(positions, None), (normals, None)]
+    else:
+        quantized = quantize_positions(mesh.positions, mesh.quantization_step)
+        # Il nodo riporta gli interi in metri: prima la scala (il passo), poi la traslazione.
+        node["translation"] = list(quantized.origin)
+        node["scale"] = [mesh.quantization_step] * 3
+        normals_i8 = np.clip(np.rint(mesh.normals.astype(np.float64) * 127), -127, 127)
+        position_accessor = {
+            "componentType": _UNSIGNED_SHORT,
+            # Con la quantizzazione min e max sono negli interi dell'accessor.
+            "min": [int(v) for v in quantized.values.min(axis=0)],
+            "max": [int(v) for v in quantized.values.max(axis=0)],
+        }
+        normal_accessor = {"componentType": _BYTE, "normalized": True}
+        vertex_views = [
+            (_padded(quantized.values, "<u2"), 8),
+            (_padded(normals_i8, "<i1"), 4),
+        ]
     custom = [
         (name, np.ascontiguousarray(values, dtype="<f4"))
         for name, values in mesh.custom_attributes.items()
@@ -105,27 +189,33 @@ def encode_glb(mesh: GltfMesh, *, generator: str) -> bytes:
     binary = bytearray()
     views: list[dict[str, int]] = []
     # Ordine delle fette: posizioni, normali, attributi dell'applicazione, indici. Senza
-    # attributi in più il file è identico a prima (i GLB del terreno non cambiano).
-    for array, target in (
-        (positions, _ARRAY_BUFFER),
-        (normals, _ARRAY_BUFFER),
-        *((values, _ARRAY_BUFFER) for _, values in custom),
-        (indices, _ELEMENT_ARRAY_BUFFER),
-    ):
+    # attributi in più né quantizzazione il file è identico a prima (i GLB del terreno non
+    # cambiano).
+    slices: list[tuple[npt.NDArray[np.generic], int, int | None]] = [
+        *((array, _ARRAY_BUFFER, stride) for array, stride in vertex_views),
+        *((values, _ARRAY_BUFFER, None) for _, values in custom),
+        (indices, _ELEMENT_ARRAY_BUFFER, None),
+    ]
+    for array, target, stride in slices:
         # Ogni fetta inizia a un multiplo di 4 byte: la specifica lo richiede perché la GPU
         # legge i float32 allineati.
         offset = len(binary)
         binary += array.tobytes()
-        views.append(
-            {"buffer": 0, "byteOffset": offset, "byteLength": array.nbytes, "target": target}
-        )
+        view = {"buffer": 0, "byteOffset": offset, "byteLength": array.nbytes}
+        if stride is not None:
+            view["byteStride"] = stride
+        views.append({**view, "target": target})
         binary += b"\x00" * (-len(binary) % 4)
 
+    extensions = [_KHR_MESH_QUANTIZATION] if mesh.quantization_step is not None else []
     document = {
         "asset": {"version": "2.0", "generator": generator},
+        # "Required": un loader che non conosce la quantizzazione deve rifiutare il file, non
+        # mostrare interi scambiati per metri.
+        **({"extensionsUsed": extensions, "extensionsRequired": extensions} if extensions else {}),
         "scene": 0,
         "scenes": [{"nodes": [0]}],
-        "nodes": [{"name": mesh.name, "mesh": 0}],
+        "nodes": [node],
         "meshes": [
             {
                 "name": mesh.name,
@@ -157,15 +247,18 @@ def encode_glb(mesh: GltfMesh, *, generator: str) -> bytes:
         "accessors": [
             {
                 "bufferView": 0,
-                "componentType": _FLOAT,
+                "componentType": position_accessor["componentType"],
                 "count": vertex_count,
                 "type": "VEC3",
-                # Obbligatori per POSITION: il loader li usa come bounding box senza leggere i
-                # vertici. Devono essere i valori float32 esatti, non arrotondati.
-                "min": [float(v) for v in positions.min(axis=0)],
-                "max": [float(v) for v in positions.max(axis=0)],
+                **{k: v for k, v in position_accessor.items() if k != "componentType"},
             },
-            {"bufferView": 1, "componentType": _FLOAT, "count": vertex_count, "type": "VEC3"},
+            {
+                "bufferView": 1,
+                "componentType": normal_accessor["componentType"],
+                **({"normalized": True} if "normalized" in normal_accessor else {}),
+                "count": vertex_count,
+                "type": "VEC3",
+            },
             *(
                 {
                     "bufferView": 2 + i,

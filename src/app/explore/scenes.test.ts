@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { Box3, Mesh, Vector3, type Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { describe, expect, it } from 'vitest';
 
 import { WorldSchema } from '../../content/schema/world.ts';
@@ -44,11 +45,15 @@ function plannedCentre(id: string): { x: number; z: number } {
   };
 }
 
-/** Legge un GLB versionato con lo stesso loader del motore (senza i decoder: non servono). */
+/**
+ * Legge un GLB versionato con lo stesso loader del motore e il suo decoder meshopt (gli
+ * edifici sono compressi, M3.4); KTX2 non serve, i file del mondo non hanno texture.
+ */
 async function loadGlb(file: string): Promise<Object3D> {
   const bytes = readFileSync(new URL(`../../../public/world/${file}`, import.meta.url));
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-  return (await new GLTFLoader().parseAsync(buffer, '')).scene;
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  return (await loader.parseAsync(buffer, '')).scene;
 }
 
 const loadTerrain = (z: ManifestZone): Promise<Object3D> => loadGlb(z.layers.terrain.file);
@@ -145,6 +150,22 @@ describe('the real world (manifest and GLB files)', () => {
       expect(buildingIds.every((id) => /^(way|relation)\/\d+$/.test(id))).toBe(true);
     },
   );
+
+  it('decodes the compressed buildings into centimetre integers with a scale (M3.4)', async () => {
+    const layer = zone('piazza-del-popolo').layers.buildings;
+    if (layer === undefined) throw new Error('No buildings');
+    const mesh = onlyMesh(await loadGlb(layer.file));
+    // Interi a 16 bit sulla GPU: la scala del nodo (il passo di 1 cm) li riporta in metri.
+    expect(mesh.geometry.getAttribute('position').array).toBeInstanceOf(Uint16Array);
+    expect(mesh.scale.toArray()).toEqual([0.01, 0.01, 0.01]);
+    // Normali int8 "normalizzate": Three.js le legge già divise per 127.
+    const normals = mesh.geometry.getAttribute('normal');
+    expect(normals.normalized).toBe(true);
+    for (let index = 0; index < normals.count; index += 1) {
+      const length = Math.hypot(normals.getX(index), normals.getY(index), normals.getZ(index));
+      expect(length).toBeCloseTo(1, 1);
+    }
+  });
 
   it('gives the surface normals an upward direction', async () => {
     const z = zone('piazza-del-popolo');

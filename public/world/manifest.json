@@ -17,7 +17,7 @@
           -103.89
         ],
         "max": [
-          110.57,
+          110.58,
           24.57,
           156.29
         ]
@@ -31,8 +31,8 @@
         },
         "buildings": {
           "file": "buildings/piazza-del-popolo.glb",
-          "sha256": "2668c3f1cbe1bf8a5bc679d4f5f1abcde694218142d304b8c3d70f15a8e8123f",
-          "bytes": 204812,
+          "sha256": "a30cd1b17f35d1d4df5e6aa738585b06f0355c18d84090c5833dba5078ebcb8f",
+          "bytes": 49704,
           "triangles": 2712
         }
       }
@@ -60,8 +60,8 @@
         },
         "buildings": {
           "file": "buildings/corso-vittorio-emanuele.glb",
-          "sha256": "25c6d4fe40b2c03d2d1462d71190b5baccc2277487d5ed2d2aa8342bd7be07f8",
-          "bytes": 341820,
+          "sha256": "072f3534266d9becf88ceec3f69bdc28b03555629d96bca80ad696a92b44619d",
+          "bytes": 82200,
           "triangles": 4548
         }
       }
@@ -75,7 +75,7 @@
           -401.19
         ],
         "max": [
-          -37.53,
+          -37.52,
           28.63,
           -218.29
         ]
@@ -89,8 +89,8 @@
         },
         "buildings": {
           "file": "buildings/piazza-san-paolo.glb",
-          "sha256": "3fd59e2d20f8e5f12b17b4d1b6d6a3a63dbf0da228d2398b7ddd996e47dc3569",
-          "bytes": 124144,
+          "sha256": "f2fa748a9dec5003968e5dce0b8259f86c3dfb50d155d904b900aeb237b2c824",
+          "bytes": 30900,
           "triangles": 1640
         }
       }

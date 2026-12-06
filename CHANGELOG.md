@@ -17,6 +17,11 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
   - layer `buildings` facoltativo nel manifest del mondo (Zod, JSON Schema esportato, pipeline); la scatola della zona contiene anche gli edifici; la fonte OSM (ODbL) tra le `sources`;
   - lo scrittore dei GLB accetta attributi per vertice dell'applicazione ed elenchi di stringhe nelle `extras`; i GLB del terreno restano identici byte per byte;
   - lo script dei budget somma tutti i layer di una zona.
+- GLB degli edifici ottimizzati (M3.4, [ADR-0014](docs/adr/0014-compressione-dei-glb-del-mondo.md)):
+  - lo scrittore GLB della pipeline quantizza su richiesta posizioni (uint16 al centimetro, scala sul nodo) e normali (int8), con `KHR_mesh_quantization`;
+  - `palazzolo-pipeline build` comprime i GLB degli edifici con meshopt senza perdita, passandoli a `scripts/compress-glb.ts` (glTF Transform + encoder ufficiale di meshoptimizer, già in uso per il modello di prova): da 655 a 159 KiB; il terreno resta invariato;
+  - budget per zona di draw call (≤ 10) e triangoli (≤ 30 000), contati sui GLB veri della build dallo script dei budget;
+  - il job `pipeline` della CI installa Node e le dipendenze npm.
 - Dipendenze della pipeline: `shapely` 2.2.0 (BSD-3-Clause, GEOS LGPL-2.1) e, per i tipi, `types-shapely` (Apache-2.0).
 
 ## [0.3.0] - 2026-12-06

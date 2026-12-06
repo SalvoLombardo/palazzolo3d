@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { checkBudgets, type Budgets } from './budgets.ts';
+import { fakeGlb } from './glb.fixture.ts';
 
 const budgets: Budgets = {
   pages: {
@@ -162,7 +163,16 @@ describe('checkBudgets', () => {
   });
 
   describe('world data', () => {
-    const world = { manifest: 'world/manifest.json', maxZoneMiB: 0.01, maxTotalMiB: 0.015 };
+    const world = {
+      manifest: 'world/manifest.json',
+      maxZoneMiB: 0.01,
+      maxTotalMiB: 0.015,
+      maxZoneDrawCalls: 2,
+      maxZoneTriangles: 1000,
+    };
+    /** Un GLB di `kib` KiB con una primitiva per voce di `triangles`. */
+    const glb = (kib: number, ...triangles: number[]): Uint8Array =>
+      fakeGlb({ bytes: kib * 1024, primitives: triangles.map((count) => ({ triangles: count })) });
     const sha256 = '0'.repeat(64);
     const layer = (folder: string, id: string) => ({
       file: `${folder}/${id}.glb`,
@@ -194,35 +204,49 @@ describe('checkBudgets', () => {
     it('measures the real files of each zone', () => {
       const files = new Map([
         ['world/manifest.json', manifest('a', 'b')],
-        ['world/terrain/a.glb', new Uint8Array(4 * 1024)],
-        ['world/terrain/b.glb', new Uint8Array(2 * 1024)],
+        ['world/terrain/a.glb', glb(4, 300)],
+        ['world/terrain/b.glb', glb(2, 100)],
       ]);
       const report = checkBudgets(files, { ...budgets, world });
       expect(report.violations).toEqual([]);
       expect(report.zones).toEqual([
-        { zone: 'a', mib: 4 / 1024 },
-        { zone: 'b', mib: 2 / 1024 },
+        { zone: 'a', mib: 4 / 1024, drawCalls: 1, triangles: 300 },
+        { zone: 'b', mib: 2 / 1024, drawCalls: 1, triangles: 100 },
       ]);
     });
 
-    it('adds the buildings to the weight of their zone', () => {
+    it('adds the buildings to the weight, draw calls and triangles of their zone', () => {
       const files = new Map([
         ['world/manifest.json', manifest('a', 'built')],
-        ['world/terrain/a.glb', new Uint8Array(1024)],
-        ['world/terrain/built.glb', new Uint8Array(1024)],
-        ['world/buildings/built.glb', new Uint8Array(3 * 1024)],
+        ['world/terrain/a.glb', glb(1, 300)],
+        ['world/terrain/built.glb', glb(1, 300)],
+        ['world/buildings/built.glb', glb(3, 600)],
       ]);
       expect(checkBudgets(files, { ...budgets, world }).zones).toEqual([
-        { zone: 'a', mib: 1 / 1024 },
-        { zone: 'built', mib: 4 / 1024 },
+        { zone: 'a', mib: 1 / 1024, drawCalls: 1, triangles: 300 },
+        { zone: 'built', mib: 4 / 1024, drawCalls: 2, triangles: 900 },
+      ]);
+    });
+
+    it('flags zones with too many draw calls or triangles, and unreadable GLB files', () => {
+      const files = new Map([
+        ['world/manifest.json', manifest('a', 'built')],
+        ['world/terrain/a.glb', glb(1, 300, 300, 300)],
+        ['world/terrain/built.glb', new Uint8Array(1024)],
+        ['world/buildings/built.glb', glb(1, 1200)],
+      ]);
+      expect(checkBudgets(files, { ...budgets, world }).violations).toEqual([
+        'world/terrain/built.glb is not a readable GLB',
+        'zone a: 3 draw calls > 2',
+        'zone built: 1200 triangles > 1000',
       ]);
     });
 
     it('flags heavy zones, a heavy world and missing files', () => {
       const files = new Map([
         ['world/manifest.json', manifest('a', 'b', 'c')],
-        ['world/terrain/a.glb', new Uint8Array(20 * 1024)],
-        ['world/terrain/b.glb', new Uint8Array(1024)],
+        ['world/terrain/a.glb', glb(20, 10)],
+        ['world/terrain/b.glb', glb(1, 10)],
       ]);
       expect(checkBudgets(files, { ...budgets, world }).violations).toEqual([
         'World file not found in dist: world/terrain/c.glb',

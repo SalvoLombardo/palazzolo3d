@@ -12,6 +12,7 @@ import pytest
 
 from palazzolo_pipeline import __version__
 from palazzolo_pipeline.cli import EXIT_CONFIG_ERROR, build_parser, main
+from palazzolo_pipeline.compression import CompressionError
 from palazzolo_pipeline.world import REPO_ROOT
 
 
@@ -208,10 +209,30 @@ def test_build_is_deterministic_and_validate_accepts_its_output(
     zone = next(z for z in manifest["zones"] if z["id"] == "piazza-del-popolo")
     assert zone["layers"]["buildings"]["file"] == "buildings/piazza-del-popolo.glb"
     assert [source["id"] for source in manifest["sources"]][-1] == "osm-palazzolo"
+    # Gli edifici sono compressi con meshopt (M3.4); il terreno no (ADR-0014).
+    buildings = (first / "buildings" / "piazza-del-popolo.glb").read_bytes()
+    terrain = (first / "terrain" / "piazza-del-popolo.glb").read_bytes()
+    assert b"EXT_meshopt_compression" in buildings
+    assert b"EXT_meshopt_compression" not in terrain
 
     capsys.readouterr()
     assert main(["validate", "--output-dir", str(first)]) == 0
     assert "valid, 3 zones, files match" in capsys.readouterr().out
+
+
+def test_a_failed_compression_stops_the_build(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data = _with_synthetic_dem(tmp_path / "data")
+    assert main(["prepare", "--data-dir", str(data)]) == 0
+
+    def broken(_data: bytes) -> bytes:
+        raise CompressionError("meshopt compression failed: boom")
+
+    args = ["build", "--data-dir", str(data), "--output-dir", str(tmp_path / "world")]
+    assert main(args, compress=broken) == EXIT_CONFIG_ERROR
+    assert "meshopt compression failed: boom" in capsys.readouterr().err
+    assert not (tmp_path / "world" / "manifest.json").exists()
 
 
 def test_build_requires_the_osm_extract_first(

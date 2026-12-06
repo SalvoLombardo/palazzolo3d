@@ -15,10 +15,10 @@ import numpy as np
 import numpy.typing as npt
 import pytest
 
-from palazzolo_pipeline.gltf import GltfMesh, PbrMaterial, encode_glb
+from palazzolo_pipeline.gltf import GltfMesh, PbrMaterial, encode_glb, quantize_positions
 
 MATERIAL = PbrMaterial(name="test", base_color=(0.5, 0.25, 0.125, 1.0))
-COMPONENT_DTYPES = {5126: "<f4", 5123: "<u2", 5125: "<u4"}
+COMPONENT_DTYPES = {5120: "<i1", 5126: "<f4", 5123: "<u2", 5125: "<u4"}
 COMPONENTS = {"SCALAR": 1, "VEC3": 3}
 
 
@@ -50,9 +50,15 @@ def accessor(document: dict[str, Any], binary: bytes, index: int) -> npt.NDArray
     assert view["byteOffset"] % 4 == 0
     dtype = np.dtype(COMPONENT_DTYPES[spec["componentType"]])
     width = COMPONENTS[spec["type"]]
-    assert view["byteLength"] == spec["count"] * width * dtype.itemsize
-    raw = binary[view["byteOffset"] : view["byteOffset"] + view["byteLength"]]
-    return np.frombuffer(raw, dtype=dtype).reshape(spec["count"], width)
+    element = width * dtype.itemsize
+    # Con `byteStride` ogni elemento occupa `stride` byte (riempimento compreso).
+    stride = view.get("byteStride", element)
+    assert stride % 4 == 0 or "byteStride" not in view
+    assert view["byteLength"] == spec["count"] * stride
+    raw = np.frombuffer(
+        binary[view["byteOffset"] : view["byteOffset"] + view["byteLength"]], dtype=np.uint8
+    ).reshape(spec["count"], stride)
+    return raw[:, :element].copy().view(dtype).reshape(spec["count"], width)
 
 
 def test_the_glb_round_trips_through_an_independent_reader() -> None:
@@ -152,6 +158,61 @@ def test_invalid_application_attributes_are_rejected(
     mesh = dataclasses.replace(quad(), custom_attributes=attributes)
     with pytest.raises(ValueError, match="must start with"):
         encode_glb(mesh, generator="test")
+
+
+def test_quantized_positions_and_normals_are_integers_with_a_node_transform() -> None:
+    rng = np.random.default_rng(7)
+    positions = rng.uniform(-300, 300, size=(50, 3)).astype(np.float32)
+    directions = rng.normal(size=(50, 3))
+    normals = (directions / np.linalg.norm(directions, axis=1, keepdims=True)).astype(np.float32)
+    triangles = np.arange(48, dtype=np.uint32).reshape(-1, 3)
+    mesh = GltfMesh("q", positions, normals, triangles, MATERIAL, quantization_step=0.01)
+
+    document, binary = read_glb(encode_glb(mesh, generator="test"))
+
+    assert document["extensionsRequired"] == ["KHR_mesh_quantization"]
+    assert document["extensionsUsed"] == ["KHR_mesh_quantization"]
+    primitive = document["meshes"][0]["primitives"][0]
+    node = document["nodes"][0]
+    assert node["scale"] == [0.01, 0.01, 0.01]
+    # Ciò che la GPU ricostruisce: traslazione + interi x passo, entro mezzo centimetro.
+    values = accessor(document, binary, primitive["attributes"]["POSITION"])
+    assert values.dtype == np.dtype("<u2")
+    restored = np.asarray(node["translation"]) + values.astype(np.float64) * 0.01
+    assert np.abs(restored - positions).max() <= 0.005 + 1e-4
+    spec = document["accessors"][primitive["attributes"]["POSITION"]]
+    assert spec["min"] == values.min(axis=0).tolist()
+    assert spec["max"] == values.max(axis=0).tolist()
+    # Normali int8 normalizzate: 127 vale 1,0.
+    normal_spec = document["accessors"][primitive["attributes"]["NORMAL"]]
+    assert normal_spec["normalized"] is True
+    stored = accessor(document, binary, primitive["attributes"]["NORMAL"]) / 127
+    assert np.abs(stored - normals).max() <= 0.5 / 127 + 1e-6
+    # Gli elementi sono allineati a 4 byte: 3 uint16 occupano 8 byte, 3 int8 ne occupano 4.
+    views = document["bufferViews"]
+    assert views[spec["bufferView"]]["byteStride"] == 8
+    assert views[normal_spec["bufferView"]]["byteStride"] == 4
+
+
+def test_the_quantized_box_is_what_the_gpu_will_see() -> None:
+    positions = np.array([[0.004, 0, 0], [12.345, 1.0, -3.0]], dtype=np.float32)
+    quantized = quantize_positions(positions, 0.01)
+    assert quantized.origin == pytest.approx((0.004, 0.0, -3.0))
+    np.testing.assert_allclose(quantized.dequantized(), positions, atol=0.005 + 1e-6)
+    assert quantized.values.max() == 1234  # (12,345 - 0,004) / 0,01 arrotondato
+
+
+def test_a_mesh_too_large_for_the_step_is_rejected() -> None:
+    positions = np.array([[0, 0, 0], [700, 0, 0]], dtype=np.float32)
+    with pytest.raises(ValueError, match="too large"):
+        quantize_positions(positions, 0.01)
+
+
+def test_without_quantization_nothing_changes() -> None:
+    document, _ = read_glb(encode_glb(quad(), generator="test"))
+    assert "extensionsRequired" not in document
+    assert "translation" not in document["nodes"][0]
+    assert all("byteStride" not in view for view in document["bufferViews"])
 
 
 @pytest.mark.parametrize(

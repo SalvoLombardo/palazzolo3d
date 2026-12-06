@@ -49,7 +49,7 @@ def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def scene_box(*positions: npt.NDArray[np.float32]) -> dict[str, list[float]]:
+def scene_box(*positions: npt.NDArray[np.floating]) -> dict[str, list[float]]:
     """Scatola che contiene tutti i vertici dati, arrotondata al centimetro verso l'esterno.
 
     Arrotondare verso l'esterno la mantiene una scatola che contiene davvero le mesh; il
@@ -74,7 +74,7 @@ def zone_entry(
     mesh: TerrainMesh,
     file: str,
     data: bytes,
-    buildings: tuple[npt.NDArray[np.float32], int, str, bytes] | None = None,
+    buildings: tuple[npt.NDArray[np.floating], int, str, bytes] | None = None,
 ) -> dict[str, Any]:
     """Voce del manifest per una zona: terreno (gonne comprese) ed eventuali edifici.
 
