@@ -32,6 +32,7 @@ from palazzolo_pipeline.config import ConfigError, PipelineConfig, SourceConfig,
 from palazzolo_pipeline.manifest import (
     MANIFEST_NAME,
     ManifestError,
+    PublishedLayer,
     build_manifest,
     load_manifest,
     output_problems,
@@ -39,6 +40,7 @@ from palazzolo_pipeline.manifest import (
     zone_entry,
 )
 from palazzolo_pipeline.osm_export import export_odbl
+from palazzolo_pipeline.roads import Road, RoadLayerError, build_zone_roads, load_roads, zone_roads
 from palazzolo_pipeline.sources.coverage import uncovered_points
 from palazzolo_pipeline.sources.fetch import (
     Downloader,
@@ -156,7 +158,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--odbl-dir",
         type=Path,
         default=ODBL_DIR,
-        help="where buildings.geojson from `extract-osm` is (default: pipeline/output/odbl)",
+        help="where the GeoJSON files from `extract-osm` are (default: pipeline/output/odbl)",
     )
     validate = commands.add_parser(
         "validate", help="check the world manifest against its schema and the generated files"
@@ -324,16 +326,26 @@ def _build(
     if missing:
         print(f"error: missing {', '.join(missing)}: run `prepare` first", file=sys.stderr)
         return EXIT_CONFIG_ERROR
-    # Edifici (M3.3): solo se la configurazione chiede i dati OSM; allora il GeoJSON serve.
+    # Edifici (M3.3) e strade (M3.5): solo se la configurazione chiede i dati OSM; allora i
+    # GeoJSON di `extract-osm` servono.
     footprints: list[BuildingFootprint] = []
+    roads: list[Road] = []
     if config.osm is not None:
-        geojson = odbl_dir / "buildings.geojson"
-        if not geojson.exists():
-            print(f"error: missing {geojson.name}: run `extract-osm` first", file=sys.stderr)
+        missing_osm = [
+            name
+            for name in ("buildings.geojson", "roads.geojson")
+            if not (odbl_dir / name).exists()
+        ]
+        if missing_osm:
+            print(
+                f"error: missing {', '.join(missing_osm)}: run `extract-osm` first",
+                file=sys.stderr,
+            )
             return EXIT_CONFIG_ERROR
         try:
-            footprints = load_footprints(geojson)
-        except BuildingLayerError as error:
+            footprints = load_footprints(odbl_dir / "buildings.geojson")
+            roads = load_roads(odbl_dir / "roads.geojson")
+        except (BuildingLayerError, RoadLayerError) as error:
             print(f"error: {error}", file=sys.stderr)
             return EXIT_CONFIG_ERROR
 
@@ -358,26 +370,36 @@ def _build(
                 f"max error {mesh.max_error:.2f} m -> {file} ({len(data)} bytes)"
             )
             in_zone = zone_footprints(footprints, zone.bounds)
-            built = build_zone_buildings(in_zone, rasters[zone.id], zone.id, world.origin)
-            buildings_file = f"buildings/{zone.id}.glb"
-            if built is None:
-                (output_dir / buildings_file).unlink(missing_ok=True)
-                entries[zone.id] = zone_entry(zone.id, mesh, file, data)
-                continue
-            # Compressione meshopt (M3.4): l'impronta del manifest è quella del file finale.
-            buildings_data = compress(built.data)
-            _write(output_dir / buildings_file, buildings_data)
-            entries[zone.id] = zone_entry(
-                zone.id,
-                mesh,
-                file,
-                data,
-                (built.positions, built.triangles, buildings_file, buildings_data),
-            )
-            print(
-                f"{zone.id}: {len(in_zone)} buildings, {built.triangles} triangles "
-                f"-> {buildings_file} ({len(built.data)} -> {len(buildings_data)} bytes, meshopt)"
-            )
+            near_roads = zone_roads(roads, zone.bounds)
+            layers: dict[str, PublishedLayer] = {}
+            for name, built, count in (
+                (
+                    "buildings",
+                    build_zone_buildings(in_zone, rasters[zone.id], zone.id, world.origin),
+                    f"{len(in_zone)} buildings",
+                ),
+                (
+                    "roads",
+                    build_zone_roads(near_roads, mesh, zone.id, world.origin),
+                    f"{len(near_roads)} roads",
+                ),
+            ):
+                layer_file = f"{name}/{zone.id}.glb"
+                if built is None:
+                    # Una zona senza edifici o strade non ha il file: niente residui.
+                    (output_dir / layer_file).unlink(missing_ok=True)
+                    continue
+                # Compressione meshopt (M3.4): l'impronta del manifest è quella del file finale.
+                layer_data = compress(built.data)
+                _write(output_dir / layer_file, layer_data)
+                layers[name] = PublishedLayer(
+                    layer_file, layer_data, built.triangles, built.positions
+                )
+                print(
+                    f"{zone.id}: {count}, {built.triangles} triangles -> {layer_file} "
+                    f"({len(built.data)} -> {len(layer_data)} bytes, meshopt)"
+                )
+            entries[zone.id] = zone_entry(zone.id, mesh, file, data, layers)
         manifest = build_manifest(
             world,
             list(entries.values()),

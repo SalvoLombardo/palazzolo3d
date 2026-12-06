@@ -34,6 +34,12 @@
           "sha256": "a30cd1b17f35d1d4df5e6aa738585b06f0355c18d84090c5833dba5078ebcb8f",
           "bytes": 49704,
           "triangles": 2712
+        },
+        "roads": {
+          "file": "roads/piazza-del-popolo.glb",
+          "sha256": "dba0d3509ad569d72a052b68af60cf76776de71dfd750b9fd2be19f5daf885f3",
+          "bytes": 18536,
+          "triangles": 991
         }
       }
     },
@@ -47,7 +53,7 @@
         ],
         "max": [
           -95.39,
-          30.37,
+          30.57,
           141.56
         ]
       },
@@ -63,6 +69,12 @@
           "sha256": "072f3534266d9becf88ceec3f69bdc28b03555629d96bca80ad696a92b44619d",
           "bytes": 82200,
           "triangles": 4548
+        },
+        "roads": {
+          "file": "roads/corso-vittorio-emanuele.glb",
+          "sha256": "5bc2ff0843606126bafc3eea50950548b2d491096e4f32728b07afc185ab5396",
+          "bytes": 34508,
+          "triangles": 1832
         }
       }
     },
@@ -92,6 +104,12 @@
           "sha256": "f2fa748a9dec5003968e5dce0b8259f86c3dfb50d155d904b900aeb237b2c824",
           "bytes": 30900,
           "triangles": 1640
+        },
+        "roads": {
+          "file": "roads/piazza-san-paolo.glb",
+          "sha256": "8b5aa4d3af3ad4f91f8bba9073796753d6e96b1384447cf0400ac8bd7e599fd7",
+          "bytes": 18956,
+          "triangles": 917
         }
       }
     }
