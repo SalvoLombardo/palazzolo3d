@@ -9,7 +9,9 @@ baricentro: ogni edificio finisce in una sola zona, anche se sporge oltre il con
 gonne del terreno e la fondazione nascondono il bordo).
 
 **Il GLB.** Una sola mesh per zona con tutti gli edifici, un solo materiale (pietra chiara):
-una draw call per zona (glossario: "Draw call", "Merge e BatchedMesh"). Ogni vertice ha
+una draw call per zona (glossario: "Draw call", "Merge e BatchedMesh"). Le posizioni sono
+quantizzate al centimetro e le normali a 8 bit (M3.4, ADR-0014, glossario: "Quantizzazione"):
+il GLB è pronto per la compressione meshopt del comando `build` (`compression.py`). Ogni vertice ha
 l'attributo `_BUILDING_ID` (M3.3.2), l'indice dell'edificio nell'elenco `buildingIds`
 delle `extras` della mesh, che contiene gli id OSM (`way/123`): il motore potrà risalire
 dall'oggetto colpito all'edificio, per selezionarlo o evidenziarlo.
@@ -23,19 +25,21 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 from shapely.geometry import MultiPolygon, Polygon, shape
 
 from palazzolo_pipeline import __version__
 from palazzolo_pipeline.buildings import Footprint, to_utm
 from palazzolo_pipeline.extrusion import GroundSampler, SolidMesh, building_levels, extrude
 from palazzolo_pipeline.geo import SceneOrigin
-from palazzolo_pipeline.gltf import GltfMesh, PbrMaterial, encode_glb
+from palazzolo_pipeline.gltf import GltfMesh, PbrMaterial, encode_glb, quantize_positions
 from palazzolo_pipeline.terrain.build import srgb_to_linear
 from palazzolo_pipeline.terrain.raster import read_raster
 from palazzolo_pipeline.world import UtmBounds
 
-#: Pietra calcarea chiara (sRGB #D6CBB3), il materiale tipico del centro storico. Un colore
-#: neutro finché i materiali per tipo di edificio non arriveranno (M3.4).
+#: Pietra calcarea chiara (sRGB #D6CBB3), il materiale tipico del centro storico. Un solo
+#: materiale per tutti: materiali per tipo di edificio solo se la revisione visiva della scena
+#: (M3.6) li chiederà, perché ognuno costa una draw call in più per zona (ADR-0014).
 BUILDING_MATERIAL = PbrMaterial(
     name="buildings",
     base_color=(srgb_to_linear(0xD6), srgb_to_linear(0xCB), srgb_to_linear(0xB3), 1.0),
@@ -44,10 +48,23 @@ BUILDING_MATERIAL = PbrMaterial(
 )
 #: Nome dell'attributo per vertice con l'indice dell'edificio (glTF vuole il `_` iniziale).
 BUILDING_ID_ATTRIBUTE = "_BUILDING_ID"
+#: Passo della quantizzazione delle posizioni (m): mezzo centimetro di errore al massimo, ben
+#: sotto la precisione delle impronte OSM; con uint16 basta per zone fino a 655 m.
+BUILDING_QUANTIZATION_M = 0.01
 
 
 class BuildingLayerError(ValueError):
     """GeoJSON degli edifici illeggibile o incoerente."""
+
+
+@dataclass(frozen=True, slots=True)
+class ZoneBuildings:
+    """Il layer degli edifici di una zona, pronto per la compressione e il manifest."""
+
+    data: bytes  # GLB quantizzato, non ancora compresso
+    triangles: int
+    #: Le posizioni che la GPU ricostruirà dagli interi: la scatola della zona le contiene.
+    positions: npt.NDArray[np.float64]
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,8 +116,8 @@ def zone_footprints(
 
 def build_zone_buildings(
     buildings: list[BuildingFootprint], raster: Path, zone_id: str, origin: SceneOrigin
-) -> tuple[SolidMesh, bytes] | None:
-    """Mesh e GLB degli edifici della zona, o `None` se la zona non ne ha."""
+) -> ZoneBuildings | None:
+    """GLB degli edifici della zona, o `None` se la zona non ne ha."""
     if not buildings:
         return None
     elevations, grid = read_raster(raster)
@@ -119,7 +136,9 @@ def build_zone_buildings(
             material=BUILDING_MATERIAL,
             extras={"buildingIds": [b.osm_id for b in buildings]},
             custom_attributes={BUILDING_ID_ATTRIBUTE: mesh.building_ids.astype(np.float32)},
+            quantization_step=BUILDING_QUANTIZATION_M,
         ),
         generator=f"palazzolo-pipeline {__version__}",
     )
-    return mesh, data
+    seen = quantize_positions(mesh.positions, BUILDING_QUANTIZATION_M).dequantized()
+    return ZoneBuildings(data=data, triangles=len(mesh.triangles), positions=seen)

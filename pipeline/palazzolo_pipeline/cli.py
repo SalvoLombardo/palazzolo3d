@@ -27,6 +27,7 @@ from palazzolo_pipeline.building_layer import (
     load_footprints,
     zone_footprints,
 )
+from palazzolo_pipeline.compression import CompressionError, Compressor, meshopt_compress
 from palazzolo_pipeline.config import ConfigError, PipelineConfig, SourceConfig, load_config
 from palazzolo_pipeline.manifest import (
     MANIFEST_NAME,
@@ -174,11 +175,13 @@ def main(
     *,
     download: Downloader = http_download,
     sleep: Callable[[float], None] = time.sleep,
+    compress: Compressor = meshopt_compress,
 ) -> int:
     """Punto di ingresso. Restituisce il codice di uscita invece di chiamare `sys.exit`.
 
     `download` e `sleep` si possono sostituire nei test: nessun test scarica davvero dalla
-    rete né aspetta i secondi dei nuovi tentativi.
+    rete né aspetta i secondi dei nuovi tentativi. Anche `compress` (la compressione meshopt
+    con Node) si può sostituire, per i test che non riguardano la compressione.
     """
     args = build_parser().parse_args(argv)
 
@@ -212,7 +215,7 @@ def main(
 
     if args.command == "build":
         zones = world.zones if args.zone is None else (world.zone(args.zone),)
-        return _build(world, config, zones, args.data_dir, args.output_dir, args.odbl_dir)
+        return _build(world, config, zones, args.data_dir, args.output_dir, args.odbl_dir, compress)
 
     return _validate(world, args.output_dir)
 
@@ -307,6 +310,7 @@ def _build(
     data_dir: Path,
     output_dir: Path,
     odbl_dir: Path,
+    compress: Compressor,
 ) -> int:
     sources = config.sources
     lock = read_lock(data_dir / "manifest.lock.json")
@@ -360,18 +364,19 @@ def _build(
                 (output_dir / buildings_file).unlink(missing_ok=True)
                 entries[zone.id] = zone_entry(zone.id, mesh, file, data)
                 continue
-            solids, buildings_data = built
+            # Compressione meshopt (M3.4): l'impronta del manifest è quella del file finale.
+            buildings_data = compress(built.data)
             _write(output_dir / buildings_file, buildings_data)
             entries[zone.id] = zone_entry(
                 zone.id,
                 mesh,
                 file,
                 data,
-                (solids.positions, len(solids.triangles), buildings_file, buildings_data),
+                (built.positions, built.triangles, buildings_file, buildings_data),
             )
             print(
-                f"{zone.id}: {len(in_zone)} buildings, {len(solids.triangles)} triangles "
-                f"-> {buildings_file} ({len(buildings_data)} bytes)"
+                f"{zone.id}: {len(in_zone)} buildings, {built.triangles} triangles "
+                f"-> {buildings_file} ({len(built.data)} -> {len(buildings_data)} bytes, meshopt)"
             )
         manifest = build_manifest(
             world,
@@ -399,7 +404,7 @@ def _build(
             ),
         )
         write_manifest(manifest_path, manifest)
-    except (RasterError, MeshError, ManifestError) as error:
+    except (RasterError, MeshError, ManifestError, CompressionError) as error:
         print(f"error: {error}", file=sys.stderr)
         return EXIT_CONFIG_ERROR
     print(f"{MANIFEST_NAME}: {len(manifest['zones'])} zones")
