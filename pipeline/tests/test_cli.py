@@ -3,18 +3,16 @@
 from __future__ import annotations
 
 import json
+import shutil
+import zipfile
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
 from palazzolo_pipeline import __version__
-from palazzolo_pipeline.cli import (
-    EXIT_CONFIG_ERROR,
-    EXIT_NOT_IMPLEMENTED,
-    build_parser,
-    main,
-)
+from palazzolo_pipeline.cli import EXIT_CONFIG_ERROR, build_parser, main
+from palazzolo_pipeline.world import REPO_ROOT
 
 
 def test_version_is_printed(capsys: pytest.CaptureFixture[str]) -> None:
@@ -40,14 +38,6 @@ def test_build_accepts_an_optional_zone() -> None:
     args = build_parser().parse_args(["build", "--zone", "piazza-san-paolo"])
     assert args.command == "build"
     assert args.zone == "piazza-san-paolo"
-
-
-@pytest.mark.parametrize("command", ["build", "validate"])
-def test_commands_exist_but_are_not_implemented_yet(
-    command: str, capsys: pytest.CaptureFixture[str]
-) -> None:
-    assert main([command]) == EXIT_NOT_IMPLEMENTED
-    assert "not implemented yet" in capsys.readouterr().err
 
 
 def test_build_with_an_unknown_zone_fails_early(capsys: pytest.CaptureFixture[str]) -> None:
@@ -134,22 +124,91 @@ def test_prepare_requires_fetch_first(tmp_path: Path, capsys: pytest.CaptureFixt
     assert "run `fetch` first" in capsys.readouterr().err
 
 
+def _with_synthetic_dem(data_dir: Path) -> Path:
+    """Cartella dati con un DEM sintetico al posto del riquadro configurato, e il lock vero."""
+    from test_terrain_raster import write_synthetic_dem
+
+    tif = data_dir / "dem.tif"
+    (data_dir / "raw").mkdir(parents=True)
+    write_synthetic_dem(tif)
+    with zipfile.ZipFile(data_dir / "raw" / "w41010_s10.zip", "w") as archive:
+        archive.write(tif, "w41010_s10/w41010_s10.tif")
+    shutil.copy(REPO_ROOT / "pipeline" / "data" / "manifest.lock.json", data_dir)
+    return data_dir
+
+
 def test_prepare_writes_one_working_raster_per_zone(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    import zipfile
-
-    from test_terrain_raster import write_synthetic_dem
-
-    # Un DEM sintetico con lo stesso nome del riquadro configurato.
-    tif = tmp_path / "dem.tif"
-    write_synthetic_dem(tif)
-    (tmp_path / "raw").mkdir()
-    with zipfile.ZipFile(tmp_path / "raw" / "w41010_s10.zip", "w") as archive:
-        archive.write(tif, "w41010_s10/w41010_s10.tif")
-
+    _with_synthetic_dem(tmp_path)
     args = ["prepare", "--zone", "piazza-del-popolo", "--data-dir", str(tmp_path)]
     assert main(args) == 0
     assert "piazza-del-popolo: 24x25 nodes" in capsys.readouterr().out
     assert (tmp_path / "work" / "terrain" / "piazza-del-popolo.tif").exists()
     assert not (tmp_path / "work" / "terrain" / "piazza-san-paolo.tif").exists()
+
+
+def _build(data_dir: Path, output_dir: Path, *extra: str) -> int:
+    return main(["build", "--data-dir", str(data_dir), "--output-dir", str(output_dir), *extra])
+
+
+def test_build_requires_prepare_first(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _with_synthetic_dem(tmp_path / "data")
+    assert _build(tmp_path / "data", tmp_path / "world") == EXIT_CONFIG_ERROR
+    assert "run `prepare` first" in capsys.readouterr().err
+
+
+def test_build_requires_the_sources_in_the_lock(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _build(tmp_path / "data", tmp_path / "world") == EXIT_CONFIG_ERROR
+    assert "not in the lock: run `fetch` first" in capsys.readouterr().err
+
+
+def test_build_is_deterministic_and_validate_accepts_its_output(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data = _with_synthetic_dem(tmp_path / "data")
+    assert main(["prepare", "--data-dir", str(data)]) == 0
+
+    first, second = tmp_path / "first", tmp_path / "second"
+    assert _build(data, first) == 0
+    assert "piazza-del-popolo:" in capsys.readouterr().out
+    assert _build(data, second) == 0
+
+    files = sorted(path.relative_to(first) for path in first.rglob("*") if path.is_file())
+    assert [str(path) for path in files] == [
+        "manifest.json",
+        "terrain/corso-vittorio-emanuele.glb",
+        "terrain/piazza-del-popolo.glb",
+        "terrain/piazza-san-paolo.glb",
+    ]
+    for path in files:  # due esecuzioni, stessi byte (quindi stesso hash)
+        assert (first / path).read_bytes() == (second / path).read_bytes(), path
+
+    capsys.readouterr()
+    assert main(["validate", "--output-dir", str(first)]) == 0
+    assert "valid, 3 zones, files match" in capsys.readouterr().out
+
+
+def test_building_one_zone_keeps_the_others(tmp_path: Path) -> None:
+    data = _with_synthetic_dem(tmp_path / "data")
+    assert main(["prepare", "--data-dir", str(data)]) == 0
+    output = tmp_path / "world"
+    assert _build(data, output) == 0
+    before = json.loads((output / "manifest.json").read_text())
+
+    (output / "terrain" / "piazza-san-paolo.glb").unlink()
+    assert _build(data, output, "--zone", "piazza-san-paolo") == 0
+    assert json.loads((output / "manifest.json").read_text()) == before
+    assert main(["validate", "--output-dir", str(output)]) == 0
+
+
+def test_validate_reports_problems(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["validate", "--output-dir", str(tmp_path)]) == EXIT_CONFIG_ERROR
+    assert "run `build` first" in capsys.readouterr().err
+
+    shutil.copytree(REPO_ROOT / "public" / "world", tmp_path / "world")
+    (tmp_path / "world" / "terrain" / "piazza-del-popolo.glb").write_bytes(b"x")
+    assert main(["validate", "--output-dir", str(tmp_path / "world")]) == EXIT_CONFIG_ERROR
+    assert "content differs from the manifest" in capsys.readouterr().err

@@ -21,3 +21,7 @@ src/engine/assets/generated/
 # JSON Schema generati da `npm run schema:export` (ADR-0004): il test
 # scripts/lib/schemas.test.ts li confronta byte per byte con l'output dell'esportazione.
 schemas/
+
+# Manifest e GLB del mondo generati da `palazzolo-pipeline build` (ADR-0011): la pipeline li
+# scrive in modo deterministico e `validate` ne confronta le impronte byte per byte.
+public/world/

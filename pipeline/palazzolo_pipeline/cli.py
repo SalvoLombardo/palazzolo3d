@@ -1,13 +1,13 @@
 """Interfaccia a riga di comando della pipeline.
 
 Comandi (docs/data-pipeline.md):
-- `fetch`: scarica le fonti (DEM, OSM) e ne verifica i checksum;
-- `build`: genera terreno, edifici e strade per tutte le zone o per una sola;
-- `validate`: verifica output e manifest contro gli schemi.
+- `fetch`: scarica le fonti (DEM, OSM) e ne verifica i checksum (M2.2.2);
+- `prepare`: raster di lavoro per zona (M2.3.1);
+- `build`: GLB del terreno e manifest del mondo in `public/world/` (M2.3.3; edifici e
+  strade arriveranno con M3);
+- `validate`: verifica manifest e file generati (M2.3.3).
 
 Si usa `argparse` della libreria standard: per pochi comandi non serve una dipendenza.
-`fetch` è attivo da M2.2.2 (DEM), `prepare` da M2.3.1 (raster di lavoro per zona);
-`build` e `validate` verranno riempiti in M2.3 e M3.
 """
 
 from __future__ import annotations
@@ -19,6 +19,15 @@ from pathlib import Path
 
 from palazzolo_pipeline import __version__
 from palazzolo_pipeline.config import ConfigError, SourceConfig, load_config
+from palazzolo_pipeline.manifest import (
+    MANIFEST_NAME,
+    ManifestError,
+    build_manifest,
+    load_manifest,
+    output_problems,
+    write_manifest,
+    zone_entry,
+)
 from palazzolo_pipeline.sources.coverage import uncovered_points
 from palazzolo_pipeline.sources.fetch import (
     Downloader,
@@ -28,18 +37,20 @@ from palazzolo_pipeline.sources.fetch import (
     read_lock,
     write_lock,
 )
+from palazzolo_pipeline.terrain.build import build_zone_terrain
+from palazzolo_pipeline.terrain.mesh import MeshError
 from palazzolo_pipeline.terrain.raster import RasterError, sample_dem, write_raster, zone_grid
-from palazzolo_pipeline.world import REPO_ROOT, WorldError, Zone, load_world
+from palazzolo_pipeline.world import REPO_ROOT, World, WorldError, Zone, load_world
 
 DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "config" / "palazzolo.toml"
 DEFAULT_WORLD = REPO_ROOT / "content" / "world.json"
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+#: Dove vanno GLB e manifest: dentro il sito, che li pubblica così come sono.
+OUTPUT_DIR = REPO_ROOT / "public" / "world"
 
-# Codici di uscita: 0 successo, 1 errore di dati/configurazione, 2 uso errato (argparse),
-# 3 comando non ancora implementato.
+# Codici di uscita: 0 successo, 1 errore di dati/configurazione, 2 uso errato (argparse).
 EXIT_OK = 0
 EXIT_CONFIG_ERROR = 1
-EXIT_NOT_IMPLEMENTED = 3
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -85,9 +96,33 @@ def build_parser() -> argparse.ArgumentParser:
         default=DATA_DIR,
         help="where raw files are and working rasters go (default: pipeline/data)",
     )
-    build = commands.add_parser("build", help="generate terrain, buildings and roads")
-    build.add_argument("--zone", help="build only this zone (default: all zones)")
-    commands.add_parser("validate", help="validate outputs and manifest against the schemas")
+    build = commands.add_parser(
+        "build", help="generate the terrain GLB of each zone and the world manifest"
+    )
+    build.add_argument(
+        "--zone", help="build only this zone, keeping the others in the manifest (default: all)"
+    )
+    build.add_argument(
+        "--data-dir",
+        type=Path,
+        default=DATA_DIR,
+        help="where the working rasters and the lock are (default: pipeline/data)",
+    )
+    build.add_argument(
+        "--output-dir",
+        type=Path,
+        default=OUTPUT_DIR,
+        help="where GLB files and manifest.json go (default: public/world)",
+    )
+    validate = commands.add_parser(
+        "validate", help="check the world manifest against its schema and the generated files"
+    )
+    validate.add_argument(
+        "--output-dir",
+        type=Path,
+        default=OUTPUT_DIR,
+        help="where GLB files and manifest.json are (default: public/world)",
+    )
     return parser
 
 
@@ -123,12 +158,11 @@ def main(argv: Sequence[str] | None = None, *, download: Downloader = http_downl
         zones = world.zones if args.zone is None else (world.zone(args.zone),)
         return _prepare(config.sources, zones, args.data_dir)
 
-    milestone = {"build": "M2.3", "validate": "M2.3"}[args.command]
-    print(
-        f"'{args.command}' is not implemented yet (planned in {milestone}, see docs/roadmap.md)",
-        file=sys.stderr,
-    )
-    return EXIT_NOT_IMPLEMENTED
+    if args.command == "build":
+        zones = world.zones if args.zone is None else (world.zone(args.zone),)
+        return _build(world, config.sources, zones, args.data_dir, args.output_dir)
+
+    return _validate(world, args.output_dir)
 
 
 def _fetch(
@@ -166,6 +200,82 @@ def _prepare(sources: tuple[SourceConfig, ...], zones: tuple[Zone, ...], data_di
     except RasterError as error:
         print(f"error: {error}", file=sys.stderr)
         return EXIT_CONFIG_ERROR
+    return EXIT_OK
+
+
+def _build(
+    world: World,
+    sources: tuple[SourceConfig, ...],
+    zones: tuple[Zone, ...],
+    data_dir: Path,
+    output_dir: Path,
+) -> int:
+    lock = read_lock(data_dir / "manifest.lock.json")
+    unlocked = [source.id for source in sources if source.id not in lock]
+    if unlocked:
+        print(f"error: {', '.join(unlocked)} not in the lock: run `fetch` first", file=sys.stderr)
+        return EXIT_CONFIG_ERROR
+    rasters = {zone.id: data_dir / "work" / "terrain" / f"{zone.id}.tif" for zone in zones}
+    missing = [path.name for path in rasters.values() if not path.exists()]
+    if missing:
+        print(f"error: missing {', '.join(missing)}: run `prepare` first", file=sys.stderr)
+        return EXIT_CONFIG_ERROR
+
+    manifest_path = output_dir / MANIFEST_NAME
+    entries: dict[str, dict[str, object]] = {}
+    try:
+        if len(zones) < len(world.zones) and manifest_path.exists():
+            # Ricostruendo una sola zona, le altre restano come erano (se esistono ancora).
+            world_ids = {zone.id for zone in world.zones}
+            entries = {
+                zone["id"]: zone
+                for zone in load_manifest(manifest_path)["zones"]
+                if zone["id"] in world_ids
+            }
+        for zone in zones:
+            mesh, data = build_zone_terrain(rasters[zone.id], zone.id, world.origin)
+            file = f"terrain/{zone.id}.glb"
+            (output_dir / file).parent.mkdir(parents=True, exist_ok=True)
+            (output_dir / file).write_bytes(data)
+            entries[zone.id] = zone_entry(zone.id, mesh, file, data)
+            skirts = len(mesh.triangles) - mesh.surface_triangles
+            print(
+                f"{zone.id}: {mesh.surface_triangles} triangles + {skirts} skirt, "
+                f"max error {mesh.max_error:.2f} m -> {file} ({len(data)} bytes)"
+            )
+        manifest = build_manifest(
+            world,
+            list(entries.values()),
+            [
+                {
+                    "id": source.id,
+                    "license": source.license,
+                    "attribution": source.attribution,
+                    "sha256": lock[source.id].sha256,
+                }
+                for source in sources
+            ],
+        )
+        write_manifest(manifest_path, manifest)
+    except (RasterError, MeshError, ManifestError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return EXIT_CONFIG_ERROR
+    print(f"{MANIFEST_NAME}: {len(manifest['zones'])} zones")
+    return EXIT_OK
+
+
+def _validate(world: World, output_dir: Path) -> int:
+    try:
+        manifest = load_manifest(output_dir / MANIFEST_NAME)
+    except ManifestError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return EXIT_CONFIG_ERROR
+    problems = output_problems(manifest, world, output_dir)
+    for problem in problems:
+        print(f"error: {problem}", file=sys.stderr)
+    if problems:
+        return EXIT_CONFIG_ERROR
+    print(f"{MANIFEST_NAME}: valid, {len(manifest['zones'])} zones, files match")
     return EXIT_OK
 
 

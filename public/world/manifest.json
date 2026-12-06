@@ -1,0 +1,89 @@
+{
+  "formatVersion": 1,
+  "pipelineVersion": "0.1.0",
+  "crs": "EPSG:32633",
+  "origin": {
+    "easting": 491489.0,
+    "northing": 4101732.0,
+    "elevation": 670.0
+  },
+  "zones": [
+    {
+      "id": "piazza-del-popolo",
+      "bounds": {
+        "min": [
+          -109.0,
+          2.96,
+          -78.0
+        ],
+        "max": [
+          101.0,
+          18.7,
+          142.0
+        ]
+      },
+      "layers": {
+        "terrain": {
+          "file": "terrain/piazza-del-popolo.glb",
+          "sha256": "d72a470f73a1ef3904e6ce94af6b8a4d7b6ef9d9ef82bc9b5cf64aa66314e0ef",
+          "bytes": 8184,
+          "triangles": 338
+        }
+      }
+    },
+    {
+      "id": "corso-vittorio-emanuele",
+      "bounds": {
+        "min": [
+          -559.0,
+          -36.02,
+          -28.0
+        ],
+        "max": [
+          -109.0,
+          30.37,
+          132.0
+        ]
+      },
+      "layers": {
+        "terrain": {
+          "file": "terrain/corso-vittorio-emanuele.glb",
+          "sha256": "7dc7d5c5dd258418c58f221612b7c9b698aecb08ba82bf982a979f39f83ca298",
+          "bytes": 15724,
+          "triangles": 732
+        }
+      }
+    },
+    {
+      "id": "piazza-san-paolo",
+      "bounds": {
+        "min": [
+          -229.0,
+          -35.76,
+          -398.0
+        ],
+        "max": [
+          -49.0,
+          16.57,
+          -238.0
+        ]
+      },
+      "layers": {
+        "terrain": {
+          "file": "terrain/piazza-san-paolo.glb",
+          "sha256": "1bafb899827f7c677af9081689e4a7911d3c1101020ca302e4b400ddc1ed264a",
+          "bytes": 8656,
+          "triangles": 376
+        }
+      }
+    }
+  ],
+  "sources": [
+    {
+      "id": "tinitaly-w41010",
+      "license": "CC BY 4.0",
+      "attribution": "Tarquini S., Isola I., Favalli M., Battistini A., Dotta G. (2023). TINITALY, a digital elevation model of Italy with a 10 meters cell size (Version 1.1). INGV. https://doi.org/10.13127/tinitaly/1.1",
+      "sha256": "2f805468705933b393b3da19c5ad434bfff5bcc36b846fd4407df8636934037f"
+    }
+  ]
+}
