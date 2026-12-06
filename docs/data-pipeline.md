@@ -193,7 +193,8 @@ Consiglio pratico: installare **QGIS** per ispezionare visivamente i file interm
   - un GLB per zona in `public/world/buildings/<zona>.glb`, una mesh e un materiale (pietra chiara #D6CBB3): una draw call per zona;
   - ogni vertice ha l'attributo `_BUILDING_ID` (M3.3.2), l'indice dell'edificio nell'elenco `buildingIds` (id OSM) delle `extras` della mesh; il `GLTFLoader` di Three.js lo legge come `_building_id` e mette l'elenco in `userData`;
   - il layer `buildings` del manifest è facoltativo (una zona senza edifici non ha il file); la scatola della zona contiene anche gli edifici; la fonte OSM compare tra le `sources`;
-  - snapshot del 2026-12-01: 68 + 132 + 44 = 244 edifici, 8900 triangoli.
+  - gli edifici sostituiti da un monumento dei luoghi (`monument.osm` in `content/places/*/place.json`, convalidati con `schemas/place.schema.json`) restano fuori: al loro posto il motore mette il segnaposto (M4.3, [ADR-0018](adr/0018-segnaposto-procedurali-dei-monumenti.md)). Un riferimento che non trova l'edificio nel GeoJSON ferma la build; `--places-dir` indica un'altra cartella di luoghi;
+  - snapshot del 2026-12-01: 68 + 132 + 44 = 244 edifici, 8900 triangoli; senza le due chiese dei luoghi (M4.3) 67 + 132 + 43 = 242 edifici, 8736 triangoli.
 - Ottimizzazione (M3.4, [ADR-0014](adr/0014-compressione-dei-glb-del-mondo.md)):
   - posizioni quantizzate a uint16 con passo di 1 cm (errore massimo 5 mm) e scala sul nodo, normali int8, con `KHR_mesh_quantization`: le scelte con perdita stanno nello scrittore Python (`gltf.py`), coperte da pytest;
   - poi la compressione meshopt **senza perdita** (`EXT_meshopt_compression`): `build` passa ogni GLB a `scripts/compress-glb.ts` (glTF Transform + encoder ufficiale di meshoptimizer, le stesse librerie del modello di prova) e calcola l'impronta sul file compresso;

@@ -172,7 +172,7 @@ Il motore definisce **i propri tipi di input** (es. `EngineWorldDescriptor`); è
 | `world/modelLayers` | Layer fatti di modelli pronti (M3.6, [ADR-0016](adr/0016-layer-delle-zone-nel-motore.md)): `placeSolid` mette in scena la copia dell'intero modello, nodi compresi (la scala della quantizzazione sta sul nodo); `placeDraped` fa lo stesso con una copia dei materiali spostata verso la camera (`polygonOffset`), posseduta e liberata dal layer. Il motore conosce solo il trattamento; `app/` decide che gli edifici sono `solid` e le strade `draped`. In futuro monumenti e arredi (instancing) | [quantizzazione](glossary-3d.md#quantizzazione), [z-fighting](glossary-3d.md#depth-buffer-e-z-fighting), [instancing](glossary-3d.md#instancing) |
 | `procedural/` | Genera segnaposto low-poly da parametri (chiesa barocca, campanile, fontana) | [geometria](glossary-3d.md#mesh-geometria-materiale) |
 | `picking/` | Raycasting dal puntatore; mappa oggetto → id di POI | [raycasting](glossary-3d.md#raycasting) |
-| `geo/` | `utmToScene`, `sceneToUtm`, `azimuthToYaw`, `azimuthToDirection` — funzioni pure, stessi vettori di test della pipeline Python (M2.1) | [sistema di coordinate](glossary-3d.md#sistema-di-coordinate) |
+| `geo/` | `utmToScene`, `sceneToUtm`, `azimuthToYaw`, `modelYaw` (modelli rivolti a +Z), `azimuthToDirection` — funzioni pure, stessi vettori di test della pipeline Python (M2.1) | [sistema di coordinate](glossary-3d.md#sistema-di-coordinate) |
 | `debug/` | Pannello di debug proprio ([ADR-0009](adr/0009-pannello-di-debug.md)): FPS, durata del frame, draw call, triangoli, memoria GPU, modelli in cache, inquadratura, rendering continuo. `loadDebugPanel` lo carica con un import dinamico solo con `?debug`; lo script di budget verifica che resti nel suo chunk | [draw call](glossary-3d.md#draw-call), [render loop](glossary-3d.md#render-loop) |
 
 ### 5.2 Ciclo di vita
@@ -390,6 +390,14 @@ flowchart LR
 - Il **manifest degli asset** è generato in build elencando i file in `public/models/` con hash, peso e numero di triangoli: il motore sa *prima* di fare richieste se un modello esiste (niente 404 in console, niente eccezioni alla CSP).
 - Segnaposto e modello condividono lo stesso **punto di ancoraggio** e lo stesso **azimut**: il modello Blender va modellato con l'origine nel punto di ancoraggio (convenzioni in [asset-pipeline.md](asset-pipeline.md)).
 - Durante il caricamento del GLB si mostra il segnaposto, poi lo si sostituisce (e se ne chiama `dispose()`).
+
+**Stato (M4.3, [ADR-0018](adr/0018-segnaposto-procedurali-dei-monumenti.md))**: esiste il ramo "segnaposto".
+
+- L'app passa al motore, per ogni zona, i `WorldMonument` dei suoi luoghi: ancoraggio già in coordinate di scena, azimut e parametri del segnaposto (`src/app/explore/scenes.ts`).
+- Il `ZoneManager` li mette in scena dopo i layer (`src/engine/world/monumentLayer.ts`):
+  - la geometria nasce nello spazio locale del modello: facciata verso +Z come un glTF, origine al centro della base della facciata;
+  - `modelYaw` la gira verso l'azimut, e la quota del suolo dà l'altezza dell'ancoraggio e la fondazione.
+- La pipeline toglie dal layer `buildings` l'edificio OSM indicato in `monument.osm`, perché non resti un doppione sotto il monumento.
 
 ## 9. Navigazione e input
 

@@ -45,7 +45,7 @@ Ogni monumento citato nei contenuti ha un `assetId` e una `PlaceholderSpec` (ved
 |---|---|---|
 | **Unità** | Metri (Scene Properties → Units → Metric, Unit Scale 1.0) | glTF usa i metri; 1 unità di scena = 1 m |
 | **Assi** | Lavorare normalmente in Blender (Z in alto); l'esportatore glTF converte in Y-up (opzione "+Y Up" attiva) | Three.js e glTF sono Y-up |
-| **Orientamento** | La facciata principale guarda verso **−Y di Blender** (cioè verso l'osservatore nella vista frontale, tasto `1` del tastierino) | Convenzione unica: il motore ruota il modello con l'azimut dai contenuti |
+| **Orientamento** | La facciata principale guarda verso **−Y di Blender** (cioè verso l'osservatore nella vista frontale, tasto `1` del tastierino) | Convenzione unica: nel glTF esportato la facciata guarda verso **+Z**, il "davanti" della specifica; il motore ruota il modello con `modelYaw` e l'azimut dai contenuti. Il segnaposto procedurale usa lo stesso riferimento (ADR-0018) |
 | **Origine** | Al centro della base della facciata principale, a quota del sagrato (punto di ancoraggio) | Coincide con `anchor` nei contenuti |
 | **Trasformazioni** | Applicate prima dell'export (Ctrl+A → All Transforms) | Evita scale/rotazioni nascoste |
 | **Normali** | Rivolte verso l'esterno; "Shade Auto Smooth" con angolo ~30° | Illuminazione corretta |

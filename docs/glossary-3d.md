@@ -7,7 +7,7 @@
 ## Indice
 
 - Basi: [GPU, WebGL e WebGPU](#gpu-webgl-e-webgpu) · [Renderer](#renderer) · [Scene graph](#scene-graph) · [Trasformazioni](#trasformazioni) · [Sistema di coordinate](#sistema-di-coordinate) · [Render loop](#render-loop)
-- Oggetti: [Mesh, geometria, materiale](#mesh-geometria-materiale) · [Vertici, triangoli e indici](#vertici-triangoli-e-indici) · [Normali](#normali) · [Solido chiuso](#solido-chiuso) · [UV mapping](#uv-mapping) · [Texture e mipmap](#texture-e-mipmap) · [Shader](#shader)
+- Oggetti: [Mesh, geometria, materiale](#mesh-geometria-materiale) · [Vertici, triangoli e indici](#vertici-triangoli-e-indici) · [Normali](#normali) · [Solido chiuso](#solido-chiuso) · [Generazione procedurale](#generazione-procedurale) · [Fondazione](#fondazione) · [UV mapping](#uv-mapping) · [Texture e mipmap](#texture-e-mipmap) · [Shader](#shader)
 - Luce e colore: [Luci](#luci) · [Materiali PBR](#materiali-pbr) · [Ombre e shadow map](#ombre-e-shadow-map) · [Spazio colore e tone mapping](#spazio-colore-e-tone-mapping)
 - Vista: [Camera](#camera) · [Coordinate sferiche](#coordinate-sferiche) · [Interpolazione ed easing](#interpolazione-ed-easing) · [Frustum e frustum culling](#frustum-e-frustum-culling) · [Quota del suolo](#quota-del-suolo) · [Depth buffer e z-fighting](#depth-buffer-e-z-fighting) · [Device pixel ratio](#device-pixel-ratio) · [Raycasting](#raycasting)
 - Asset: [glTF e GLB](#gltf-e-glb) · [Compressione: meshopt e KTX2](#compressione-meshopt-e-ktx2) · [Quantizzazione](#quantizzazione)
@@ -33,13 +33,13 @@ L'oggetto che prende la scena e la camera e produce un'immagine nel `<canvas>`, 
 
 La scena è un **albero** di oggetti (`Object3D`): ogni nodo ha una posizione/rotazione/scala **relativa al genitore**. Muovendo il genitore si muovono tutti i figli. Analogia: un filesystem dove spostare una cartella sposta tutto il contenuto, o il DOM. Esempio: il nodo "Chiesa di San Sebastiano" ha figli "facciata", "campanile"; ruotando la chiesa per orientarla verso la piazza ruotano anche i figli.
 **Nel progetto**: ogni zona è un sottoalbero, ogni layer un nodo figlio: scaricare una zona = staccare il sottoalbero e liberarne le risorse.
-**Dove**: `src/engine/core/Engine.ts` (la radice `scene`), `src/engine/world/testScene.ts` (un `Group` che raccoglie la scena di prova in un sottoalbero), `src/engine/world/ZoneManager.ts` (un nodo `zone-<id>` per zona, con un figlio per layer: terreno, strade, edifici, M3.6).
+**Dove**: `src/engine/core/Engine.ts` (la radice `scene`), `src/engine/world/testScene.ts` (un `Group` che raccoglie la scena di prova in un sottoalbero), `src/engine/world/ZoneManager.ts` (un nodo `zone-<id>` per zona, con un figlio per layer: terreno, strade, edifici, M3.6; poi uno per monumento, `monument-<id>`, M4.3).
 
 ### Trasformazioni
 
 Posizione (traslazione), rotazione e scala di un oggetto, combinate in una **matrice 4×4**. La matrice "mondo" di un oggetto è il prodotto delle matrici di tutti gli antenati. Three.js ricalcola le matrici a ogni frame (si può disattivare per oggetti statici con `matrixAutoUpdate = false`, utile per gli edifici). Le rotazioni si esprimono con angoli di Eulero (intuitivi) o **quaternioni** (senza ambiguità, usati per interpolare la camera).
 Lo **spazio locale** di un oggetto è il suo sistema di riferimento personale, che si muove e ruota con lui. "Tre metri sopra il portale" è una posizione locale della chiesa: resta giusta anche se la chiesa si sposta o ruota, perché la matrice dell'oggetto la porta nello spazio del mondo. Analogia: un percorso relativo rispetto a uno assoluto.
-**Dove**: `src/content/schema/place.ts` (punti di interesse con `"frame": "monument"`: `[destra, su, avanti]` nello spazio locale del monumento, M4.1), `src/engine/world/testScene.ts` (il piano ruotato di −90° attorno a X per stenderlo a terra; solidi alzati di metà altezza), `src/engine/geo/` (azimut → rotazione Y), `src/engine/camera/`.
+**Dove**: `src/engine/world/monumentLayer.ts` (M4.3: il segnaposto nasce nel suo spazio locale, facciata verso −Z; `rotation.y` lo gira verso l'azimut, `position` lo porta all'ancoraggio; `matrixAutoUpdate = false` perché non si muove; `localToScene` rifà lo stesso conto per campionare il terreno), `src/content/schema/place.ts` (punti di interesse con `"frame": "monument"`: `[destra, su, avanti]` nello spazio locale del monumento, M4.1), `src/engine/world/testScene.ts` (il piano ruotato di −90° attorno a X per stenderlo a terra; solidi alzati di metà altezza), `src/engine/geo/` (azimut → rotazione Y), `src/engine/camera/`.
 
 ### Sistema di coordinate
 
@@ -68,12 +68,22 @@ La GPU disegna solo **triangoli**. Ogni triangolo ha 3 **vertici**; ogni vertice
 ### Normali
 
 Un vettore perpendicolare alla superficie in ogni vertice; serve a calcolare quanta luce riceve. Normali sbagliate (invertite) = facce nere o invisibili. Spigoli vivi richiedono vertici duplicati con normali diverse; superfici morbide condividono le normali (*smooth shading*).
-**Dove**: `scripts/lib/test-model.ts` (spigoli vivi: 4 vertici propri per faccia; senso antiorario dei triangoli visti da fuori), `pipeline/palazzolo_pipeline/terrain/mesh.py` (normali del terreno calcolate dalla pendenza del raster e non dai triangoli, uguali tra zone vicine), `pipeline/palazzolo_pipeline/extrusion.py` (edifici: vertici propri per ogni faccia, una normale per faccia, spigoli netti), segnaposto procedurali.
+**Dove**: `scripts/lib/test-model.ts` (spigoli vivi: 4 vertici propri per faccia; senso antiorario dei triangoli visti da fuori), `pipeline/palazzolo_pipeline/terrain/mesh.py` (normali del terreno calcolate dalla pendenza del raster e non dai triangoli, uguali tra zone vicine), `pipeline/palazzolo_pipeline/extrusion.py` (edifici: vertici propri per ogni faccia, una normale per faccia, spigoli netti), `src/engine/procedural/solidBuilder.ts` (segnaposto, M4.3: normale per faccia sugli spigoli, normali dei vertici dirette come il raggio su tamburo e cupola, che così sembrano rotondi con 24 lati).
 
 ### Solido chiuso
 
 Una mesh **chiusa** (*watertight*, "a tenuta stagna") racchiude un volume senza buchi: ogni spigolo è condiviso da esattamente due triangoli, percorso in versi opposti (uno lo fa da A a B, l'altro da B ad A). Se i triangoli sono tutti antiorari visti da fuori, la somma dei tetraedri "origine–triangolo" (teorema della divergenza) dà il volume con segno positivo: un modo semplice per verificare che le normali guardino all'esterno. Analogia: un vincolo di integrità referenziale verificabile con una query, invece di un controllo a occhio. Conta perché un solido chiuso e ben orientato si illumina correttamente, non mostra fessure da nessuna angolazione e regge bene il backface culling.
-**Dove**: `pipeline/palazzolo_pipeline/extrusion.py` (edifici LoD1), verificato in `pipeline/tests/test_extrusion.py` (spigoli e volume).
+**Dove**: `pipeline/palazzolo_pipeline/extrusion.py` (edifici LoD1), verificato in `pipeline/tests/test_extrusion.py` (spigoli e volume); `src/engine/procedural/solidBuilder.ts` (segnaposto, M4.3: ogni pezzo è un solido convesso chiuso; il verso dei triangoli si ricava da un punto interno, verificato in `solidBuilder.test.ts`).
+
+### Generazione procedurale
+
+Costruire una geometria **con il codice, a partire da pochi parametri**, invece di disegnarla in un programma di modellazione. Una chiesa barocca diventa: larghezza, profondità, altezza della facciata, numero di ordini, campanile, cupola. Il generatore applica regole di proporzione fisse (ogni ordine più stretto del 18 %, navata all'85 % della facciata…) e produce sempre la stessa geometria per gli stessi parametri: è una **funzione pura**, testabile come qualunque altra (riquadro che contiene la geometria, determinismo). Analogia: un template che genera HTML dai dati, invece di pagine scritte a mano. Conta perché ogni monumento ha subito una sagoma riconoscibile al posto giusto, prima che esista il modello 3D vero, e aggiungere un luogo resta un lavoro di soli dati.
+**Dove**: `src/engine/procedural/churchBaroque.ts` (M4.3, [ADR-0018](adr/0018-segnaposto-procedurali-dei-monumenti.md)), `src/engine/procedural/placeholder.ts` (un generatore per `kind`), `src/engine/procedural/solidBuilder.ts` (scatole, prismi, piramidi, cilindri e cupole uniti in una geometria).
+
+### Fondazione
+
+La parte di un oggetto che scende **sotto il suolo** perché nessun lato resti sospeso dove il terreno è più basso. Il terreno digitale è in pendenza e approssimato da triangoli (vedi [TIN](#tin)): un edificio con la base piatta, posato alla quota di un solo punto, mostrerebbe una fessura sul lato a valle. Si allunga quindi la base fino al punto più basso del terreno sotto l'impronta, più un margine; dove il terreno sale, l'edificio entra nel pendio, come accade nella realtà. Analogia: le fondamenta di una casa su un terreno inclinato.
+**Dove**: `pipeline/palazzolo_pipeline/extrusion.py` (edifici: base 1,5 m sotto il punto più basso, [ADR-0013](adr/0013-estrusione-degli-edifici.md)), `src/engine/world/monumentLayer.ts` (segnaposto: il terreno si campiona ogni 2 m sotto l'impronta con la [quota del suolo](#quota-del-suolo), margine 0,5 m, M4.3).
 
 ### UV mapping
 
@@ -100,7 +110,7 @@ Tipi principali: **ambientale/emisferica** (luce diffusa dal cielo, senza direzi
 ### Materiali PBR
 
 *Physically Based Rendering*: materiali descritti da parametri fisici (colore base, metallicità, rugosità) che reagiscono in modo realistico a qualunque luce. È il modello di glTF e di `MeshStandardMaterial`. Le texture **ORM** impacchettano in un'immagine i canali Occlusion, Roughness, Metalness.
-**Dove**: `src/engine/world/testScene.ts` (`MeshStandardMaterial` con rugosità alta, come la pietra), materiali dei GLB, libreria materiali ([asset-pipeline.md](asset-pipeline.md#nomi)).
+**Dove**: `src/engine/world/testScene.ts` (`MeshStandardMaterial` con rugosità alta, come la pietra), `src/engine/world/monumentLayer.ts` (segnaposto: pietra calcarea dorata, rugosità 0,85, senza texture), materiali dei GLB, libreria materiali ([asset-pipeline.md](asset-pipeline.md#nomi)).
 
 ### Ombre e shadow map
 
@@ -139,14 +149,14 @@ Il **frustum** è il volume visibile dalla camera (una piramide tronca tra *near
 ### Quota del suolo
 
 "A che altezza è il terreno sotto questo punto?". Si risponde cercando il triangolo della superficie che contiene il punto, visto dall'alto, e interpolando le quote dei suoi tre vertici con le coordinate baricentriche (tre pesi che sommano a 1, come fa la GPU quando disegna). Per non provare tutti i triangoli a ogni domanda li si distribuisce in una **griglia uniforme** di celle: come un indice in un database, si consulta solo la cella del punto. Serve a tenere la camera sopra i pendii e, più avanti, a posare oggetti sul terreno.
-**Dove**: `src/engine/world/groundHeight.ts` (M2.4.2, celle da 20 m, gonne escluse), `src/engine/camera/CameraControlsSubsystem.ts` (`keepAboveGround`: la camera resta almeno 2 m sopra il suolo).
+**Dove**: `src/engine/world/groundHeight.ts` (M2.4.2, celle da 20 m, gonne escluse), `src/engine/camera/CameraControlsSubsystem.ts` (`keepAboveGround`: la camera resta almeno 2 m sopra il suolo), `src/engine/world/monumentLayer.ts` (M4.3: quota dell'ancoraggio e punto più basso sotto l'impronta di un monumento; per questo la zona mette in scena i monumenti dopo il terreno).
 
 ### Depth buffer e z-fighting
 
 Il **depth buffer** memorizza per ogni pixel la distanza della superficie più vicina, così le superfici dietro restano nascoste. Due superfici quasi coincidenti (strada e terreno) "litigano" e sfarfallano: **z-fighting**. Soluzioni: sollevare leggermente la strada, `polygonOffset`, rapporto *near/far* non eccessivo.
 Il conflitto può nascere anche tra due superfici della stessa quota che si sovrappongono (due strade a un incrocio): la soluzione più robusta è non farle sovrapporre affatto.
 Il **polygon offset** è un'opzione del materiale che, solo al momento del confronto delle profondità, sposta un po' la superficie verso la camera (valori negativi) o lontano (positivi). Lo spostamento cresce con l'inclinazione della superficie rispetto allo sguardo (*factor*) e con la precisione del depth buffer (*units*). La geometria non cambia: cambia solo chi "vince" il confronto. È uno stato della GPU, non uno shader diverso: non costa programmi in più.
-**Dove**: `pipeline/palazzolo_pipeline/roads.py` (M3.5, [ADR-0015](adr/0015-strade-drappeggiate.md): strade ritagliate sui triangoli del terreno e alzate di 0,2 m, generi senza sovrapposizioni; il conto della precisione del depth buffer è nel commento di `ROAD_LIFT_M`), `src/engine/world/modelLayers.ts` (M3.6, [ADR-0016](adr/0016-layer-delle-zone-nel-motore.md): `placeDraped` con polygon offset −1/−4 su una copia del materiale delle strade), configurazione della camera (`src/engine/camera/createCamera.ts`: rapporto far/near 8000).
+**Dove**: `pipeline/palazzolo_pipeline/roads.py` (M3.5, [ADR-0015](adr/0015-strade-drappeggiate.md): strade ritagliate sui triangoli del terreno e alzate di 0,2 m, generi senza sovrapposizioni; il conto della precisione del depth buffer è nel commento di `ROAD_LIFT_M`), `src/engine/world/modelLayers.ts` (M3.6, [ADR-0016](adr/0016-layer-delle-zone-nel-motore.md): `placeDraped` con polygon offset −1/−4 su una copia del materiale delle strade), configurazione della camera (`src/engine/camera/createCamera.ts`: rapporto far/near 8000), `src/engine/procedural/churchBaroque.ts` (M4.3: niente facce sullo stesso piano e con lo stesso verso fra i pezzi uniti; le cornici finiscono 0,1 m prima del retro della facciata, il fusto delle torri dentro la loro cornice).
 
 ### Device pixel ratio
 
@@ -181,7 +191,7 @@ Conseguenza nel motore: la scala sta sul nodo, quindi va messo in scena il model
 ### Draw call
 
 Ogni volta che la CPU chiede alla GPU di disegnare un gruppo di triangoli con un certo materiale è una **draw call**. Il costo non è tanto nei triangoli quanto nella preparazione di ogni chiamata. Analogia perfetta: il **problema N+1 delle query**. 1000 edifici come 1000 mesh = 1000 draw call (lento su mobile); uniti in una mesh = 1 draw call. Budget: ≤ 100 su mobile.
-**Dove**: `src/engine/rendering/RendererSubsystem.ts` (`RenderStats`: draw call e triangoli dell'ultimo frame), pannello di debug `?debug` (`src/engine/debug/`), merge in pipeline (`building_layer.py`: una mesh e un materiale per zona, una draw call), budget per zona contati sui GLB (`scripts/lib/glb.ts`, M3.4), verifica in E2E (`renderer.info.render.calls`).
+**Dove**: `src/engine/rendering/RendererSubsystem.ts` (`RenderStats`: draw call e triangoli dell'ultimo frame), pannello di debug `?debug` (`src/engine/debug/`), merge in pipeline (`building_layer.py`: una mesh e un materiale per zona, una draw call), budget per zona contati sui GLB (`scripts/lib/glb.ts`, M3.4), segnaposto dei monumenti in una geometria sola, una draw call ciascuno (`src/engine/procedural/solidBuilder.ts`, M4.3), verifica in E2E (`renderer.info.render.calls`).
 
 ### Instancing
 
@@ -191,7 +201,7 @@ Disegnare **molte copie della stessa geometria e materiale** con posizioni diver
 ### Merge e BatchedMesh
 
 **Merge**: unire più geometrie *diverse* con lo stesso materiale in un'unica geometria statica (una draw call, ma non si possono più muovere singolarmente). **BatchedMesh**: via di mezzo di Three.js — geometrie diverse, stesso materiale, una draw call, ma ogni elemento resta indirizzabile e scartabile singolarmente dal culling.
-**Dove**: edifici per zona (`pipeline/palazzolo_pipeline/building_layer.py`, M3.3: merge in pipeline, con l'indice dell'edificio per vertice che conserva l'identità dei singoli edifici), eventuali elementi in M5.
+**Dove**: edifici per zona (`pipeline/palazzolo_pipeline/building_layer.py`, M3.3: merge in pipeline, con l'indice dell'edificio per vertice che conserva l'identità dei singoli edifici), pezzi di un segnaposto (`src/engine/procedural/solidBuilder.ts`, M4.3: merge nel browser, una geometria per monumento), eventuali elementi in M5.
 
 ### LOD
 
@@ -206,7 +216,7 @@ Tenere in memoria solo le parti del mondo vicine alla camera, caricandole e scar
 ### Dispose
 
 Le risorse GPU (geometrie, texture, materiali, render target) **non vengono liberate dal garbage collector** di JavaScript: bisogna chiamare `dispose()`. `scene.remove(obj)` toglie l'oggetto dalla scena ma lascia la memoria occupata. Analogia: connessioni a un database o file aperti — il GC non le chiude per te in modo affidabile; serve un `close()` esplicito (o un context manager). Con risorse condivise serve il **reference counting**: si libera solo quando nessuno le usa più.
-**Dove**: `src/engine/core/Subsystem.ts` (contratto), `src/engine/core/SubsystemGroup.ts` (ordine inverso, errori), `src/engine/world/testScene.ts` (libera geometrie e materiali di un sottoalbero, una volta sola ciascuno), `src/app/explore/session.ts` (motore liberato quando si lascia la pagina, anche se sta ancora caricando), `src/engine/assets/AssetManager.ts` (reference counting: l'ultimo `release()` libera il modello), `src/engine/assets/disposeObject.ts` (geometrie, materiali e texture), `src/engine/core/Engine.ts` (cache svuotata prima del renderer), `src/engine/world/ZoneManager.ts` (zone scaricate: layer ritirati e handle restituiti; caricamenti arrivati dopo l'uscita o la chiusura restituiti subito; se un file di una zona fallisce, quelli arrivati vengono restituiti), `src/engine/world/modelLayers.ts` (il layer drappeggiato libera le copie dei materiali che possiede, non quelli della cache), test di memoria `tests/e2e/memory.spec.ts` (anche dieci andate e ritorno fra zone vicine e lontane).
+**Dove**: `src/engine/core/Subsystem.ts` (contratto), `src/engine/core/SubsystemGroup.ts` (ordine inverso, errori), `src/engine/world/testScene.ts` (libera geometrie e materiali di un sottoalbero, una volta sola ciascuno), `src/app/explore/session.ts` (motore liberato quando si lascia la pagina, anche se sta ancora caricando), `src/engine/assets/AssetManager.ts` (reference counting: l'ultimo `release()` libera il modello), `src/engine/assets/disposeObject.ts` (geometrie, materiali e texture), `src/engine/core/Engine.ts` (cache svuotata prima del renderer), `src/engine/world/ZoneManager.ts` (zone scaricate: layer ritirati e handle restituiti; caricamenti arrivati dopo l'uscita o la chiusura restituiti subito; se un file di una zona fallisce, quelli arrivati vengono restituiti), `src/engine/world/modelLayers.ts` (il layer drappeggiato libera le copie dei materiali che possiede, non quelli della cache), `src/engine/world/monumentLayer.ts` (il segnaposto possiede geometria e materiale, creati in memoria, e li libera con la zona, M4.3), test di memoria `tests/e2e/memory.spec.ts` (anche dieci andate e ritorno fra zone vicine e lontane).
 
 ### Precisione float32
 

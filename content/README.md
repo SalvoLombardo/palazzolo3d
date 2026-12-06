@@ -24,7 +24,9 @@ Modello completo e motivazioni: [ADR-0017](../docs/adr/0017-modello-dei-contenut
   - posizione del luogo, ancoraggio del monumento e punti di vista sono in **metri UTM 33N** (`easting`, `northing`), come `world.json`. Da OSM si convertono con la pipeline (`palazzolo_pipeline.geo`); il campo `osm` (`"way/123"`) registra da dove vengono;
   - le **inquadrature** (`bookmarks`) sono in coordinate di scena `[x, y, z]`: aprire `/it/esplora/?debug`, portare la camera dove serve e copiare posizione e bersaglio dal pannello. La prima inquadratura è quella d'arrivo;
   - un punto di interesse sul monumento usa `"frame": "monument"` e un `offset` `[destra, su, avanti]` in metri, guardando la facciata da fuori;
-  - `headingDeg` è la direzione verso cui guarda la facciata, in gradi da nord in senso orario.
+  - `headingDeg` è la direzione verso cui guarda la facciata, in gradi da nord in senso orario;
+  - `monument.osm` è l'edificio OSM che il monumento sostituisce: la pipeline lo toglie dagli edifici estrusi (M4.3), quindi dopo averlo cambiato va rigenerato il mondo (`uv run palazzolo-pipeline build`);
+  - le misure del segnaposto (`placeholder`) sono quelle esterne; un campanile `centre` deve superare l'altezza della facciata. Il segnaposto si vede in `/it/esplora/` appena il luogo è salvato e il sito ricostruito.
 - **`it.md`, `en.md`**: frontmatter YAML tra due righe `---` con `title`, `summary`, `pois` (nome e descrizione di ogni punto di interesse di `place.json`) e `images` (`file`, `alt` obbligatorio, `credit` se l'immagine non è nostra). Il corpo è Markdown **senza HTML**: per un `<` letterale si scrive `\<`. I link sono ammessi solo verso `https:`, `http:`, `mailto:` o percorsi relativi.
 - **`npm run content:check`** segnala ogni problema come `file:riga: messaggio`.
 

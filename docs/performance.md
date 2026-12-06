@@ -71,7 +71,7 @@ I budget per zona (M3.4) dividono il budget per frame tra le zone che possono es
 - 6 × 10 draw call = 60, sulle 100 del tier medio; le restanti 40 sono per monumenti, arredi e ambiente;
 - 6 × 30 000 triangoli = 180 000, sui 300 000 del tier medio; i restanti 120 000 sono per i monumenti.
 
-Oggi ogni zona ha 3 draw call (terreno, edifici e strade, un materiale ciascuno) e al massimo 7112 triangoli. I valori si ricalibreranno in M7 con le misure su dispositivo.
+Oggi ogni zona ha 3 draw call (terreno, edifici e strade, un materiale ciascuno) e al massimo 7112 triangoli. Ogni monumento aggiunge una draw call: il segnaposto procedurale (M4.3) ha da 118 triangoli (San Sebastiano, San Paolo) a 540 (tre ordini, torre e cupola). I valori si ricalibreranno in M7 con le misure su dispositivo.
 
 ## Tier di qualità
 
