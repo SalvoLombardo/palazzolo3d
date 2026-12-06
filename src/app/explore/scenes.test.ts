@@ -1,0 +1,150 @@
+import { readFileSync } from 'node:fs';
+
+import { Box3, Mesh, Vector3, type Object3D } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { describe, expect, it } from 'vitest';
+
+import { parseWorldManifest, type ManifestZone } from '../../content/schema/worldManifest.ts';
+import type { CameraSetup } from '../../engine';
+import { exploreScene, terrainTiles, WORLD_BOOKMARKS, WORLD_CAMERA } from './scenes.ts';
+
+const readJson = (path: string): unknown =>
+  JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
+const manifest = parseWorldManifest(readJson('../../../public/world/manifest.json'));
+
+function zone(id: string): ManifestZone {
+  const found = manifest.zones.find((candidate) => candidate.id === id);
+  if (found === undefined) throw new Error(`No zone ${id} in the manifest`);
+  return found;
+}
+
+const centre = (z: ManifestZone): Vector3 =>
+  new Vector3(...z.bounds.min).add(new Vector3(...z.bounds.max)).multiplyScalar(0.5);
+
+/** Legge un GLB versionato con lo stesso loader del motore (senza i decoder: non servono). */
+async function loadTerrain(z: ManifestZone): Promise<Object3D> {
+  const bytes = readFileSync(
+    new URL(`../../../public/world/${z.layers.terrain.file}`, import.meta.url),
+  );
+  const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  return (await new GLTFLoader().parseAsync(buffer, '')).scene;
+}
+
+function onlyMesh(root: Object3D): Mesh {
+  const meshes: Mesh[] = [];
+  root.traverse((child) => {
+    // `instanceof` restringe a `Mesh<any>`: si dichiara il tipo concreto che usiamo.
+    if (child instanceof Mesh) meshes.push(child as Mesh);
+  });
+  expect(meshes).toHaveLength(1);
+  const [mesh] = meshes;
+  if (mesh === undefined) throw new Error('No mesh');
+  return mesh;
+}
+
+describe('terrainTiles', () => {
+  it('points next to the manifest, with the content hash as cache key', () => {
+    const tiles = terrainTiles(manifest, '/');
+    const popolo = zone('piazza-del-popolo').layers.terrain;
+    expect(tiles.map((tile) => tile.id)).toEqual(manifest.zones.map((z) => z.id));
+    expect(tiles[0]?.url).toBe(`/world/${popolo.file}?v=${popolo.sha256.slice(0, 16)}`);
+  });
+
+  it('respects the base URL of the site', () => {
+    expect(terrainTiles(manifest, '/preview/')[0]?.url).toMatch(/^\/preview\/world\/terrain\//);
+  });
+});
+
+describe('the real world (manifest and GLB files)', () => {
+  it('puts the north of Palazzolo towards -Z (ADR-0003)', () => {
+    // Piazza San Paolo sta circa 300 m a nord di Piazza del Popolo, il Corso a ovest.
+    const popolo = centre(zone('piazza-del-popolo'));
+    expect(centre(zone('piazza-san-paolo')).z).toBeLessThan(popolo.z - 250);
+    expect(centre(zone('corso-vittorio-emanuele')).x).toBeLessThan(popolo.x);
+  });
+
+  it.each(manifest.zones.map((z) => [z.id, z] as const))(
+    'loads %s with the engine loader, as the manifest describes it',
+    async (_id, z) => {
+      const mesh = onlyMesh(await loadTerrain(z));
+      const { geometry } = mesh;
+
+      expect(geometry.index?.count).toBe(z.layers.terrain.triangles * 3);
+      expect(geometry.getAttribute('normal')).toBeDefined();
+      // Le extras della pipeline arrivano in userData: i primi triangoli sono la superficie.
+      const extras = mesh.userData as { surfaceTriangles?: number; surfaceVertices?: number };
+      expect(extras.surfaceTriangles).toBeGreaterThan(0);
+      expect(extras.surfaceTriangles).toBeLessThan(z.layers.terrain.triangles);
+
+      // La scatola del manifest contiene la mesh (arrotondata al centimetro verso l'esterno).
+      const box = new Box3().setFromObject(mesh);
+      const declared = new Box3(new Vector3(...z.bounds.min), new Vector3(...z.bounds.max));
+      expect(declared.containsBox(box)).toBe(true);
+      expect(box.min.distanceTo(declared.min)).toBeLessThan(0.02);
+    },
+  );
+
+  it('gives the surface normals an upward direction', async () => {
+    const z = zone('piazza-del-popolo');
+    const mesh = onlyMesh(await loadTerrain(z));
+    const normals = mesh.geometry.getAttribute('normal');
+    const surfaceVertices = (mesh.userData as { surfaceVertices: number }).surfaceVertices;
+    for (let index = 0; index < surfaceVertices; index += 1) {
+      expect(normals.getY(index)).toBeGreaterThan(0.5);
+    }
+  });
+});
+
+function expectWithinConstraints(setup: CameraSetup, views: Record<string, CameraSetup['view']>) {
+  const { minDistance, maxDistance, maxPolarAngleDeg, bounds } = setup.constraints;
+  for (const [name, view] of Object.entries(views)) {
+    const position = new Vector3(...view.position);
+    const target = new Vector3(...view.target);
+    const offset = position.clone().sub(target);
+    const polarDeg = (Math.acos(offset.y / offset.length()) * 180) / Math.PI;
+    expect(offset.length(), name).toBeGreaterThanOrEqual(minDistance);
+    expect(offset.length(), name).toBeLessThanOrEqual(maxDistance);
+    expect(polarDeg, name).toBeLessThanOrEqual(maxPolarAngleDeg);
+    expect(target.distanceTo(new Vector3(...bounds.center)), name).toBeLessThanOrEqual(
+      bounds.radius,
+    );
+  }
+}
+
+describe('world camera', () => {
+  it('keeps every bookmark within the navigation constraints', () => {
+    expectWithinConstraints(WORLD_CAMERA, WORLD_BOOKMARKS);
+  });
+
+  it('frames all the zones from above in the overview', () => {
+    const { position, target } = WORLD_BOOKMARKS.overview;
+    for (const z of manifest.zones) {
+      // Ogni zona è a meno di metà della distanza della camera dal bersaglio: entra
+      // nell'inquadratura con il campo visivo verticale di 50°.
+      const distance = new Vector3(...position).distanceTo(new Vector3(...target));
+      expect(centre(z).distanceTo(new Vector3(...target))).toBeLessThan(distance / 2);
+    }
+  });
+
+  it('looks from Piazza del Popolo to Piazza San Paolo in the north bookmark', () => {
+    const { position, target } = WORLD_BOOKMARKS.north;
+    const sanPaolo = centre(zone('piazza-san-paolo'));
+    expect(target[0]).toBeCloseTo(sanPaolo.x, -1);
+    expect(target[2]).toBeCloseTo(sanPaolo.z, -1);
+    expect(position[2]).toBeGreaterThan(centre(zone('piazza-del-popolo')).z);
+  });
+});
+
+describe('exploreScene', () => {
+  it('shows the real world by default, with the environment and the terrain', () => {
+    const scene = exploreScene('world', '/');
+    expect(scene.camera).toBe(WORLD_CAMERA);
+    expect(scene.subsystems).toHaveLength(2);
+  });
+
+  it('keeps the engine test scene available', () => {
+    const scene = exploreScene('test', '/');
+    expect(scene.bookmarks.north).toBeDefined();
+    expect(scene.subsystems).toHaveLength(2);
+  });
+});

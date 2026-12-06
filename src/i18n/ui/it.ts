@@ -19,9 +19,9 @@ export const it = {
   'explore.description':
     'Anteprima tecnica della scena 3D interattiva di Palazzolo Acreide, direttamente nel browser.',
   'explore.status':
-    'Anteprima tecnica: per ora la scena contiene solo forme geometriche di prova, non i luoghi di Palazzolo.',
+    'Anteprima tecnica: per ora la scena mostra solo il rilievo del terreno intorno a tre luoghi di Palazzolo, senza edifici.',
   'explore.canvasLabel':
-    'Scena 3D di prova: un piano chiaro con un blocco, una colonna, una cupola, un pilastro in conci di pietra e un cono rosso che indica il nord, sotto un cielo azzurro.',
+    'Scena 3D del terreno di Palazzolo Acreide sotto un cielo azzurro: tre riquadri di rilievo color terra intorno a Piazza del Popolo, al Corso Vittorio Emanuele, che va verso ovest, e a Piazza San Paolo, circa 300 metri più a nord. Gli edifici non ci sono ancora.',
   'explore.loading': 'Caricamento della scena 3D…',
   'explore.loadingEngine': 'Passo 1 di 2: download del motore 3D',
   'explore.loadingScene': 'Passo 2 di 2: avvio della scena e caricamento dei modelli',
