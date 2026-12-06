@@ -1,6 +1,7 @@
 import { z } from 'astro/zod';
 
 import { WorldSchema } from '../../src/content/schema/world.ts';
+import { WorldManifestSchema } from '../../src/content/schema/worldManifest.ts';
 
 /**
  * JSON Schema esportati dagli schemi Zod (ADR-0004), per la pipeline Python e per gli
@@ -11,6 +12,7 @@ import { WorldSchema } from '../../src/content/schema/world.ts';
  */
 const SCHEMAS = {
   'world.schema.json': WorldSchema,
+  'world-manifest.schema.json': WorldManifestSchema,
 } as const;
 
 export function exportedSchemas(): Record<string, string> {

@@ -13,10 +13,11 @@ describe('exported JSON Schemas', () => {
     },
   );
 
-  it('closes every object to unknown fields', () => {
-    const world = JSON.parse(exportedSchemas()['world.schema.json'] ?? '{}') as {
-      additionalProperties?: boolean;
-    };
-    expect(world.additionalProperties).toBe(false);
-  });
+  it.each(Object.entries(exportedSchemas()))(
+    '%s closes its root to unknown fields',
+    (_file, content) => {
+      const schema = JSON.parse(content) as { additionalProperties?: boolean };
+      expect(schema.additionalProperties).toBe(false);
+    },
+  );
 });

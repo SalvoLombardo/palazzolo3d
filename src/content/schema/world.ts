@@ -14,12 +14,10 @@
  */
 import { z } from 'astro/zod';
 
-/** Metri in UTM 33N (EPSG:32633). */
-const metres = z.number().refine(Number.isFinite, 'must be a finite number');
+import { finite, SlugSchema } from './common.ts';
 
-const slug = z
-  .string()
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'must be a kebab-case slug (e.g. "piazza-san-paolo")');
+/** Metri in UTM 33N (EPSG:32633). */
+const metres = finite;
 
 /**
  * Rettangolo allineato agli assi UTM: Est da `minEasting` a `maxEasting`, Nord da
@@ -40,7 +38,7 @@ export const UtmBoundsSchema = z
 
 export const ZoneSchema = z
   .object({
-    id: slug,
+    id: SlugSchema,
     /** Nome leggibile, per i log della pipeline e gli strumenti di sviluppo. */
     name: z.string().min(1),
     bounds: UtmBoundsSchema,
