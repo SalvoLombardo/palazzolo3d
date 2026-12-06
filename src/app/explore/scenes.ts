@@ -11,6 +11,7 @@ import {
   type Vec3Tuple,
   type WorldZone,
   type ZoneEvent,
+  type ZoneLayerKind,
 } from '../../engine';
 // Il manifest del mondo, generato dalla pipeline (ADR-0011). Importarlo invece di scaricarlo
 // lo mette nel chunk del viewer (2 KB): niente richiesta in più, e soprattutto nessun JSON da
@@ -69,14 +70,37 @@ export const WORLD_CAMERA: CameraSetup = {
  */
 export const WORLD_STREAMING: StreamingRadii = { loadRadius: 1100, unloadRadius: 1300 };
 
+interface LayerFile {
+  readonly file: string;
+  readonly sha256: string;
+}
+
 /** La parte del manifest che serve alle zone: la forma completa è `WorldManifestSchema`. */
 export interface ZonesManifest {
   readonly zones: readonly {
     readonly id: string;
     readonly bounds: { readonly min: readonly number[]; readonly max: readonly number[] };
-    readonly layers: { readonly terrain: { readonly file: string; readonly sha256: string } };
+    readonly layers: {
+      readonly terrain: LayerFile;
+      readonly buildings?: LayerFile | undefined;
+      readonly roads?: LayerFile | undefined;
+    };
   }[];
 }
+
+/**
+ * Come il motore tratta ogni layer del manifest (M3.6): il terreno alimenta la quota del
+ * suolo, gli edifici sono solidi, le strade sono drappeggiate sul terreno (polygon offset).
+ * L'ordine è quello di disegno, e quello in cui compaiono nella scena.
+ */
+const LAYER_KINDS = [
+  ['terrain', 'terrain'],
+  ['roads', 'draped'],
+  ['buildings', 'solid'],
+] as const satisfies readonly (readonly [
+  keyof ZonesManifest['zones'][number]['layers'],
+  ZoneLayerKind,
+])[];
 
 /**
  * Le zone del manifest come zone del motore. I file stanno accanto al manifest (`world/`);
@@ -84,14 +108,15 @@ export interface ZonesManifest {
  * l'indirizzo cambia, e nessuna cache può servire la versione vecchia.
  */
 export function worldZones(manifest: ZonesManifest, baseUrl: string): WorldZone[] {
-  return manifest.zones.map(({ id, bounds, layers }) => {
-    const { file, sha256 } = layers.terrain;
-    return {
-      id,
-      bounds: { min: vec3(bounds.min), max: vec3(bounds.max) },
-      terrainUrl: `${baseUrl}world/${file}?v=${sha256.slice(0, 16)}`,
-    };
-  });
+  return manifest.zones.map(({ id, bounds, layers }) => ({
+    id,
+    bounds: { min: vec3(bounds.min), max: vec3(bounds.max) },
+    layers: LAYER_KINDS.flatMap(([name, kind]) => {
+      const layer = layers[name];
+      if (layer === undefined) return [];
+      return [{ kind, name, url: `${baseUrl}world/${layer.file}?v=${layer.sha256.slice(0, 16)}` }];
+    }),
+  }));
 }
 
 /**
