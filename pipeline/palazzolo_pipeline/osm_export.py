@@ -11,8 +11,8 @@ Scelte di formato (RFC 7946, la specifica di GeoJSON):
   senso antiorario, i cortili in senso orario;
 - feature ordinate per id OSM e JSON a formato fisso: due esecuzioni danno gli stessi byte.
 
-Qui si convertono le geometrie così come sono in OSM. Pulizia (poligoni invalidi,
-semplificazione) e altezze arrivano con M3.2.
+Gli edifici pubblicati sono quelli che vanno in scena: impronte ripulite e altezze con la
+loro fonte (M3.2, `buildings.py`). Le strade, per ora, sono le linee di OSM così come sono.
 """
 
 from __future__ import annotations
@@ -23,6 +23,10 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
+from shapely.geometry import MultiPolygon, Polygon, mapping
+from shapely.geometry.base import BaseGeometry
+
+from palazzolo_pipeline.buildings import building_height, clean_footprint, to_utm, to_wgs84
 from palazzolo_pipeline.sources.overpass import OsmData, Relation
 
 #: Decimali delle coordinate: 1e-7 gradi sono circa 1,1 cm in latitudine.
@@ -39,28 +43,47 @@ class ExportReport:
     buildings: int
     roads: int
     skipped: tuple[str, ...]
+    #: Edifici il cui poligono OSM non era valido ed è stato riparato (M3.2.1).
+    repaired: tuple[str, ...] = ()
 
 
-def building_features(data: OsmData) -> tuple[list[dict[str, Any]], list[str]]:
-    """Edifici come feature GeoJSON: vie chiuse → `Polygon`, multipoligoni → `MultiPolygon`."""
+def building_features(data: OsmData) -> tuple[list[dict[str, Any]], list[str], list[str]]:
+    """Edifici come feature GeoJSON, con impronta ripulita e altezza (M3.2).
+
+    Restituisce le feature, gli scarti (con il motivo) e gli edifici riparati.
+    """
     features: list[dict[str, Any]] = []
     skipped: list[str] = []
+    repaired: list[str] = []
+    candidates: list[tuple[str, BaseGeometry, dict[str, str]]] = []
     for way_id, way in data.ways_with("building"):
         if way.nodes[0] != way.nodes[-1] or len(way.nodes) < 4:
             skipped.append(f"way/{way_id}: building way is not a closed ring")
             continue
-        ring = _orient([data.nodes[ref] for ref in way.nodes], counterclockwise=True)
-        features.append(_feature(f"way/{way_id}", "Polygon", [ring], way.tags))
+        candidates.append((f"way/{way_id}", Polygon([data.nodes[r] for r in way.nodes]), way.tags))
     for relation_id, relation in data.relations_with("building"):
         try:
             polygons = multipolygon(data, relation)
         except ValueError as error:
             skipped.append(f"relation/{relation_id}: {error}")
             continue
-        features.append(
-            _feature(f"relation/{relation_id}", "MultiPolygon", polygons, relation.tags)
-        )
-    return features, skipped
+        shape = MultiPolygon([Polygon(rings[0], rings[1:]) for rings in polygons])
+        candidates.append((f"relation/{relation_id}", shape, relation.tags))
+
+    for osm_id, raw, tags in candidates:
+        footprint = to_utm(raw)
+        if not footprint.is_valid:
+            repaired.append(osm_id)
+        cleaned = clean_footprint(footprint)
+        if cleaned is None:
+            skipped.append(f"{osm_id}: nothing left after cleaning (area below 2 m²)")
+            continue
+        geometry = mapping(to_wgs84(cleaned))
+        height = building_height(tags)
+        feature = _feature(osm_id, geometry["type"], geometry["coordinates"], tags)
+        feature["properties"] |= {"height_m": height.meters, "height_source": height.source}
+        features.append(feature)
+    return features, skipped, repaired
 
 
 def road_features(data: OsmData) -> list[dict[str, Any]]:
@@ -89,8 +112,7 @@ def multipolygon(data: OsmData, relation: Relation) -> list[list[Ring]]:
                 raise ValueError(f"member way/{member.ref} is missing from the snapshot")
             chains.append(list(way.nodes))
         for node_ring in _join_rings(chains):
-            points = [data.nodes[ref] for ref in node_ring]
-            rings[role].append(_orient(points, counterclockwise=role == "outer"))
+            rings[role].append([data.nodes[ref] for ref in node_ring])
     if not rings["outer"]:
         raise ValueError("multipolygon without outer rings")
 
@@ -125,15 +147,6 @@ def _join_rings(chains: list[list[int]]) -> list[list[int]]:
             raise ValueError(f"ring starting at node/{ring[0]} has fewer than 3 corners")
         rings.append(ring)
     return rings
-
-
-def _signed_area(ring: Ring) -> float:
-    """Area con segno (formula del laccio): positiva se l'anello gira in senso antiorario."""
-    return 0.5 * sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in pairwise(ring))
-
-
-def _orient(ring: Ring, *, counterclockwise: bool) -> Ring:
-    return ring if (_signed_area(ring) > 0) == counterclockwise else ring[::-1]
 
 
 def _contains(ring: Ring, point: Point) -> bool:
@@ -207,11 +220,16 @@ Palazzolo Acreide 3D project keeps its own license.
 
 def export_odbl(data: OsmData, output_dir: Path, *, date: str, attribution: str) -> ExportReport:
     """Scrive `buildings.geojson`, `roads.geojson` e `LICENSE` in `output_dir`."""
-    buildings, skipped = building_features(data)
+    buildings, skipped, repaired = building_features(data)
     roads = road_features(data)
     output_dir.mkdir(parents=True, exist_ok=True)
     for name, features in (("buildings", buildings), ("roads", roads)):
         content = feature_collection(features, date=date, attribution=attribution)
         (output_dir / f"{name}.geojson").write_bytes(content)
     (output_dir / "LICENSE").write_text(LICENSE_TEXT.format(date=date), encoding="utf-8")
-    return ExportReport(buildings=len(buildings), roads=len(roads), skipped=tuple(skipped))
+    return ExportReport(
+        buildings=len(buildings),
+        roads=len(roads),
+        skipped=tuple(skipped),
+        repaired=tuple(repaired),
+    )
