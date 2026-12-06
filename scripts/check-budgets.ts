@@ -30,6 +30,17 @@ console.log('\nJS file                                              Size (gzip)'
 for (const chunk of report.chunks) {
   console.log(`${chunk.file.padEnd(52)} ${chunk.gzipKiB.toFixed(1)} KiB`);
 }
+if (report.zones.length > 0 && budgets.world) {
+  console.log('\nWorld zone                                           Size');
+  for (const zone of report.zones) {
+    console.log(`${zone.zone.padEnd(52)} ${(zone.mib * 1024).toFixed(1)} KiB`);
+  }
+  const total = report.zones.reduce((sum, zone) => sum + zone.mib, 0);
+  console.log(
+    `world total: ${total.toFixed(2)}/${budgets.world.maxTotalMiB} MiB ` +
+      `(max ${budgets.world.maxZoneMiB} MiB per zone)`,
+  );
+}
 console.log(`\ndist/ total: ${report.totalDistMiB.toFixed(2)}/${budgets.maxTotalDistMiB} MiB`);
 
 if (report.violations.length > 0) {
