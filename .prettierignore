@@ -25,3 +25,4 @@ schemas/
 # Manifest e GLB del mondo generati da `palazzolo-pipeline build` (ADR-0011): la pipeline li
 # scrive in modo deterministico e `validate` ne confronta le impronte byte per byte.
 public/world/
+pipeline/output/

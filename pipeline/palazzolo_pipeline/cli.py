@@ -3,6 +3,7 @@
 Comandi (docs/data-pipeline.md):
 - `fetch`: scarica le fonti (DEM, OSM) e ne verifica i checksum (M2.2.2);
 - `prepare`: raster di lavoro per zona (M2.3.1);
+- `extract-osm`: GeoJSON di edifici e strade dallo snapshot OSM, sotto ODbL (M3.1.2);
 - `build`: GLB del terreno e manifest del mondo in `public/world/` (M2.3.3; edifici e
   strade arriveranno con M3);
 - `validate`: verifica manifest e file generati (M2.3.3).
@@ -29,6 +30,7 @@ from palazzolo_pipeline.manifest import (
     write_manifest,
     zone_entry,
 )
+from palazzolo_pipeline.osm_export import export_odbl
 from palazzolo_pipeline.sources.coverage import uncovered_points
 from palazzolo_pipeline.sources.fetch import (
     Downloader,
@@ -41,9 +43,11 @@ from palazzolo_pipeline.sources.fetch import (
     write_lock,
 )
 from palazzolo_pipeline.sources.overpass import (
+    OsmError,
     aoi_bbox,
     build_query,
     normalize_snapshot,
+    parse_osm,
     query_url,
 )
 from palazzolo_pipeline.terrain.build import build_zone_terrain
@@ -56,6 +60,8 @@ DEFAULT_WORLD = REPO_ROOT / "content" / "world.json"
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 #: Dove vanno GLB e manifest: dentro il sito, che li pubblica così come sono.
 OUTPUT_DIR = REPO_ROOT / "public" / "world"
+#: GeoJSON derivati da OSM: versionati, sotto ODbL (docs/data-pipeline.md).
+ODBL_DIR = Path(__file__).resolve().parent.parent / "output" / "odbl"
 
 # Codici di uscita: 0 successo, 1 errore di dati/configurazione, 2 uso errato (argparse).
 EXIT_OK = 0
@@ -104,6 +110,21 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=DATA_DIR,
         help="where raw files are and working rasters go (default: pipeline/data)",
+    )
+    extract = commands.add_parser(
+        "extract-osm", help="write the buildings and roads of the OSM snapshot as ODbL GeoJSON"
+    )
+    extract.add_argument(
+        "--data-dir",
+        type=Path,
+        default=DATA_DIR,
+        help="where the OSM snapshot is (default: pipeline/data)",
+    )
+    extract.add_argument(
+        "--output-dir",
+        type=Path,
+        default=ODBL_DIR,
+        help="where the GeoJSON files go (default: pipeline/output/odbl)",
     )
     build = commands.add_parser(
         "build", help="generate the terrain GLB of each zone and the world manifest"
@@ -173,6 +194,9 @@ def main(
         zones = world.zones if args.zone is None else (world.zone(args.zone),)
         return _prepare(config.sources, zones, args.data_dir)
 
+    if args.command == "extract-osm":
+        return _extract_osm(config, args.data_dir, args.output_dir)
+
     if args.command == "build":
         zones = world.zones if args.zone is None else (world.zone(args.zone),)
         return _build(world, config.sources, zones, args.data_dir, args.output_dir)
@@ -217,6 +241,31 @@ def _fetch(
     finally:
         # Anche se una fonte fallisce, le voci già fissate dalle precedenti restano nel lock.
         write_lock(lock_path, lock)
+    return EXIT_OK
+
+
+def _extract_osm(config: PipelineConfig, data_dir: Path, output_dir: Path) -> int:
+    if config.osm is None:
+        print("error: no [osm] section in the configuration", file=sys.stderr)
+        return EXIT_CONFIG_ERROR
+    snapshot = data_dir / "raw" / config.osm.filename
+    if not snapshot.exists():
+        print(f"error: missing {snapshot.name}: run `fetch` first", file=sys.stderr)
+        return EXIT_CONFIG_ERROR
+    try:
+        data = parse_osm(snapshot.read_bytes())
+    except OsmError as error:
+        print(f"error: {snapshot.name}: {error}", file=sys.stderr)
+        return EXIT_CONFIG_ERROR
+    report = export_odbl(data, output_dir, date=config.osm.date, attribution=config.osm.attribution)
+    # Gli scarti non sono errori: un edificio disegnato male in OSM non deve fermare la
+    # pipeline, ma va visto (e semmai corretto su OSM).
+    for reason in report.skipped:
+        print(f"warning: skipped {reason}", file=sys.stderr)
+    print(
+        f"{config.osm.id}: {report.buildings} buildings, {report.roads} roads "
+        f"→ {output_dir} ({len(report.skipped)} skipped)"
+    )
     return EXIT_OK
 
 
