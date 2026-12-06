@@ -19,7 +19,8 @@ flowchart TB
 **Cosa**: logica pura, senza GPU.
 
 - conversioni di coordinate (`engine/geo`), azimut → rotazione;
-- validazione dei contenuti (schemi Zod con fixture valide e non valide);
+- validazione dei contenuti (schemi Zod con fixture valide e non valide; `src/content/schema/place.test.ts`, M4.1);
+- `content:check` (M4.1.3, `scripts/lib/content-check.test.ts`): una fixture valida (`tests/fixtures/content-check/`), poi un caso per ogni tipo di errore (campo sbagliato, sconosciuto o mancante, JSON o YAML non validi, doppioni, cartella ≠ slug, zona inesistente, luogo fuori zona, ordine o modello ripetuti, traduzione mancante, punto di interesse senza testo o sconosciuto, immagini diverse tra le lingue o mancanti, testo alternativo assente, HTML grezzo, link `javascript:`, file inattesi), ciascuno con **file e riga esatti**; più un test sui contenuti veri. Il controllo del Markdown (`markdown-safety.test.ts`) prova anche i tentativi di aggiramento: entità (`javascript&#58;`, `&#9;`), maiuscole, autolink, codice in linea e blocchi recintati, entità fuori da Unicode;
 - `EventBus`, `RenderLoop` (con `requestAnimationFrame` finto), ordine di `init`/`dispose`;
 - `AssetManager` con loader finti (cache, reference counting, chiamate a `dispose`);
 - generatori procedurali dei segnaposto (dimensioni della bounding box, numero di vertici, determinismo);
@@ -96,7 +97,7 @@ Obiettivo: accorgersi automaticamente se una modifica cambia l'aspetto della sce
 
 | Job | Runner | Cosa verifica |
 |---|---|---|
-| `web` | ubuntu-24.04 | Prettier, ESLint, typecheck, Vitest con copertura, build, budget, link |
+| `web` | ubuntu-24.04 | Prettier, ESLint, `content:check`, typecheck, Vitest con copertura, build, budget, link |
 | `pipeline` | ubuntu-24.04 | ruff (lint e formattazione), mypy strict, pytest (con Node e `npm ci`, per la compressione meshopt di `build`) |
 | `e2e` | **ubuntu-24.04-arm**, container Playwright fissato per digest | e2e desktop e mobile, axe, header, **regressione visiva** |
 | `lighthouse` | ubuntu-24.04 | Lighthouse CI sulle pagine statiche |

@@ -6,6 +6,17 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 
 ## [Unreleased]
 
+### Aggiunto
+
+- Schemi dei contenuti dei luoghi (M4.1, [ADR-0017](docs/adr/0017-modello-dei-contenuti-dei-luoghi.md)):
+  - `PlaceSchema` (posizione UTM, monumento con segnaposto `church-baroque`, inquadrature in coordinate di scena, punti di interesse sul monumento o sulla mappa) e `PlaceTextSchema` (frontmatter dei testi per lingua, con testi dei punti di interesse e immagini con testo alternativo obbligatorio);
+  - JSON Schema esportati `place.schema.json` e `place-text.schema.json`.
+- `npm run content:check` (M4.1.3), in `verify` e in CI, stampa ogni problema come `file:riga: messaggio`. Controlla:
+  - schemi, riferimenti tra file, traduzioni complete, immagini presenti;
+  - niente HTML grezzo né link pericolosi nel Markdown;
+  - niente file inattesi.
+- Dipendenza di sviluppo `yaml` 2.9.1 (ISC, già presente tramite Astro): frontmatter e righe degli errori.
+
 ## [0.4.0] - 2026-12-06
 
 Milestone M3 — Edifici e strade da OSM: snapshot OpenStreetMap riproducibile, edifici LoD1 estrusi sul terreno e strade drappeggiate senza z-fighting, GLB quantizzati e compressi con meshopt, layer nel motore con l'attribuzione dei dati sempre visibile.

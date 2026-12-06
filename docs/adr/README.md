@@ -30,3 +30,4 @@ Un ADR registra **una** decisione architetturale: il contesto, le opzioni consid
 | [0014](0014-compressione-dei-glb-del-mondo.md) | GLB del mondo: quantizzazione in Python, compressione meshopt senza perdita con Node | Accettato |
 | [0015](0015-strade-drappeggiate.md) | Strade: nastri per genere senza sovrapposizioni, ritagliati sui triangoli del terreno | Accettato |
 | [0016](0016-layer-delle-zone-nel-motore.md) | Layer delle zone nel motore: tipi di trattamento, caricamento in parallelo, polygon offset sulle superfici drappeggiate | Accettato |
+| [0017](0017-modello-dei-contenuti-dei-luoghi.md) | Modello dei contenuti dei luoghi e controllo `content:check` | Accettato |

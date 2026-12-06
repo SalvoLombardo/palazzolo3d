@@ -277,93 +277,99 @@ I percorsi dei file sono sempre relativi al manifest e non possono contenere URL
 
 ## Modello dei contenuti
 
+Schemi Zod in `src/content/schema/` (M4.1, [ADR-0017](adr/0017-modello-dei-contenuti-dei-luoghi.md)); controllo con `npm run content:check`.
+
 ```mermaid
 classDiagram
   class World {
-    +origin: UtmPoint
-    +referenceElevation: number
+    +origin: UtmPoint + elevation
+    +aoi: UtmBounds
     +zones: Zone[]
-    +defaultBookmark: CameraBookmark
   }
   class Zone {
-    +id: string
-    +bounds: SceneBox
-    +layers: LayerFiles
+    +id: slug
+    +bounds: UtmBounds
   }
   class Place {
-    +slug: string
+    +slug: slug
     +zone: Zone.id
-    +order: number
-    +location: GeoPoint
-    +bookmarks: CameraBookmark[]
-    +monument: MonumentRef
-    +images: Image[]
+    +order: int
+    +location: UtmPoint
+    +osm?: "way/123"
+    +bookmarks: CameraBookmark[1..]
+    +pois: Poi[]
   }
-  class LocalizedPlaceText {
-    +lang: it / en
-    +title: string
-    +summary: string
-    +body: Markdown
+  class PlaceText {
+    +title, summary
+    +pois: id → title, description
+    +images: file, alt, credit?
+    +body: Markdown senza HTML
   }
   class Poi {
-    +id: string
-    +place: Place.slug
-    +position: GeoPoint or SceneOffset
+    +id: slug
     +kind: monument / detail / viewpoint
+    +position: monument offset | map point
   }
   class MonumentRef {
-    +assetId: string
-    +anchor: GeoPoint
-    +headingDeg: number
+    +assetId: slug
+    +anchor: UtmPoint
+    +headingDeg: 0–360
     +placeholder: PlaceholderSpec
   }
   class PlaceholderSpec {
-    +kind: church-baroque / bell-tower / ...
-    +params: object
+    +kind: church-baroque
+    +width, depth, facadeHeight, orders
+    +dome?, bellTower?
   }
   class CameraBookmark {
-    +id: string
-    +position: SceneVec3
-    +target: SceneVec3
+    +id: slug
+    +position: scena [x, y, z]
+    +target: scena [x, y, z]
+    +visualTest?: boolean
   }
 
   World "1" --> "*" Zone
   Zone "1" --> "*" Place
-  Place "1" --> "*" LocalizedPlaceText
+  Place "1" --> "1 per lingua" PlaceText
   Place "1" --> "*" Poi
   Place "1" --> "0..1" MonumentRef
   MonumentRef --> PlaceholderSpec
-  Place --> "*" CameraBookmark
+  Place "1" --> "1..*" CameraBookmark
 ```
 
-Esempio indicativo di `content/places/san-sebastiano/place.json` (i valori sono segnaposto, verranno fissati in M4):
+Due sistemi di coordinate, ciascuno dove serve: **UTM 33N** per ciò che sta sulla mappa (luogo, ancoraggio del monumento, punti di vista), **coordinate di scena** per le inquadrature, che si copiano dal pannello di debug. I punti di interesse sui monumenti sono nello **spazio locale** del monumento (`[destra, su, avanti]` guardando la facciata), quindi lo seguono se se ne corregge la posizione.
+
+Esempio (dalla fixture dei test, `tests/fixtures/content-check/`), `content/places/<slug>/place.json`:
 
 ```json
 {
   "$schema": "../../../schemas/place.schema.json",
-  "slug": "san-sebastiano",
-  "zone": "piazza-del-popolo",
+  "slug": "chiesa-madre",
+  "zone": "piazza",
   "order": 1,
-  "location": { "lat": 37.0, "lon": 14.9 },
+  "location": { "easting": 500000, "northing": 4100000 },
+  "osm": "way/123",
   "monument": {
-    "assetId": "san-sebastiano",
-    "anchor": { "lat": 37.0, "lon": 14.9 },
-    "headingDeg": 0,
+    "assetId": "chiesa-madre",
+    "anchor": { "easting": 500010, "northing": 4100020 },
+    "headingDeg": 180,
     "placeholder": {
       "kind": "church-baroque",
-      "params": { "width": 20, "depth": 40, "facadeHeight": 25, "bellTower": true }
+      "width": 18,
+      "depth": 40,
+      "facadeHeight": 24,
+      "orders": 2,
+      "bellTower": { "height": 32, "position": "left" }
     }
   },
-  "bookmarks": [
-    { "id": "overview", "position": [0, 30, 60], "target": [0, 10, 0] }
-  ],
+  "bookmarks": [{ "id": "arrival", "position": [0, 20, 60], "target": [10, 8, -20], "visualTest": true }],
   "pois": [
-    { "id": "facciata", "kind": "detail", "offset": [0, 12, 2] }
+    { "id": "portale", "kind": "detail", "position": { "frame": "monument", "offset": [0, 3, 0.5] } }
   ]
 }
 ```
 
-I testi stanno in `it.md` / `en.md` con frontmatter (`title`, `summary`, `alt` delle immagini) e corpo Markdown. Validazione e regole in [ADR-0004](adr/0004-contenuti-data-driven-validati-da-schema.md).
+I testi stanno in `it.md` / `en.md`: frontmatter YAML (`title`, `summary`, `pois` con nome e descrizione di ogni punto di interesse, `images` con `alt` obbligatorio) e corpo Markdown senza HTML grezzo. `place.json` non contiene testi: una lingua nuova è un file nuovo per luogo. Validazione e regole in [ADR-0004](adr/0004-contenuti-data-driven-validati-da-schema.md) e [ADR-0017](adr/0017-modello-dei-contenuti-dei-luoghi.md).
 
 ## 8. Segnaposto e sostituzione con modelli GLB
 
