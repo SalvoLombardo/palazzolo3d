@@ -59,6 +59,12 @@ Ci sono due vincoli:
   Lo stesso controllo gira in pytest, quindi in CI.
 - **Budget**: `npm run check:budgets` legge il manifest in `dist/` e misura i file veri di ogni zona: ≤ 3 MiB per zona, ≤ 20 MiB in tutto (docs/performance.md).
 
+## Attuazione nel motore (M2.4.1)
+
+- Il viewer **importa** il manifest invece di scaricarlo (`src/app/explore/scenes.ts`): finisce nel chunk del viewer (circa 2 KB), senza una richiesta in più e senza convalidare JSON nel browser (Zod non entra nel bundle).
+- La convalida si sposta in **build**: la pagina Esplora chiama `parseWorldManifest`, e un manifest rotto ferma `astro build`. Gli stessi file sono controllati da Vitest, che li legge con GLTFLoader di Three.js, e da pytest.
+- L'URL di ogni GLB porta l'impronta come chiave di cache (`terrain/<zona>.glb?v=<primi 16 caratteri dello SHA-256>`). Il chunk del viewer ha l'hash nel nome, quindi quando la pipeline rigenera un file cambiano sia il chunk sia l'indirizzo del GLB.
+
 ## Conseguenze
 
 - Positive:

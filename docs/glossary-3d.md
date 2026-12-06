@@ -89,7 +89,7 @@ Piccoli programmi eseguiti dalla GPU: il **vertex shader** posiziona ogni vertic
 
 Tipi principali: **ambientale/emisferica** (luce diffusa dal cielo, senza direzione, economica), **direzionale** (il sole: raggi paralleli, può proiettare ombre), **puntiforme** e **spot** (costose, da evitare su mobile in grande numero).
 **Nel progetto**: una luce emisferica + un sole direzionale. Per una luce direzionale conta solo la direzione (dalla sua posizione verso il bersaglio), non la distanza.
-**Dove**: `src/engine/world/testScene.ts` (prima versione, M1.3), `src/engine/world/lighting.ts` (M5).
+**Dove**: `src/engine/world/environment.ts` (cielo e luci comuni a ogni scena, M2.4.1; prima in `testScene.ts`), configurazione per livello di qualità con le ombre in M5.
 
 ### Materiali PBR
 
@@ -150,7 +150,7 @@ Lanciare un raggio (dalla camera attraverso il punto toccato sullo schermo) e tr
 ### glTF e GLB
 
 **glTF 2.0** è lo standard Khronos per trasmettere scene 3D: JSON per la struttura + buffer binari per geometrie/texture. **GLB** è la versione in un unico file binario. È "il JPEG del 3D": Blender lo esporta, Three.js lo carica con `GLTFLoader`. Supporta estensioni (compressione, materiali avanzati).
-**Dove**: `src/engine/assets/gltf.ts` (caricamento, una scena per file, copie con `instantiateModel`), `scripts/build-test-model.ts` (scrittura con glTF Transform), `public/models/test-pillar.glb`, `pipeline/palazzolo_pipeline/gltf.py` (scrittura in Python, byte per byte: intestazione, blocco JSON, blocco BIN; buffer, bufferView e accessor spiegati nel commento iniziale, [ADR-0011](adr/0011-output-della-pipeline.md)), `public/world/terrain/` (terreno delle zone).
+**Dove**: `src/engine/assets/gltf.ts` (caricamento, una scena per file, copie con `instantiateModel`), `scripts/build-test-model.ts` (scrittura con glTF Transform), `public/models/test-pillar.glb`, `pipeline/palazzolo_pipeline/gltf.py` (scrittura in Python, byte per byte: intestazione, blocco JSON, blocco BIN; buffer, bufferView e accessor spiegati nel commento iniziale, [ADR-0011](adr/0011-output-della-pipeline.md)), `public/world/terrain/` (terreno delle zone), `src/engine/world/terrainLayer.ts` (caricamento del terreno, M2.4.1).
 
 ### Compressione: meshopt e KTX2
 
