@@ -88,7 +88,8 @@ pipeline/
 │   ├── buildings.py            # impronte valide e altezze con la fonte (M3.2)
 │   ├── extrusion.py            # impronta → solido LoD1 chiuso posato sul terreno (M3.3)
 │   ├── building_layer.py       # GeoJSON ODbL → GLB degli edifici della zona (M3.3)
-│   ├── roads.py
+│   ├── roads.py                # nastri stradali drappeggiati sulla mesh del terreno (M3.5)
+│   ├── layers.py               # ciò che un layer della zona consegna a `build`
 │   ├── gltf.py                 # scrittura GLB deterministica (M2.3.3), quantizzazione (M3.4)
 │   ├── compression.py          # compressione meshopt con Node: scripts/compress-glb.ts (M3.4)
 │   └── manifest.py             # manifest del mondo: schema, regole, controllo dei file (M2.3.3)
@@ -108,7 +109,7 @@ Comandi previsti:
 uv run palazzolo-pipeline fetch           # scarica le fonti, verifica i checksum
 uv run palazzolo-pipeline prepare         # raster di lavoro per zona (riproiezione e ritaglio del DEM)
 uv run palazzolo-pipeline extract-osm     # GeoJSON di edifici e strade dallo snapshot OSM, in output/odbl/ (ODbL)
-uv run palazzolo-pipeline build           # GLB di terreno ed edifici di tutte le zone + public/world/manifest.json
+uv run palazzolo-pipeline build           # GLB di terreno, edifici e strade di tutte le zone + public/world/manifest.json
 uv run palazzolo-pipeline build --zone piazza-del-popolo   # una zona; le altre restano nel manifest
 uv run palazzolo-pipeline validate        # manifest contro lo schema, impronte dei file, origine
 ```
@@ -140,7 +141,7 @@ uv run palazzolo-pipeline validate        # manifest contro lo schema, impronte 
 |---|---|---|
 | DEM di lavoro | GeoTIFF Float32, EPSG:32633, compressione DEFLATE | Standard, ispezionabile con QGIS |
 | Vettoriali | GeoJSON (EPSG:32633 per il lavoro; EPSG:4326 per gli export ODbL, come richiesto dalla specifica GeoJSON) | Leggibile, diff-abile, apribile in QGIS |
-| Mesh | GLB (glTF binario), coordinate di scena, metri, Y-up; terreno float32 non compresso (8–16 KB per zona), edifici quantizzati al cm e compressi con meshopt (30–82 KB per zona, [ADR-0014](adr/0014-compressione-dei-glb-del-mondo.md)) | Formato finale per il browser ([ADR-0011](adr/0011-output-della-pipeline.md)) |
+| Mesh | GLB (glTF binario), coordinate di scena, metri, Y-up; terreno float32 non compresso (8–16 KB per zona), edifici e strade quantizzati al cm e compressi con meshopt (edifici 30–82 KB, strade 18–35 KB per zona, [ADR-0014](adr/0014-compressione-dei-glb-del-mondo.md)) | Formato finale per il browser ([ADR-0011](adr/0011-output-della-pipeline.md)) |
 | Manifest | `public/world/manifest.json`, validato con `schemas/world-manifest.schema.json` prima di essere scritto | Contratto con il sito |
 
 Consiglio pratico: installare **QGIS** per ispezionare visivamente i file intermedi; molti problemi (poligoni rovinati, sfasamenti di proiezione) si vedono subito su una mappa.
@@ -202,6 +203,28 @@ Consiglio pratico: installare **QGIS** per ispezionare visivamente i file interm
 - Gli edifici che saranno sostituiti da monumenti (es. le chiese dei luoghi) vengono **esclusi** in base al loro `osm_id` elencato nei contenuti, per non sovrapporre volume OSM e modello.
 - Tetti: piani nel prototipo M3; a falde semplici per impronte quasi rettangolari in M5.
 - Unione per zona e per materiale: oggi un solo materiale per tutti, una draw call per zona; materiali per tipo di edificio solo se la revisione visiva della scena (M3.6) li chiederà, perché ognuno costa una draw call in più (ADR-0014).
+
+## Strade: dettagli
+
+Implementazione in `roads.py` (M3.5, [ADR-0015](adr/0015-strade-drappeggiate.md)), a partire dal GeoJSON ODbL (`output/odbl/roads.geojson`).
+
+- **Generi e larghezze** (in ordine di priorità):
+  - carreggiata: `secondary` 7 m, `tertiary` 6, `residential`/`unclassified` 5, `living_street` 4,5, `service` 3,5;
+  - pedonale: `pedestrian` 5, `steps` 2,5, `footway`/`cycleway` 2;
+  - sentiero: `track` 3, `path` 1,5.
+
+  Un `width` OSM plausibile (0,5-30 m) vince. Gallerie e ponti esclusi; `tunnel=building_passage` resta; le aree pedonali (`area=yes`) restano superfici.
+- **Nastri.** Buffer di metà larghezza per lato con estremità e curve arrotondate, unione per genere, sottrazione dei generi più importanti: nessuna superficie ne copre un'altra (niente z-fighting tra strade).
+- **Drappeggio esatto.**
+  - Ritaglio sui triangoli di superficie della **mesh** del terreno, non del raster; ogni pezzo sta nel piano del suo triangolo, alzato di 0,2 m.
+  - Normali interpolate da quelle del terreno.
+  - Strada e terreno non si incrociano mai, nemmeno sui crinali e sui confini tra zone.
+- **GLB.**
+  - `public/world/roads/<zona>.glb`: una mesh con il colore del genere per vertice (`COLOR_0`) e un solo materiale, quindi una draw call per zona.
+  - Posizioni al centimetro e meshopt come gli edifici.
+- **Snapshot del 2026-12-01.**
+  - 772 strade disegnabili su 777. Per zona: 58 + 92 + 59 strade, 991 + 1832 + 917 triangoli, 18 + 34 + 19 KB.
+  - **Limite**: le piazze come aree OSM (`place=square`, `area:highway`) non sono nello snapshot, che estrae solo le linee `highway`: Piazza del Popolo appare come terreno. Da valutare alla revisione visiva di M3.6, con una query Overpass estesa e un nuovo snapshot.
 
 ## Area di interesse e zone
 

@@ -43,6 +43,7 @@
 | 2026-12-06 | M3.3 | Edifici delle tre zone (GLB float32 non compressi; 2712 + 4548 + 1640 triangoli) | 655 KiB | ≤ 3 MiB per zona |
 | 2026-12-06 | M3.4 | Edifici quantizzati al cm e compressi con meshopt (48,5 + 80,3 + 30,2 KiB, ADR-0014) | 159 KiB | ≤ 3 MiB per zona |
 | 2026-12-06 | M3.4 | Mondo intero (terreno + edifici): per zona 56,5 / 95,6 / 38,6 KiB, 2 draw call, 3050 / 5280 / 2016 triangoli | 191 KiB | ≤ 10 draw call e ≤ 30 000 triangoli per zona |
+| 2026-12-06 | M3.5 | Strade delle tre zone (colore per vertice, quantizzate, meshopt: 18,1 + 33,7 + 18,5 KiB; 991 + 1832 + 917 triangoli) | 70 KiB | 1 draw call per zona |
 
 Il decoder Basis vero e proprio (`basis_transcoder.*.wasm`, 515 KiB, circa 239 KiB con gzip) si scarica solo nella pagina Esplora, una volta (cache immutabile), e non rientra nei budget dei chunk JavaScript: lo script di budget misura i file `.js`. Con i modelli veri si valuterà un budget dedicato ai file WebAssembly.
 
@@ -69,7 +70,7 @@ I budget per zona (M3.4) dividono il budget per frame tra le zone che possono es
 - 6 × 10 draw call = 60, sulle 100 del tier medio; le restanti 40 sono per monumenti, arredi e ambiente;
 - 6 × 30 000 triangoli = 180 000, sui 300 000 del tier medio; i restanti 120 000 sono per i monumenti.
 
-Oggi ogni zona ha 2 draw call (terreno ed edifici, un materiale ciascuno) e al massimo 5280 triangoli. I valori si ricalibreranno in M7 con le misure su dispositivo.
+Oggi ogni zona ha 3 draw call (terreno, edifici e strade, un materiale ciascuno) e al massimo 7112 triangoli. I valori si ricalibreranno in M7 con le misure su dispositivo.
 
 ## Tier di qualità
 

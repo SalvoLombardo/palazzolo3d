@@ -57,7 +57,7 @@ Il ciclo che a ogni frame (fino a 60–120 volte al secondo) aggiorna lo stato (
 ### Mesh, geometria, materiale
 
 Una **mesh** = **geometria** (la forma: vertici e triangoli) + **materiale** (come la superficie reagisce alla luce: colore, ruvidità, texture). Separarli permette di riusare: 100 lampioni possono condividere una geometria e un materiale. Analogia: geometria = dati, materiale = template di presentazione.
-**Dove**: `src/engine/world/testScene.ts` (prime mesh: piano, blocco, colonna, cupola, cono), poi ovunque in `src/engine/world/` e `src/engine/procedural/`.
+**Dove**: `src/engine/world/testScene.ts` (prime mesh: piano, blocco, colonna, cupola, cono), poi ovunque in `src/engine/world/` e `src/engine/procedural/`. Il colore può anche stare nei vertici (attributo `COLOR_0` in glTF, `vertexColors` in Three.js) e moltiplicare quello del materiale: così superfici di colore diverso condividono un materiale e una draw call (`pipeline/palazzolo_pipeline/roads.py`, M3.5).
 
 ### Vertici, triangoli e indici
 
@@ -143,7 +143,8 @@ Il **frustum** è il volume visibile dalla camera (una piramide tronca tra *near
 ### Depth buffer e z-fighting
 
 Il **depth buffer** memorizza per ogni pixel la distanza della superficie più vicina, così le superfici dietro restano nascoste. Due superfici quasi coincidenti (strada e terreno) "litigano" e sfarfallano: **z-fighting**. Soluzioni: sollevare leggermente la strada, `polygonOffset`, rapporto *near/far* non eccessivo.
-**Dove**: strade (`roads.py`, layer `roads`), configurazione della camera (`src/engine/camera/createCamera.ts`: rapporto far/near 8000).
+Il conflitto può nascere anche tra due superfici della stessa quota che si sovrappongono (due strade a un incrocio): la soluzione più robusta è non farle sovrapporre affatto.
+**Dove**: `pipeline/palazzolo_pipeline/roads.py` (M3.5, [ADR-0015](adr/0015-strade-drappeggiate.md): strade ritagliate sui triangoli del terreno e alzate di 0,2 m, generi senza sovrapposizioni; il conto della precisione del depth buffer è nel commento di `ROAD_LIFT_M`), configurazione della camera (`src/engine/camera/createCamera.ts`: rapporto far/near 8000).
 
 ### Device pixel ratio
 

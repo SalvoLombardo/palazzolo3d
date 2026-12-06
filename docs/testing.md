@@ -158,6 +158,15 @@ Verifica una tantum del job `security` (M0.4.3, 2026-12-04): in un progetto di p
 
   In `test_gltf.py`: attributi per vertice dell'applicazione ed `extras` con elenchi; nomi senza `_` o con il numero di valori sbagliato rifiutati. In `test_cli.py`: `build` scrive anche `buildings/*.glb` e la fonte OSM, ed esige `extract-osm` prima. In Vitest (`scenes.test.ts`): il `GLTFLoader` del motore legge i GLB degli edifici versionati, con `_building_id` su ogni vertice e indici validi in `userData.buildingIds`; la scatola del manifest contiene terreno ed edifici.
 
+- **Strade** (M3.5, `test_roads.py`, terreno di prova a piramide con crinali veri):
+  - tabella di generi e larghezze: `width` plausibile o no, gallerie, ponti, `building_passage`, tipi sconosciuti;
+  - GeoJSON in metri, esclusioni, aree pedonali come superfici, file incoerenti rifiutati;
+  - nastro = linea allargata con estremità arrotondate; generi senza sovrapposizioni, con il più importante che vince;
+  - **ogni vertice e ogni baricentro a +0,2 m dalla mesh del terreno**, con la quota ricalcolata qui in modo indipendente: nessun triangolo scavalca un crinale;
+  - area drappeggiata = area delle superfici sul terreno, triangoli antiorari visti dall'alto, normali del terreno, colori per genere, strade fuori dal terreno ignorate;
+  - GLB con una mesh, `COLOR_0` RGBA a 8 bit, posizioni quantizzate.
+
+  In `test_gltf.py`: colori per vertice. In `test_cli.py`: `build` scrive anche `roads/*.glb` compressi. In Vitest (`scenes.test.ts`): il loader del motore legge `color` e accende `vertexColors`; la scatola della zona contiene anche le strade.
 - **Quantizzazione e compressione** (M3.4):
   - `test_gltf.py`: posizioni uint16 con traslazione e scala sul nodo entro mezzo passo, normali int8 normalizzate, `byteStride` di 8 e 4 byte, `KHR_mesh_quantization` richiesta, mesh troppo grandi per il passo rifiutate, nessun cambiamento senza quantizzazione;
   - `test_building_layer.py`: le posizioni del layer (usate per la scatola) sono quelle che la GPU ricostruisce dal file;
