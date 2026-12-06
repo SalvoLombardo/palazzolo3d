@@ -21,6 +21,16 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
   - Le misure non disponibili nelle fonti sono stime, elencate in `content/README.md`.
   - Nuovo campo `monument.osm`: l'edificio OSM che il monumento sostituisce.
 - Dipendenza di sviluppo `yaml` 2.9.1 (ISC, già presente tramite Astro): frontmatter e righe degli errori.
+- Segnaposto procedurali dei monumenti (M4.3, [ADR-0018](docs/adr/0018-segnaposto-procedurali-dei-monumenti.md)):
+  - generatore `church-baroque` nel motore (`src/engine/procedural/`): facciata a ordini con cornici, timpano o torre centrale, navata a capanna, campanile laterale, cupola facoltativa; una geometria e una draw call per monumento;
+  - i monumenti dei luoghi vanno in scena con la loro zona, sul terreno all'ancoraggio, girati verso l'azimut della facciata, con una fondazione fino al punto più basso sotto l'impronta;
+  - `modelYaw`: rotazione per i modelli che guardano verso +Z, come i glTF;
+  - test visivi generati dalle inquadrature `visualTest` dei luoghi.
+
+### Modificato
+
+- La pipeline (`build`) toglie dal layer degli edifici quelli che un monumento sostituisce (`monument.osm`); mondo rigenerato.
+- Lo schema dei luoghi richiede che un campanile al centro sia più alto della facciata.
 
 ## [0.4.0] - 2026-12-06
 

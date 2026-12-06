@@ -5,9 +5,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { describe, expect, it } from 'vitest';
 
+import { PlaceSchema } from '../../content/schema/place.ts';
 import { WorldSchema } from '../../content/schema/world.ts';
 import { parseWorldManifest, type ManifestZone } from '../../content/schema/worldManifest.ts';
 import { distanceToBox, type CameraSetup } from '../../engine';
+import { PLACES } from './places.ts';
 import {
   exploreScene,
   WORLD_BOOKMARKS,
@@ -93,22 +95,63 @@ describe('worldZones', () => {
     const [first] = manifest.zones;
     if (first === undefined) throw new Error('Empty manifest');
     const bare = { ...first, layers: { terrain: first.layers.terrain } };
-    expect(worldZones({ zones: [bare] }, '/')[0]?.layers.map((layer) => layer.name)).toEqual([
-      'terrain',
-    ]);
+    expect(
+      worldZones({ ...manifest, zones: [bare] }, '/')[0]?.layers.map((layer) => layer.name),
+    ).toEqual(['terrain']);
   });
 
   it('rejects a box without exactly three coordinates', () => {
     const [first] = manifest.zones;
     if (first === undefined) throw new Error('Empty manifest');
     const broken = { ...first, bounds: { min: [0, 0], max: first.bounds.max } };
-    expect(() => worldZones({ zones: [broken] }, '/')).toThrow('Expected 3 coordinates, got 2');
+    expect(() => worldZones({ ...manifest, zones: [broken] }, '/')).toThrow(
+      'Expected 3 coordinates, got 2',
+    );
+  });
+
+  it('puts each monument in the zone of its place, in scene coordinates (M4.3)', () => {
+    const zones = worldZones(manifest, '/', PLACES);
+    const monuments = (id: string) => zones.find((z) => z.id === id)?.monuments ?? [];
+    const sanSebastiano = PLACES.find((place) => place.slug === 'san-sebastiano')?.monument;
+    if (sanSebastiano === undefined) throw new Error('San Sebastiano has a monument');
+
+    const [popolo] = monuments('piazza-del-popolo');
+    expect(popolo?.id).toBe('san-sebastiano');
+    // x = E − E₀, z = −(N − N₀) (ADR-0003).
+    expect(popolo?.anchor[0]).toBeCloseTo(sanSebastiano.anchor.easting - manifest.origin.easting);
+    expect(popolo?.anchor[1]).toBeCloseTo(
+      -(sanSebastiano.anchor.northing - manifest.origin.northing),
+    );
+    expect(popolo?.headingDeg).toBe(sanSebastiano.headingDeg);
+    expect(popolo?.placeholder).toEqual(sanSebastiano.placeholder);
+    // Il Corso non ha un monumento; San Paolo sta nella sua piazza, a nord.
+    expect(monuments('corso-vittorio-emanuele')).toEqual([]);
+    expect(monuments('piazza-san-paolo').map((m) => m.id)).toEqual(['san-paolo']);
+  });
+
+  it('rejects a place in a zone the manifest does not have', () => {
+    const [first] = PLACES;
+    if (first === undefined) throw new Error('No places');
+    expect(() => worldZones(manifest, '/', [{ ...first, zone: 'altrove' }])).toThrow(
+      `Place "${first.slug}" is in zone "altrove", not in the world manifest`,
+    );
   });
 
   it('respects the base URL of the site', () => {
     expect(worldZones(manifest, '/preview/')[0]?.layers[0]?.url).toMatch(
       /^\/preview\/world\/terrain\//,
     );
+  });
+});
+
+describe('PLACES', () => {
+  it('reads every place of the content, valid, in the order of the route', () => {
+    expect(PLACES.map((place) => place.slug)).toEqual([
+      'san-sebastiano',
+      'corso-vittorio-emanuele',
+      'san-paolo',
+    ]);
+    for (const place of PLACES) expect(PlaceSchema.safeParse(place).success).toBe(true);
   });
 });
 
@@ -165,6 +208,10 @@ describe('the real world (manifest and GLB files)', () => {
       for (let index = 0; index < ids.count; index += 1) seen.add(ids.getX(index));
       expect([...seen].sort((a, b) => a - b)).toEqual(buildingIds.map((_, index) => index));
       expect(buildingIds.every((id) => /^(way|relation)\/\d+$/.test(id))).toBe(true);
+      // Gli edifici sostituiti da un monumento non ci sono: c'è il segnaposto (M4.3).
+      const replaced = PLACES.flatMap((place) => place.monument?.osm ?? []);
+      expect(replaced).toHaveLength(2);
+      expect(buildingIds.filter((id) => replaced.includes(id))).toEqual([]);
     },
   );
 

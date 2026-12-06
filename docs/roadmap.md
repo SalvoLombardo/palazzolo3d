@@ -174,9 +174,9 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | M4.1.3 ✅ | `content:check`: riferimenti, traduzioni, alt delle immagini, niente HTML grezzo | Errori leggibili con file e riga | Unit su fixture con ogni tipo di errore |
 | **M4.2** ✅ | **Dati dei tre luoghi** | | |
 | M4.2.1 ✅ | `place.json` di San Sebastiano, San Paolo, Corso (posizioni da OSM, bookmark) | Validazione verde | `content:check` |
-| **M4.3** | **Segnaposto procedurali** | | |
-| M4.3.1 | Generatore `church-baroque` (facciata a ordini, timpano, campanile opzionale) | Segnaposto riconoscibile e proporzionato | Unit: bounding box = parametri; test visivo |
-| M4.3.2 | Ancoraggio e azimut dai contenuti | Facciata orientata verso la piazza | Unit: azimut → rotazione; test visivo |
+| **M4.3** ✅ | **Segnaposto procedurali** ([ADR-0018](adr/0018-segnaposto-procedurali-dei-monumenti.md)) | | |
+| M4.3.1 ✅ | Generatore `church-baroque` (facciata a ordini, timpano, campanile opzionale; anche cupola e torre centrale) | Segnaposto riconoscibile e proporzionato | Unit: bounding box = parametri; test visivo |
+| M4.3.2 ✅ | Ancoraggio e azimut dai contenuti (con fondazione sul terreno; la pipeline toglie l'edificio OSM che il monumento sostituisce) | Facciata orientata verso la piazza | Unit: azimut → rotazione; test visivo |
 | **M4.4** | **Sostituzione con GLB** | | |
 | M4.4.1 | `asset-manifest.json` generato in build | Elenco modelli con hash, peso, triangoli | Unit dello script |
 | M4.4.2 | Motore: GLB se presente, altrimenti segnaposto; swap con dispose | Mettendo un GLB nella cartella, appare senza modifiche al codice | E2E con GLB fixture presente/assente |

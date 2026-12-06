@@ -14,12 +14,15 @@
  *
  * Il manifest del mondo (`public/world/manifest.json`, generato dalla pipeline) viene
  * convalidato qui, durante la build: il viewer lo importa senza ricontrollarlo nel browser,
- * quindi un manifest rotto deve fermare la build (ADR-0004, ADR-0011).
+ * quindi un manifest rotto deve fermare la build (ADR-0004, ADR-0011). Lo stesso vale per i
+ * luoghi (`content/places/<slug>/place.json`), da cui il viewer prende i monumenti (M4.3).
  */
 import type { GetStaticPaths } from 'astro';
 
 import worldManifest from '../../../public/world/manifest.json';
 import { parseWorldManifest } from '../../content/schema/worldManifest';
+import { parsePlace } from '../../content/schema/place';
+import { PLACES } from '../../app/explore/places';
 
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import {
@@ -32,6 +35,7 @@ import {
 } from '../../i18n';
 
 parseWorldManifest(worldManifest);
+for (const place of PLACES) parsePlace(place);
 
 export const getStaticPaths = (() =>
   LOCALES.map((lang) => ({

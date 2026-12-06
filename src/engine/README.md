@@ -15,7 +15,8 @@ Rendering, camera, input, caricamento degli asset e gestione del mondo, costruit
 - [`core/`](core/) (M1.1): `Engine`, ciclo di vita dei sottosistemi (`Subsystem`, `SubsystemGroup`), `EventBus` tipizzato, `RenderLoop` con rendering on demand e adattatori del browser (`browser.ts`).
 - [`rendering/`](rendering/) (M1.2): creazione del renderer (`createRenderer.ts`, unico punto, ADR-0002), livelli di qualità e pixel ratio, sottosistemi renderer e viewport.
 - [`camera/`](camera/) (M1.2, M1.4): camera prospettica con parametri motivati; viste e limiti come dati (`cameraView.ts`); navigazione in orbita con `OrbitControls` (`CameraControlsSubsystem.ts`, ADR-0007); transizioni tra bookmark (`transition.ts`).
-- [`world/`](world/): `environment.ts` (cielo e luci, comuni a tutte le scene, M2.4.1), `zoneStreaming.ts` e `ZoneManager.ts` (streaming delle zone, M2.5, ADR-0012), `terrainLayer.ts` (terreno di una zona in scena, M2.4.1), `groundHeight.ts` (quota del suolo, M2.4.2), `testScene.ts` (scena di prova del motore, M1.3).
+- [`world/`](world/): `environment.ts` (cielo e luci, comuni a tutte le scene, M2.4.1), `zoneStreaming.ts` e `ZoneManager.ts` (streaming delle zone, M2.5, ADR-0012), `terrainLayer.ts` (terreno di una zona in scena, M2.4.1), `groundHeight.ts` (quota del suolo, M2.4.2), `modelLayers.ts` (layer solidi e drappeggiati, M3.6), `monumentLayer.ts` (monumenti delle zone, M4.3), `testScene.ts` (scena di prova del motore, M1.3).
+- [`procedural/`](procedural/): segnaposto procedurali (M4.3, ADR-0018): `solidBuilder.ts` (solidi convessi in una geometria), `churchBaroque.ts`, `placeholder.ts` (un generatore per `kind`).
 
 - [`input/`](input/) (M1.5): azioni della camera indipendenti dal dispositivo (`actions.ts`) e mappatura dei tasti (`keyboard.ts`).
 - [`assets/`](assets/) (M1.6): cache dei modelli con reference counting (`AssetManager.ts`), loader glTF con meshopt e KTX2 (`gltf.ts`, ADR-0008), liberazione delle risorse GPU di un sottoalbero (`disposeObject.ts`). `generated/basis-worker.js` è generato da `scripts/build-basis-worker.ts`: non si modifica a mano.
@@ -23,4 +24,4 @@ Rendering, camera, input, caricamento degli asset e gestione del mondo, costruit
 
 - [`geo/`](geo/) (M2.1): conversioni UTM 33N ↔ scena e azimut → rotazione (ADR-0003), funzioni pure verificate con i vettori condivisi con la pipeline Python (`tests/fixtures/geo-vectors.json`).
 
-Le altre verranno create man mano nella roadmap (M1–M4): `procedural/`, `picking/`. Responsabilità di ciascuna: [architettura §5.1](../../docs/architecture.md#51-moduli-e-responsabilità).
+Le altre verranno create man mano nella roadmap (M1–M4): `picking/`. Responsabilità di ciascuna: [architettura §5.1](../../docs/architecture.md#51-moduli-e-responsabilità).

@@ -76,7 +76,16 @@ const ChurchBaroqueSchema = z
       .strict()
       .optional(),
   })
-  .strict();
+  .strict()
+  // La torre al centro sta sopra la facciata: più bassa, sarebbe dentro il timpano (M4.3).
+  .refine(
+    (church) =>
+      church.bellTower?.position !== 'centre' || church.bellTower.height > church.facadeHeight,
+    {
+      path: ['bellTower', 'height'],
+      error: 'a centre bell tower must be taller than the facade',
+    },
+  );
 
 /**
  * Segnaposto procedurale: un'unione con `kind` come discriminante, così un nuovo
@@ -101,7 +110,7 @@ export const MonumentRefSchema = z
     anchor: UtmPointSchema,
     /**
      * Azimut verso cui guarda la facciata, in gradi da nord in senso orario (0 = nord,
-     * 90 = est). Convertito in rotazione da `azimuthToYaw` (src/engine/geo/).
+     * 90 = est). Convertito in rotazione da `modelYaw` (src/engine/geo/).
      */
     headingDeg: finite.min(0).lt(360),
     placeholder: PlaceholderSpecSchema,

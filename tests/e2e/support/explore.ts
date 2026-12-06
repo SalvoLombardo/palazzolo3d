@@ -1,8 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 import { expect, test, type ConsoleMessage, type Locator, type Page } from '@playwright/test';
 
 import type { ExploreTestSnapshot } from '../../../src/app/explore/testProbe.ts';
+import { parsePlace, type Place } from '../../../src/content/schema/place.ts';
 import type { CameraView } from '../../../src/engine';
 
 /**
@@ -88,6 +89,27 @@ export function zoneLayers(zoneId: string): ManifestLayer[] {
   const zone = WORLD_MANIFEST.zones.find((candidate) => candidate.id === zoneId);
   if (zone === undefined) throw new Error(`No zone ${zoneId} in the manifest`);
   return Object.values(zone.layers);
+}
+
+/** I luoghi dei contenuti (M4.2), letti dal disco e convalidati come in build. */
+export const PLACES: readonly Place[] = readdirSync(
+  new URL('../../../content/places/', import.meta.url),
+).map((slug) =>
+  parsePlace(
+    JSON.parse(
+      readFileSync(new URL(`../../../content/places/${slug}/place.json`, import.meta.url), 'utf8'),
+    ) as unknown,
+  ),
+);
+
+/**
+ * I monumenti di una zona (M4.3): ognuno è una geometria e una draw call in più quando la
+ * zona è in scena.
+ */
+export function zoneMonuments(zoneId: string): NonNullable<Place['monument']>[] {
+  return PLACES.flatMap((place) =>
+    place.zone === zoneId && place.monument !== undefined ? [place.monument] : [],
+  );
 }
 
 /**

@@ -9,6 +9,8 @@ import {
   type StreamingRadii,
   type SubsystemFactory,
   type Vec3Tuple,
+  utmToScene,
+  type WorldMonument,
   type WorldZone,
   type ZoneEvent,
   type ZoneLayerKind,
@@ -17,7 +19,9 @@ import {
 // lo mette nel chunk del viewer (2 KB): niente richiesta in più, e soprattutto nessun JSON da
 // convalidare nel browser. La convalida con Zod avviene in build (pagina Esplora) e nei test.
 import worldManifest from '../../../public/world/manifest.json';
+import type { Place } from '../../content/schema/place.ts';
 import type { SceneId } from './options.ts';
+import { PLACES } from './places.ts';
 
 /** I pulsanti della pagina (`data-bookmark="…"`): ogni scena ha le stesse inquadrature. */
 export type BookmarkId = 'overview' | 'north';
@@ -77,6 +81,12 @@ interface LayerFile {
 
 /** La parte del manifest che serve alle zone: la forma completa è `WorldManifestSchema`. */
 export interface ZonesManifest {
+  /** Il punto UTM che è l'origine della scena (ADR-0003): per convertire i contenuti. */
+  readonly origin: {
+    readonly easting: number;
+    readonly northing: number;
+    readonly elevation: number;
+  };
   readonly zones: readonly {
     readonly id: string;
     readonly bounds: { readonly min: readonly number[]; readonly max: readonly number[] };
@@ -106,8 +116,24 @@ const LAYER_KINDS = [
  * Le zone del manifest come zone del motore. I file stanno accanto al manifest (`world/`);
  * l'impronta del contenuto entra nell'URL (`?v=…`): quando la pipeline rigenera un GLB
  * l'indirizzo cambia, e nessuna cache può servire la versione vecchia.
+ *
+ * I monumenti dei luoghi (M4.3) vanno nella zona del loro luogo, con l'ancoraggio convertito
+ * da UTM a coordinate di scena con l'origine del manifest: la stessa con cui la pipeline ha
+ * generato terreno ed edifici.
  */
-export function worldZones(manifest: ZonesManifest, baseUrl: string): WorldZone[] {
+export function worldZones(
+  manifest: ZonesManifest,
+  baseUrl: string,
+  places: readonly Place[] = [],
+): WorldZone[] {
+  const known = new Set(manifest.zones.map((zone) => zone.id));
+  for (const place of places) {
+    if (!known.has(place.zone)) {
+      throw new Error(
+        `Place "${place.slug}" is in zone "${place.zone}", not in the world manifest`,
+      );
+    }
+  }
   return manifest.zones.map(({ id, bounds, layers }) => ({
     id,
     bounds: { min: vec3(bounds.min), max: vec3(bounds.max) },
@@ -116,7 +142,26 @@ export function worldZones(manifest: ZonesManifest, baseUrl: string): WorldZone[
       if (layer === undefined) return [];
       return [{ kind, name, url: `${baseUrl}world/${layer.file}?v=${layer.sha256.slice(0, 16)}` }];
     }),
+    monuments: places.flatMap((place) =>
+      place.zone === id && place.monument !== undefined
+        ? [worldMonument(place.monument, manifest.origin)]
+        : [],
+    ),
   }));
+}
+
+/** Il monumento di un luogo come lo vuole il motore: in coordinate di scena. */
+function worldMonument(
+  monument: NonNullable<Place['monument']>,
+  origin: ZonesManifest['origin'],
+): WorldMonument {
+  const [x, , z] = utmToScene(origin, { ...monument.anchor, elevation: origin.elevation });
+  return {
+    id: monument.assetId,
+    anchor: [x, z],
+    headingDeg: monument.headingDeg,
+    placeholder: monument.placeholder,
+  };
 }
 
 /**
@@ -156,7 +201,7 @@ export function exploreScene(
     subsystems: [
       environment(),
       zoneManager({
-        zones: worldZones(worldManifest, baseUrl),
+        zones: worldZones(worldManifest, baseUrl, PLACES),
         radii: WORLD_STREAMING,
         onEvent: onZoneEvent,
       }),

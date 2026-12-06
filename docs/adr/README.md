@@ -31,3 +31,4 @@ Un ADR registra **una** decisione architetturale: il contesto, le opzioni consid
 | [0015](0015-strade-drappeggiate.md) | Strade: nastri per genere senza sovrapposizioni, ritagliati sui triangoli del terreno | Accettato |
 | [0016](0016-layer-delle-zone-nel-motore.md) | Layer delle zone nel motore: tipi di trattamento, caricamento in parallelo, polygon offset sulle superfici drappeggiate | Accettato |
 | [0017](0017-modello-dei-contenuti-dei-luoghi.md) | Modello dei contenuti dei luoghi e controllo `content:check` | Accettato |
+| [0018](0018-segnaposto-procedurali-dei-monumenti.md) | Segnaposto procedurali dei monumenti: generati nel motore, facciata verso +Z, fondazione sul terreno, edificio OSM escluso in pipeline | Accettato |

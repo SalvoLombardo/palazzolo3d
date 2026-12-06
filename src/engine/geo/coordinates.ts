@@ -68,6 +68,16 @@ export function azimuthToYaw(azimuthDeg: number): number {
   return normalized <= -Math.PI + 1e-9 ? Math.PI : normalized;
 }
 
+/**
+ * Come `azimuthToYaw`, ma per un **modello** che a rotazione zero guarda verso **+Z**: è il
+ * "davanti" di un asset glTF secondo la specifica, cioè −Y in Blender (docs/asset-pipeline.md).
+ * Monumenti, segnaposto e in futuro arredi usano questa (M4.3, ADR-0018). Il modello va girato
+ * di mezzo giro in più: il suo retro guarda dove guarderebbe un oggetto rivolto a −Z.
+ */
+export function modelYaw(azimuthDeg: number): number {
+  return azimuthToYaw(azimuthDeg + 180);
+}
+
 /** Vettore unitario orizzontale nella direzione dell'azimut: Nord = (0, 0, −1). */
 export function azimuthToDirection(azimuthDeg: number): Vector3Tuple {
   const radians = azimuthDeg * DEGREES_TO_RADIANS;
