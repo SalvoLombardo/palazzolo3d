@@ -105,3 +105,19 @@ def transform_points(
     """Come `transform_point`, ma per array numpy interi (molto più veloce di un ciclo)."""
     tx, ty = _transformer(source_crs, target_crs).transform(xs, ys, errcheck=True)
     return (np.asarray(tx, dtype=np.float64), np.asarray(ty, dtype=np.float64))
+
+
+def transform_coords(
+    source_crs: str, target_crs: str, coords: npt.NDArray[np.float64]
+) -> npt.NDArray[np.float64]:
+    """Converte un array di punti di forma (N, 2) in una sola chiamata a PROJ.
+
+    Stessa convenzione di `transform_point` (prima colonna Est/longitudine), ma vettoriale:
+    per le migliaia di vertici degli edifici una chiamata per punto sarebbe lenta.
+    """
+    if coords.size == 0:
+        return coords.reshape(0, 2)
+    xs, ys = _transformer(source_crs, target_crs).transform(
+        coords[:, 0], coords[:, 1], errcheck=True
+    )
+    return np.column_stack([xs, ys]).astype(np.float64)
