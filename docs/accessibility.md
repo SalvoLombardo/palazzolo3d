@@ -30,11 +30,11 @@ Nota: sarà il Comune (o il soggetto erogatore) a pubblicare la dichiarazione uf
 | **Movimento** | `prefers-reduced-motion`: transizioni di camera sostituite da tagli netti e niente inerzia dopo i gesti (M1.4, verificato in `tests/e2e/camera.spec.ts`), nessuna animazione decorativa; nessun lampeggiamento (> 3 volte al secondo vietato). Ogni gesto interrompe subito una transizione in corso |
 | **Gesti** | Ogni gesto multi-dito o di trascinamento ha un'alternativa con pulsanti a singolo tocco (zoom +/−, rotazione, "centra") — WCAG 2.5.1 e 2.5.7 |
 | **Target** | Pulsanti ≥ 44×44 px su touch (supera il minimo 24×24 di WCAG 2.5.8) |
-| **Contrasto** | Testo ≥ 4,5:1, componenti UI ≥ 3:1; le etichette sopra la scena hanno sempre uno sfondo opaco |
+| **Contrasto** | Testo ≥ 4,5:1, componenti UI ≥ 3:1; le etichette sopra la scena hanno sempre uno sfondo opaco (anche l'attribuzione dei dati, M3.6.2: i suoi link stanno in una frase, eccezione "inline" di WCAG 2.5.8) |
 | **Zoom e reflow** | L'overlay funziona a zoom 200% e con reflow a 320 px CSS di larghezza (WCAG 1.4.10) |
 | **Caricamento** | `<progress>` nativo (ruolo `progressbar` e valori già esposti) con l'elenco dei passi e il passo in corso marcato da `aria-current="step"`; ogni passo, la scena pronta e gli errori sono annunciati da una regione `role="status"` presente fin dall'inizio (M1.8, `tests/e2e/loading.spec.ts`); messaggio alternativo se il caricamento fallisce, con link alla versione testuale |
 | **Fallback** | Senza WebGL2, senza JavaScript, dopo un errore o su scelta dell'utente (link "Leggi la versione testuale" in cima alla pagina), si arriva ai contenuti equivalenti in un clic (M1.8). Senza scena il riquadro si riduce al messaggio e le istruzioni per muoversi spariscono |
-| **Lingua** | `lang` corretto su ogni pagina e sui frammenti in altra lingua |
+| **Lingua** | `lang` corretto su ogni pagina e sui frammenti in altra lingua (es. "© OpenStreetMap contributors", in inglese anche nella pagina italiana, con `lang="en"`, M3.6.2) |
 | **Audio futuro** | Audioguide sempre con trascrizione; nessuna riproduzione automatica |
 
 ## Interfaccia e contenuti

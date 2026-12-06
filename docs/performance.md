@@ -44,6 +44,7 @@
 | 2026-12-06 | M3.4 | Edifici quantizzati al cm e compressi con meshopt (48,5 + 80,3 + 30,2 KiB, ADR-0014) | 159 KiB | ≤ 3 MiB per zona |
 | 2026-12-06 | M3.4 | Mondo intero (terreno + edifici): per zona 56,5 / 95,6 / 38,6 KiB, 2 draw call, 3050 / 5280 / 2016 triangoli | 191 KiB | ≤ 10 draw call e ≤ 30 000 triangoli per zona |
 | 2026-12-06 | M3.5 | Strade delle tre zone (colore per vertice, quantizzate, meshopt: 18,1 + 33,7 + 18,5 KiB; 991 + 1832 + 917 triangoli) | 70 KiB | 1 draw call per zona |
+| 2026-12-06 | M3.6 | Frame alla vista d'insieme con le tre zone in scena (terreno, strade, edifici), misurato in E2E da `renderer.info` | 9 draw call, 14 086 triangoli | ≤ 100 draw call e ≤ 300 000 triangoli per frame |
 
 Il decoder Basis vero e proprio (`basis_transcoder.*.wasm`, 515 KiB, circa 239 KiB con gzip) si scarica solo nella pagina Esplora, una volta (cache immutabile), e non rientra nei budget dei chunk JavaScript: lo script di budget misura i file `.js`. Con i modelli veri si valuterà un budget dedicato ai file WebAssembly.
 

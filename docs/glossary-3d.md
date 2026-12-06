@@ -33,7 +33,7 @@ L'oggetto che prende la scena e la camera e produce un'immagine nel `<canvas>`, 
 
 La scena è un **albero** di oggetti (`Object3D`): ogni nodo ha una posizione/rotazione/scala **relativa al genitore**. Muovendo il genitore si muovono tutti i figli. Analogia: un filesystem dove spostare una cartella sposta tutto il contenuto, o il DOM. Esempio: il nodo "Chiesa di San Sebastiano" ha figli "facciata", "campanile"; ruotando la chiesa per orientarla verso la piazza ruotano anche i figli.
 **Nel progetto**: ogni zona è un sottoalbero, ogni layer un nodo figlio: scaricare una zona = staccare il sottoalbero e liberarne le risorse.
-**Dove**: `src/engine/core/Engine.ts` (la radice `scene`), `src/engine/world/testScene.ts` (un `Group` che raccoglie la scena di prova in un sottoalbero), poi `src/engine/world/` per zone e layer.
+**Dove**: `src/engine/core/Engine.ts` (la radice `scene`), `src/engine/world/testScene.ts` (un `Group` che raccoglie la scena di prova in un sottoalbero), `src/engine/world/ZoneManager.ts` (un nodo `zone-<id>` per zona, con un figlio per layer: terreno, strade, edifici, M3.6).
 
 ### Trasformazioni
 
@@ -144,7 +144,8 @@ Il **frustum** è il volume visibile dalla camera (una piramide tronca tra *near
 
 Il **depth buffer** memorizza per ogni pixel la distanza della superficie più vicina, così le superfici dietro restano nascoste. Due superfici quasi coincidenti (strada e terreno) "litigano" e sfarfallano: **z-fighting**. Soluzioni: sollevare leggermente la strada, `polygonOffset`, rapporto *near/far* non eccessivo.
 Il conflitto può nascere anche tra due superfici della stessa quota che si sovrappongono (due strade a un incrocio): la soluzione più robusta è non farle sovrapporre affatto.
-**Dove**: `pipeline/palazzolo_pipeline/roads.py` (M3.5, [ADR-0015](adr/0015-strade-drappeggiate.md): strade ritagliate sui triangoli del terreno e alzate di 0,2 m, generi senza sovrapposizioni; il conto della precisione del depth buffer è nel commento di `ROAD_LIFT_M`), configurazione della camera (`src/engine/camera/createCamera.ts`: rapporto far/near 8000).
+Il **polygon offset** è un'opzione del materiale che, solo al momento del confronto delle profondità, sposta un po' la superficie verso la camera (valori negativi) o lontano (positivi). Lo spostamento cresce con l'inclinazione della superficie rispetto allo sguardo (*factor*) e con la precisione del depth buffer (*units*). La geometria non cambia: cambia solo chi "vince" il confronto. È uno stato della GPU, non uno shader diverso: non costa programmi in più.
+**Dove**: `pipeline/palazzolo_pipeline/roads.py` (M3.5, [ADR-0015](adr/0015-strade-drappeggiate.md): strade ritagliate sui triangoli del terreno e alzate di 0,2 m, generi senza sovrapposizioni; il conto della precisione del depth buffer è nel commento di `ROAD_LIFT_M`), `src/engine/world/modelLayers.ts` (M3.6, [ADR-0016](adr/0016-layer-delle-zone-nel-motore.md): `placeDraped` con polygon offset −1/−4 su una copia del materiale delle strade), configurazione della camera (`src/engine/camera/createCamera.ts`: rapporto far/near 8000).
 
 ### Device pixel ratio
 
@@ -171,7 +172,8 @@ Lanciare un raggio (dalla camera attraverso il punto toccato sullo schermo) e tr
 ### Quantizzazione
 
 Salvare i numeri dei vertici come **interi piccoli** invece che come float32: per esempio una posizione come numero di centimetri (uint16, 2 byte) da un'origine, invece che metri in virgola mobile (4 byte). Il file dice alla GPU come tornare ai metri con la trasformazione del nodo (traslazione = origine, scala = passo), quindi lo shader non cambia. Si perde precisione, ma in modo controllato: con passo di 1 cm l'errore massimo è mezzo centimetro. Analogia: salvare i prezzi in centesimi (`int`) invece che in euro (`float`). Oltre a dimezzare i byte, gli interi hanno sequenze ripetitive che meshopt comprime molto meglio dei float. In glTF serve l'estensione `KHR_mesh_quantization`.
-**Dove**: `pipeline/palazzolo_pipeline/gltf.py` (`quantize_positions`, M3.4, [ADR-0014](adr/0014-compressione-dei-glb-del-mondo.md)), `pipeline/palazzolo_pipeline/building_layer.py` (passo di 1 cm per gli edifici), `scripts/build-test-model.ts` (normali del modello di prova).
+Conseguenza nel motore: la scala sta sul nodo, quindi va messo in scena il modello intero e non la sola geometria, altrimenti appare cento volte più grande.
+**Dove**: `pipeline/palazzolo_pipeline/gltf.py` (`quantize_positions`, M3.4, [ADR-0014](adr/0014-compressione-dei-glb-del-mondo.md)), `pipeline/palazzolo_pipeline/building_layer.py` e `roads.py` (passo di 1 cm per edifici e strade), `src/engine/world/modelLayers.ts` (copia dell'intero modello, nodi compresi, M3.6), `scripts/build-test-model.ts` (normali del modello di prova).
 
 ## Prestazioni
 
@@ -203,7 +205,7 @@ Tenere in memoria solo le parti del mondo vicine alla camera, caricandole e scar
 ### Dispose
 
 Le risorse GPU (geometrie, texture, materiali, render target) **non vengono liberate dal garbage collector** di JavaScript: bisogna chiamare `dispose()`. `scene.remove(obj)` toglie l'oggetto dalla scena ma lascia la memoria occupata. Analogia: connessioni a un database o file aperti — il GC non le chiude per te in modo affidabile; serve un `close()` esplicito (o un context manager). Con risorse condivise serve il **reference counting**: si libera solo quando nessuno le usa più.
-**Dove**: `src/engine/core/Subsystem.ts` (contratto), `src/engine/core/SubsystemGroup.ts` (ordine inverso, errori), `src/engine/world/testScene.ts` (libera geometrie e materiali di un sottoalbero, una volta sola ciascuno), `src/app/explore/session.ts` (motore liberato quando si lascia la pagina, anche se sta ancora caricando), `src/engine/assets/AssetManager.ts` (reference counting: l'ultimo `release()` libera il modello), `src/engine/assets/disposeObject.ts` (geometrie, materiali e texture), `src/engine/core/Engine.ts` (cache svuotata prima del renderer), `src/engine/world/ZoneManager.ts` (zone scaricate: layer ritirati e handle restituiti; caricamenti arrivati dopo l'uscita o la chiusura restituiti subito), test di memoria `tests/e2e/memory.spec.ts` (anche dieci andate e ritorno fra zone vicine e lontane).
+**Dove**: `src/engine/core/Subsystem.ts` (contratto), `src/engine/core/SubsystemGroup.ts` (ordine inverso, errori), `src/engine/world/testScene.ts` (libera geometrie e materiali di un sottoalbero, una volta sola ciascuno), `src/app/explore/session.ts` (motore liberato quando si lascia la pagina, anche se sta ancora caricando), `src/engine/assets/AssetManager.ts` (reference counting: l'ultimo `release()` libera il modello), `src/engine/assets/disposeObject.ts` (geometrie, materiali e texture), `src/engine/core/Engine.ts` (cache svuotata prima del renderer), `src/engine/world/ZoneManager.ts` (zone scaricate: layer ritirati e handle restituiti; caricamenti arrivati dopo l'uscita o la chiusura restituiti subito; se un file di una zona fallisce, quelli arrivati vengono restituiti), `src/engine/world/modelLayers.ts` (il layer drappeggiato libera le copie dei materiali che possiede, non quelli della cache), test di memoria `tests/e2e/memory.spec.ts` (anche dieci andate e ritorno fra zone vicine e lontane).
 
 ### Precisione float32
 
