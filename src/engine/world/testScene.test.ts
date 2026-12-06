@@ -1,9 +1,7 @@
 import {
   BoxGeometry,
-  Color,
-  DirectionalLight,
   Group,
-  HemisphereLight,
+  Light,
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
@@ -37,13 +35,12 @@ function meshNamed(scene: TestScene, name: string): Mesh {
 }
 
 describe('buildTestScene', () => {
-  it('contains a ground, a few solids, a hemisphere light and a sun', () => {
+  it('contains a ground and a few solids, and leaves the lights to the environment', () => {
     const scene = buildTestScene();
     const names = meshesOf(scene).map((mesh) => mesh.name);
 
     expect(names).toEqual(['ground', 'block', 'column', 'dome', 'north-marker']);
-    expect(scene.root.children.some((child) => child instanceof HemisphereLight)).toBe(true);
-    expect(scene.root.children.some((child) => child instanceof DirectionalLight)).toBe(true);
+    expect(scene.root.children.some((child) => child instanceof Light)).toBe(false);
   });
 
   it('lays the ground flat, facing up (+Y)', () => {
@@ -120,7 +117,7 @@ describe('testScene subsystem', () => {
     return { scene: new Scene(), camera: new PerspectiveCamera(), assets, invalidate };
   }
 
-  it('adds the scene and the sky, and requests a frame', async () => {
+  it('adds the scene and requests a frame', async () => {
     const invalidate = vi.fn();
     const ctx = context(invalidate);
     const subsystem = testScene()(ctx);
@@ -128,7 +125,6 @@ describe('testScene subsystem', () => {
     await subsystem.init?.();
 
     expect(ctx.scene.getObjectByName('test-scene')).toBeDefined();
-    expect(ctx.scene.background).toBeInstanceOf(Color);
     expect(invalidate).toHaveBeenCalledOnce();
   });
 
@@ -142,7 +138,6 @@ describe('testScene subsystem', () => {
     subsystem.dispose();
 
     expect(ctx.scene.children).toHaveLength(0);
-    expect(ctx.scene.background).toBeNull();
   });
 
   it('places a copy of the model on the ground before declaring itself ready', async () => {
