@@ -2,6 +2,8 @@ import { gzipSync } from 'node:zlib';
 
 import { WorldManifestSchema } from '../../src/content/schema/worldManifest.ts';
 
+import { glbDrawStats } from './glb.ts';
+
 /**
  * Verifica dei budget di peso sulla build (docs/performance.md).
  *
@@ -25,6 +27,8 @@ import { WorldManifestSchema } from '../../src/content/schema/worldManifest.ts';
  *   dei suoi file, e il totale di tutte le zone. Si misurano i file veri in dist/ e non i
  *   pesi dichiarati, senza compressione: i GLB sono già binari compatti e il CDN potrebbe
  *   non comprimerli, quindi è la stima prudente di ciò che si scarica;
+ * - draw call e triangoli di ogni zona (M3.4), letti dal blocco JSON dei suoi GLB: la zona
+ *   deve stare nella sua quota del budget di rendering per frame (docs/performance.md);
  * - il peso totale della build;
  * - nessuno script o stile inline: la CSP (`script-src 'self'`, `style-src 'self'`)
  *   li bloccherebbe, quindi trovarli in build significa una pagina rotta in produzione.
@@ -55,6 +59,9 @@ export interface WorldBudget {
   manifest: string;
   maxZoneMiB: number;
   maxTotalMiB: number;
+  /** Draw call di tutti i layer di una zona (una per primitiva di ogni GLB). */
+  maxZoneDrawCalls: number;
+  maxZoneTriangles: number;
 }
 
 export interface Budgets {
@@ -86,6 +93,8 @@ export interface ChunkReport {
 export interface ZoneReport {
   zone: string;
   mib: number;
+  drawCalls: number;
+  triangles: number;
 }
 
 export interface BudgetReport {
@@ -257,20 +266,36 @@ function checkWorld(files: DistFiles, budget: WorldBudget, violations: string[])
 
   const folder = budget.manifest.replace(/[^/]*$/, '');
   const zones = parsed.data.zones.map((zone) => {
-    let zoneBytes = 0;
+    const report: ZoneReport = { zone: zone.id, mib: 0, drawCalls: 0, triangles: 0 };
     // I layer facoltativi (edifici) mancano nelle zone che non li hanno.
     for (const layer of Object.values(zone.layers)) {
       if (layer === undefined) continue;
-      const file = files.get(folder + layer.file);
-      if (file === undefined)
-        violations.push(`World file not found in dist: ${folder}${layer.file}`);
-      zoneBytes += file?.byteLength ?? 0;
+      const path = folder + layer.file;
+      const file = files.get(path);
+      if (file === undefined) {
+        violations.push(`World file not found in dist: ${path}`);
+        continue;
+      }
+      report.mib += file.byteLength / MIB;
+      const stats = glbDrawStats(file);
+      if (stats === undefined) {
+        violations.push(`${path} is not a readable GLB`);
+        continue;
+      }
+      report.drawCalls += stats.drawCalls;
+      report.triangles += stats.triangles;
     }
-    return { zone: zone.id, mib: zoneBytes / MIB };
+    return report;
   });
-  for (const { zone, mib } of zones) {
+  for (const { zone, mib, drawCalls, triangles } of zones) {
     if (mib > budget.maxZoneMiB) {
       violations.push(`zone ${zone}: ${mib.toFixed(2)} MiB > ${budget.maxZoneMiB} MiB`);
+    }
+    if (drawCalls > budget.maxZoneDrawCalls) {
+      violations.push(`zone ${zone}: ${drawCalls} draw calls > ${budget.maxZoneDrawCalls}`);
+    }
+    if (triangles > budget.maxZoneTriangles) {
+      violations.push(`zone ${zone}: ${triangles} triangles > ${budget.maxZoneTriangles}`);
     }
   }
   const total = zones.reduce((sum, zone) => sum + zone.mib, 0);

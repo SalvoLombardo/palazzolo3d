@@ -31,9 +31,13 @@ for (const chunk of report.chunks) {
   console.log(`${chunk.file.padEnd(52)} ${chunk.gzipKiB.toFixed(1)} KiB`);
 }
 if (report.zones.length > 0 && budgets.world) {
-  console.log('\nWorld zone                                           Size');
+  const { maxZoneDrawCalls, maxZoneTriangles } = budgets.world;
+  console.log('\nWorld zone                        Size          Draw calls   Triangles');
   for (const zone of report.zones) {
-    console.log(`${zone.zone.padEnd(52)} ${(zone.mib * 1024).toFixed(1)} KiB`);
+    const size = `${(zone.mib * 1024).toFixed(1)} KiB`;
+    const calls = `${String(zone.drawCalls)}/${String(maxZoneDrawCalls)}`;
+    const triangles = `${String(zone.triangles)}/${String(maxZoneTriangles)}`;
+    console.log(`${zone.zone.padEnd(33)} ${size.padEnd(13)} ${calls.padEnd(12)} ${triangles}`);
   }
   const total = report.zones.reduce((sum, zone) => sum + zone.mib, 0);
   console.log(
