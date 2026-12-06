@@ -37,7 +37,8 @@ pipeline/
 │   ├── geo.py                 # WGS84 → UTM 33N (pyproj) → scena (ADR-0003)
 │   ├── world.py               # lettura di content/world.json: JSON Schema + regole tra campi
 │   ├── terrain/
-│   │   └── raster.py          # DEM → griglia UTM 33N per zona (bilineare puntuale)
+│   │   ├── raster.py          # DEM → griglia UTM 33N per zona (bilineare puntuale)
+│   │   └── mesh.py            # griglia → TIN adattiva con gonne (ADR-0010)
 │   └── sources/
 │       ├── fetch.py           # download con sha256 fissati in data/manifest.lock.json
 │       └── coverage.py        # le fonti coprono l'area di interesse?

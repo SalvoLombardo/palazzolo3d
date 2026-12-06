@@ -58,7 +58,7 @@ flowchart LR
 | **rasterio** (GDAL) | Lettura/scrittura raster, ricampionamento | Standard de facto per GeoTIFF |
 | **shapely** 2 | Geometrie vettoriali: validità, buffer, semplificazione | Veloce (vettorizzato), API chiara |
 | **numpy** | Calcoli su griglie | — |
-| **pydelatin** (o equivalente) | Triangolazione adattiva del terreno (TIN) | Meno triangoli a parità di errore |
+| **scipy** | Triangolazione di Delaunay per la TIN del terreno | Meno triangoli a parità di errore, con i bordi delle zone imposti ([ADR-0010](adr/0010-mesh-del-terreno.md); pydelatin scartato perché non li permette) |
 | **trimesh** | Estrusione, unione, export GLB | Export glTF integrato |
 | **jsonschema** | Validazione del manifest con gli schemi esportati da Zod | Contratto unico TS/Python ([ADR-0004](adr/0004-contenuti-data-driven-validati-da-schema.md)) |
 | **pytest** (+ hypothesis) | Test | Vedi [testing.md](testing.md) |
@@ -81,7 +81,9 @@ pipeline/
 │   │   ├── tinitaly.py
 │   │   ├── sitr.py
 │   │   └── overpass.py
-│   ├── terrain.py
+│   ├── terrain/
+│   │   ├── raster.py           # DEM → raster di lavoro per zona (M2.3.1)
+│   │   └── mesh.py             # TIN adattiva con gonne (M2.3.2)
 │   ├── buildings.py
 │   ├── roads.py
 │   ├── export_gltf.py
@@ -136,9 +138,13 @@ Consiglio pratico: installare **QGIS** per ispezionare visivamente i file interm
    - la griglia ha passo 10 m (quello del DEM) e nodi su multipli esatti di 10 m, come i confini delle zone, quindi due zone adiacenti hanno gli stessi nodi sul lato in comune;
    - l'anello in più serve a calcolare le normali dei bordi con i vicini veri;
    - output in `pipeline/data/work/terrain/<zona>.tif` (`palazzolo-pipeline prepare`): GeoTIFF Float32, DEFLATE, byte identici a ogni esecuzione.
-3. Triangolazione adattiva: errore massimo più basso nelle piazze (es. 0,25 m) e più alto in periferia (es. 2 m).
-4. **Gonne** (*skirts*): una striscia di triangoli verticali sul bordo di ogni zona, che nasconde eventuali fessure tra zone adiacenti con triangolazioni diverse.
-5. Conversione in coordinate di scena (sottrazione dell'origine, mappatura assi di ADR-0003), normali calcolate, export GLB.
+3. Triangolazione adattiva (M2.3.2, `terrain/mesh.py`, [ADR-0010](adr/0010-mesh-del-terreno.md)):
+   - inserimento greedy su Delaunay (scipy): si parte da tutti i nodi del bordo della zona e si aggiunge, per ogni triangolo, il nodo del raster più lontano dalla superficie, finché nessun nodo supera la soglia;
+   - soglia 0,25 m nelle zone dei luoghi; il terreno di contorno (fuori dalle zone, più avanti) potrà usare soglie più alte, es. 2 m;
+   - tutti i nodi del bordo restano vertici: zone adiacenti hanno gli stessi spigoli sul lato comune e non si aprono fessure;
+   - sulle zone reali: 166–488 triangoli per zona, contro 576–1440 della griglia regolare.
+4. **Gonne** (*skirts*): una striscia di triangoli verticali profonda 2 m sul bordo di ogni zona. Copre eventuali fessure residue (arrotondamenti oggi, livelli di dettaglio diversi domani).
+5. Conversione in coordinate di scena (sottrazione dell'origine, mappatura assi di ADR-0003) e normali calcolate dalla pendenza del raster, con l'anello di nodi oltre il confine (M2.3.2); export GLB (M2.3.3).
 
 **Limite noto**: un DEM a 10 m non rappresenta gradini, marciapiedi e scalinate (es. le scalinate delle chiese). Questi elementi vanno modellati negli asset dei monumenti o con piccoli interventi locali sul terreno (fase M5 o prodotto). Il DTM SITR a 2 m migliora molto la situazione nelle piazze.
 
@@ -187,6 +193,8 @@ Registro unico (fonte di verità), da cui verrà generata la pagina dei crediti 
 | certifi | MPL-2.0 | Nessuna (strumento della pipeline, non distribuito) | Certificati per verificare il TLS dei download | In uso (M2.2.2) |
 | rasterio (con GDAL incluso nel wheel) | BSD-3-Clause (GDAL: MIT) | Nessuna (strumento della pipeline, non distribuito) | Lettura e scrittura dei GeoTIFF | In uso (M2.3.1) |
 | numpy | BSD-3-Clause | Nessuna (strumento della pipeline, non distribuito) | Calcoli sulle griglie di quote | In uso (M2.3.1) |
+| scipy (con Qhull incluso) | BSD-3-Clause (Qhull: licenza Qhull, permissiva) | Nessuna (strumento della pipeline, non distribuito) | Triangolazione di Delaunay per la TIN del terreno | In uso (M2.3.2) |
+| scipy-stubs (solo sviluppo, con optype) | BSD-3-Clause | Nessuna (solo controllo dei tipi) | Tipi di scipy per mypy | In uso (M2.3.2) |
 | jsonschema | MIT | Nessuna nel sito (strumento della pipeline, non distribuito) | Validazione di `content/world.json` con lo schema esportato da Zod | In uso (M2.2.1) |
 
 **ODbL e share-alike.** Le nostre geometrie degli edifici sono costruite direttamente da dati OSM: potrebbero essere considerate un *Derivative Database*. Per essere conformi in ogni interpretazione:
