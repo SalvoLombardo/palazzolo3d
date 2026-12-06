@@ -85,7 +85,9 @@ pipeline/
 │   │   ├── raster.py           # DEM → raster di lavoro per zona (M2.3.1)
 │   │   ├── mesh.py             # TIN adattiva con gonne (M2.3.2)
 │   │   └── build.py            # raster → mesh → GLB della zona (M2.3.3)
-│   ├── buildings.py
+│   ├── buildings.py            # impronte valide e altezze con la fonte (M3.2)
+│   ├── extrusion.py            # impronta → solido LoD1 chiuso posato sul terreno (M3.3)
+│   ├── building_layer.py       # GeoJSON ODbL → GLB degli edifici della zona (M3.3)
 │   ├── roads.py
 │   ├── gltf.py                 # scrittura GLB deterministica (M2.3.3)
 │   └── manifest.py             # manifest del mondo: schema, regole, controllo dei file (M2.3.3)
@@ -105,7 +107,7 @@ Comandi previsti:
 uv run palazzolo-pipeline fetch           # scarica le fonti, verifica i checksum
 uv run palazzolo-pipeline prepare         # raster di lavoro per zona (riproiezione e ritaglio del DEM)
 uv run palazzolo-pipeline extract-osm     # GeoJSON di edifici e strade dallo snapshot OSM, in output/odbl/ (ODbL)
-uv run palazzolo-pipeline build           # GLB di tutte le zone + public/world/manifest.json
+uv run palazzolo-pipeline build           # GLB di terreno ed edifici di tutte le zone + public/world/manifest.json
 uv run palazzolo-pipeline build --zone piazza-del-popolo   # una zona; le altre restano nel manifest
 uv run palazzolo-pipeline validate        # manifest contro lo schema, impronte dei file, origine
 ```
@@ -137,7 +139,7 @@ uv run palazzolo-pipeline validate        # manifest contro lo schema, impronte 
 |---|---|---|
 | DEM di lavoro | GeoTIFF Float32, EPSG:32633, compressione DEFLATE | Standard, ispezionabile con QGIS |
 | Vettoriali | GeoJSON (EPSG:32633 per il lavoro; EPSG:4326 per gli export ODbL, come richiesto dalla specifica GeoJSON) | Leggibile, diff-abile, apribile in QGIS |
-| Mesh | GLB (glTF binario), coordinate di scena, metri, Y-up; per ora non compresso (8–16 KB per zona) | Formato finale per il browser ([ADR-0011](adr/0011-output-della-pipeline.md)) |
+| Mesh | GLB (glTF binario), coordinate di scena, metri, Y-up; per ora non compresso (terreno 8–16 KB, edifici 120–340 KB per zona) | Formato finale per il browser ([ADR-0011](adr/0011-output-della-pipeline.md)) |
 | Manifest | `public/world/manifest.json`, validato con `schemas/world-manifest.schema.json` prima di essere scritto | Contratto con il sito |
 
 Consiglio pratico: installare **QGIS** per ispezionare visivamente i file intermedi; molti problemi (poligoni rovinati, sfasamenti di proiezione) si vedono subito su una mappa.
@@ -178,10 +180,21 @@ Consiglio pratico: installare **QGIS** per ispezionare visivamente i file interm
   5. bordo esterno antiorario, cortili orari.
 
   Il risultato si verifica valido; gli edifici riparati e quelli scartati vengono elencati dal comando. Snapshot del 2026-12-01: 1368 impronte tutte valide, nessuna riparata o scartata; i 3 multipoligoni hanno un solo bordo esterno e diventano poligoni con cortile.
-- Base: quota **minima** del terreno sotto l'impronta; le pareti scendono di 1–2 m sotto il terreno (fondazione invisibile) così sui pendii nessun edificio resta sospeso.
+- Estrusione LoD1 (`extrusion.py`, M3.3.1, [ADR-0013](adr/0013-estrusione-degli-edifici.md)):
+  - il suolo si campiona sul raster di lavoro della zona (bilineare) nei vertici dell'impronta e nei nodi del raster che cadono dentro;
+  - **base** = quota minima − 1,5 m: una fondazione invisibile, così sui pendii nessun edificio resta sospeso, nemmeno dove la mesh del terreno passa fino a 0,25 m sotto il raster;
+  - **tetto** = quota minima + altezza, ma almeno 2,5 m sopra la quota massima: su un pendio forte una casa bassa non sparisce nel terreno a monte;
+  - tetto e fondo triangolati con il Delaunay vincolato di GEOS (cortili compresi), pareti con un quadrilatero per lato, vertici propri per faccia (spigoli netti); il solido è chiuso, con i triangoli antiorari visti da fuori.
+- Layer della zona (`building_layer.py`, `palazzolo-pipeline build`, M3.3):
+  - parte dal GeoJSON ODbL (`output/odbl/buildings.geojson`, va rigenerato con `extract-osm` se cambia lo snapshot): ciò che si pubblica sotto ODbL è ciò che va in scena;
+  - un edificio appartiene alla zona che contiene il suo baricentro (rettangolo semiaperto `[min, max)`, perché zone adiacenti condividono un lato): resta intero, in una zona sola;
+  - un GLB per zona in `public/world/buildings/<zona>.glb`, una mesh e un materiale (pietra chiara #D6CBB3): una draw call per zona;
+  - ogni vertice ha l'attributo `_BUILDING_ID` (M3.3.2), l'indice dell'edificio nell'elenco `buildingIds` (id OSM) delle `extras` della mesh; il `GLTFLoader` di Three.js lo legge come `_building_id` e mette l'elenco in `userData`;
+  - il layer `buildings` del manifest è facoltativo (una zona senza edifici non ha il file); la scatola della zona contiene anche gli edifici; la fonte OSM compare tra le `sources`;
+  - snapshot del 2026-12-01: 68 + 132 + 44 = 244 edifici, 8900 triangoli, 655 KiB in tutto (non compressi: meshopt in M3.4).
 - Gli edifici che saranno sostituiti da monumenti (es. le chiese dei luoghi) vengono **esclusi** in base al loro `osm_id` elencato nei contenuti, per non sovrapporre volume OSM e modello.
 - Tetti: piani nel prototipo M3; a falde semplici per impronte quasi rettangolari in M5.
-- Unione per zona e per materiale; un attributo per vertice conserva l'indice dell'edificio (per selezione/evidenziazione future).
+- Unione per zona e per materiale: oggi un solo materiale per tutti (M3.3); materiali per tipo di edificio in M3.4.
 
 ## Area di interesse e zone
 

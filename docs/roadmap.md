@@ -149,9 +149,9 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | **M3.2** ✅ | **Pulizia e altezze** | | |
 | M3.2.1 ✅ | Validità poligoni, multipoligoni con cortili, semplificazione | Nessuna geometria invalida | pytest: fixture con buchi, auto-intersezioni, nodi duplicati |
 | M3.2.2 ✅ | Altezze: `height` → `building:levels` × 3,3 m → default per tipo; fonte registrata | Ogni edificio ha altezza e fonte | pytest: tabella di casi |
-| **M3.3** | **Estrusione** | | |
-| M3.3.1 | Estrusione LoD1 (tetto piano), base = min DEM sotto l'impronta, fondazione interrata | Nessun edificio sospeso | pytest: base ≤ quota terreno in ogni vertice; mesh chiusa |
-| M3.3.2 | Id dell'edificio come attributo dei vertici (per selezione futura) | Id leggibile in scena | pytest + unit TS |
+| **M3.3** ✅ | **Estrusione** | | |
+| M3.3.1 ✅ | Estrusione LoD1 (tetto piano), base = min DEM sotto l'impronta, fondazione interrata | Nessun edificio sospeso | pytest: base ≤ quota terreno in ogni vertice; mesh chiusa |
+| M3.3.2 ✅ | Id dell'edificio come attributo dei vertici (per selezione futura) | Id leggibile in scena | pytest + unit TS |
 | **M3.4** | **Ottimizzazione** | | |
 | M3.4.1 | Merge per zona e materiale; export GLB meshopt | ≤ budget draw call e triangoli per zona | Script di budget in CI |
 | **M3.5** | **Strade** | | |

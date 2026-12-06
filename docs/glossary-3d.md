@@ -7,12 +7,12 @@
 ## Indice
 
 - Basi: [GPU, WebGL e WebGPU](#gpu-webgl-e-webgpu) · [Renderer](#renderer) · [Scene graph](#scene-graph) · [Trasformazioni](#trasformazioni) · [Sistema di coordinate](#sistema-di-coordinate) · [Render loop](#render-loop)
-- Oggetti: [Mesh, geometria, materiale](#mesh-geometria-materiale) · [Vertici, triangoli e indici](#vertici-triangoli-e-indici) · [Normali](#normali) · [UV mapping](#uv-mapping) · [Texture e mipmap](#texture-e-mipmap) · [Shader](#shader)
+- Oggetti: [Mesh, geometria, materiale](#mesh-geometria-materiale) · [Vertici, triangoli e indici](#vertici-triangoli-e-indici) · [Normali](#normali) · [Solido chiuso](#solido-chiuso) · [UV mapping](#uv-mapping) · [Texture e mipmap](#texture-e-mipmap) · [Shader](#shader)
 - Luce e colore: [Luci](#luci) · [Materiali PBR](#materiali-pbr) · [Ombre e shadow map](#ombre-e-shadow-map) · [Spazio colore e tone mapping](#spazio-colore-e-tone-mapping)
 - Vista: [Camera](#camera) · [Coordinate sferiche](#coordinate-sferiche) · [Interpolazione ed easing](#interpolazione-ed-easing) · [Frustum e frustum culling](#frustum-e-frustum-culling) · [Quota del suolo](#quota-del-suolo) · [Depth buffer e z-fighting](#depth-buffer-e-z-fighting) · [Device pixel ratio](#device-pixel-ratio) · [Raycasting](#raycasting)
 - Asset: [glTF e GLB](#gltf-e-glb) · [Compressione: meshopt e KTX2](#compressione-meshopt-e-ktx2)
 - Prestazioni: [Draw call](#draw-call) · [Instancing](#instancing) · [Merge e BatchedMesh](#merge-e-batchedmesh) · [LOD](#lod) · [Streaming delle zone](#streaming-delle-zone) · [Dispose](#dispose) · [Precisione float32](#precisione-float32)
-- Dati geografici: [DEM, DTM, DSM](#dem-dtm-dsm) · [TIN](#tin) · [Gonne (skirts)](#gonne-skirts) · [Proiezione UTM](#proiezione-utm)
+- Dati geografici: [DEM, DTM, DSM](#dem-dtm-dsm) · [TIN](#tin) · [Gonne (skirts)](#gonne-skirts) · [LoD1 ed estrusione](#lod1-ed-estrusione) · [Proiezione UTM](#proiezione-utm)
 
 ---
 
@@ -62,12 +62,17 @@ Una **mesh** = **geometria** (la forma: vertici e triangoli) + **materiale** (co
 ### Vertici, triangoli e indici
 
 La GPU disegna solo **triangoli**. Ogni triangolo ha 3 **vertici**; ogni vertice ha attributi (posizione, normale, UV, colore). Per non ripetere i vertici condivisi tra triangoli adiacenti si usa un **index buffer** (lista di indici che compongono i triangoli): come una tabella normalizzata con chiavi esterne invece di righe duplicate. In Three.js: `BufferGeometry` con `BufferAttribute` (array tipizzati, es. `Float32Array`).
-**Dove**: `scripts/lib/test-model.ts` (pilastro di prova: 24 vertici, 36 indici), `src/engine/procedural/`, `pipeline/palazzolo_pipeline/terrain/mesh.py` (mesh indicizzata del terreno: prima i vertici della superficie, poi quelli delle gonne), pipeline (`buildings.py`).
+**Dove**: `scripts/lib/test-model.ts` (pilastro di prova: 24 vertici, 36 indici), `src/engine/procedural/`, `pipeline/palazzolo_pipeline/terrain/mesh.py` (mesh indicizzata del terreno: prima i vertici della superficie, poi quelli delle gonne), `pipeline/palazzolo_pipeline/extrusion.py` (edifici: oltre a posizione e normale, un attributo dell'applicazione con l'indice dell'edificio; in glTF il suo nome inizia con `_`, `pipeline/palazzolo_pipeline/gltf.py`).
 
 ### Normali
 
 Un vettore perpendicolare alla superficie in ogni vertice; serve a calcolare quanta luce riceve. Normali sbagliate (invertite) = facce nere o invisibili. Spigoli vivi richiedono vertici duplicati con normali diverse; superfici morbide condividono le normali (*smooth shading*).
-**Dove**: `scripts/lib/test-model.ts` (spigoli vivi: 4 vertici propri per faccia; senso antiorario dei triangoli visti da fuori), `pipeline/palazzolo_pipeline/terrain/mesh.py` (normali del terreno calcolate dalla pendenza del raster e non dai triangoli, uguali tra zone vicine), generazione degli edifici (pipeline), segnaposto procedurali.
+**Dove**: `scripts/lib/test-model.ts` (spigoli vivi: 4 vertici propri per faccia; senso antiorario dei triangoli visti da fuori), `pipeline/palazzolo_pipeline/terrain/mesh.py` (normali del terreno calcolate dalla pendenza del raster e non dai triangoli, uguali tra zone vicine), `pipeline/palazzolo_pipeline/extrusion.py` (edifici: vertici propri per ogni faccia, una normale per faccia, spigoli netti), segnaposto procedurali.
+
+### Solido chiuso
+
+Una mesh **chiusa** (*watertight*, "a tenuta stagna") racchiude un volume senza buchi: ogni spigolo è condiviso da esattamente due triangoli, percorso in versi opposti (uno lo fa da A a B, l'altro da B ad A). Se i triangoli sono tutti antiorari visti da fuori, la somma dei tetraedri "origine–triangolo" (teorema della divergenza) dà il volume con segno positivo: un modo semplice per verificare che le normali guardino all'esterno. Analogia: un vincolo di integrità referenziale verificabile con una query, invece di un controllo a occhio. Conta perché un solido chiuso e ben orientato si illumina correttamente, non mostra fessure da nessuna angolazione e regge bene il backface culling.
+**Dove**: `pipeline/palazzolo_pipeline/extrusion.py` (edifici LoD1), verificato in `pipeline/tests/test_extrusion.py` (spigoli e volume).
 
 ### UV mapping
 
@@ -167,7 +172,7 @@ Lanciare un raggio (dalla camera attraverso il punto toccato sullo schermo) e tr
 ### Draw call
 
 Ogni volta che la CPU chiede alla GPU di disegnare un gruppo di triangoli con un certo materiale è una **draw call**. Il costo non è tanto nei triangoli quanto nella preparazione di ogni chiamata. Analogia perfetta: il **problema N+1 delle query**. 1000 edifici come 1000 mesh = 1000 draw call (lento su mobile); uniti in una mesh = 1 draw call. Budget: ≤ 100 su mobile.
-**Dove**: `src/engine/rendering/RendererSubsystem.ts` (`RenderStats`: draw call e triangoli dell'ultimo frame), pannello di debug `?debug` (`src/engine/debug/`), merge in pipeline (`buildings.py`), verifica in E2E (`renderer.info.render.calls`).
+**Dove**: `src/engine/rendering/RendererSubsystem.ts` (`RenderStats`: draw call e triangoli dell'ultimo frame), pannello di debug `?debug` (`src/engine/debug/`), merge in pipeline (`building_layer.py`: una mesh e un materiale per zona, una draw call), verifica in E2E (`renderer.info.render.calls`).
 
 ### Instancing
 
@@ -177,7 +182,7 @@ Disegnare **molte copie della stessa geometria e materiale** con posizioni diver
 ### Merge e BatchedMesh
 
 **Merge**: unire più geometrie *diverse* con lo stesso materiale in un'unica geometria statica (una draw call, ma non si possono più muovere singolarmente). **BatchedMesh**: via di mezzo di Three.js — geometrie diverse, stesso materiale, una draw call, ma ogni elemento resta indirizzabile e scartabile singolarmente dal culling.
-**Dove**: edifici per zona (pipeline), eventuali elementi in M5.
+**Dove**: edifici per zona (`pipeline/palazzolo_pipeline/building_layer.py`, M3.3: merge in pipeline, con l'indice dell'edificio per vertice che conserva l'identità dei singoli edifici), eventuali elementi in M5.
 
 ### LOD
 
@@ -215,6 +220,11 @@ La GPU usa numeri `float32` (~7 cifre significative). Coordinate grandi come que
 
 Una striscia di triangoli verticali che scende dal bordo di una mesh di terreno. Se tra due pezzi di terreno resta una fessura (bordi con vertici diversi, arrotondamenti, livelli di dettaglio diversi), attraverso la fessura si vede la gonna, del colore del terreno, invece del cielo. I vertici della gonna hanno la stessa normale del bordo da cui scendono, così la luce non li distingue.
 **Dove**: `pipeline/palazzolo_pipeline/terrain/mesh.py` (`_skirts`, profondità 2 m).
+
+### LoD1 ed estrusione
+
+**LoD** (*Level of Detail*) nella convenzione CityGML indica quanto è dettagliato un edificio: LoD0 è l'impronta, **LoD1** è un blocco con tetto piano, LoD2 aggiunge la forma dei tetti, LoD3 facciate e aperture. L'**estrusione** è l'operazione che produce un LoD1: si prende il poligono dell'impronta e lo si "alza" fino a un'altezza, ottenendo pareti verticali più tetto e fondo. Su un pendio bisogna scegliere da quale quota partire: qui la base è sotto il punto più basso del suolo (una fondazione nascosta) e il tetto almeno 2,5 m sopra il più alto. Non va confuso con il LOD di rendering (più versioni della stessa mesh a seconda della distanza, voce [LOD](#lod)).
+**Dove**: `pipeline/palazzolo_pipeline/extrusion.py` (M3.3, [ADR-0013](adr/0013-estrusione-degli-edifici.md)), `pipeline/palazzolo_pipeline/building_layer.py` (un GLB per zona).
 
 ### Proiezione UTM
 

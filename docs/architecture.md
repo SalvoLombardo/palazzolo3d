@@ -100,7 +100,7 @@ palazzolo3d/
 │   └── places/<slug>/       # place.json + it.md + en.md + immagini
 ├── public/                  # file serviti così come sono
 │   ├── models/              # GLB ottimizzati (monumenti)
-│   ├── world/               # generati dalla pipeline: manifest.json + terrain/<zona>.glb (poi edifici, strade)
+│   ├── world/               # generati dalla pipeline: manifest.json + terrain/<zona>.glb + buildings/<zona>.glb (poi strade)
 │   └── _headers             # header HTTP di sicurezza
 ├── schemas/                 # JSON Schema esportati da Zod (letti dalla pipeline Python)
 ├── assets-src/              # sorgenti degli asset (.blend, texture originali) — Git LFS
@@ -271,7 +271,7 @@ Il raggio di scaricamento è **maggiore** del raggio di caricamento (isteresi): 
 
 Attuazione (M2.5, [ADR-0012](adr/0012-streaming-delle-zone.md)): la distanza si misura dalla posizione della camera alla scatola della zona (quota compresa). Gli stati sono `unloaded`, `loading`, `loaded` e `failed`; *Visible* non è uno stato del gestore, perché ciò che è fuori dall'inquadratura lo scarta già il frustum culling di Three.js. Un download non si interrompe: se la camera si allontana prima dell'arrivo, il modello torna alla cache appena arriva, senza entrare in scena; se torna indietro, si riusa il download in corso.
 
-Il **manifest del mondo** (`public/world/manifest.json`) elenca zone, bounding box in coordinate di scena, file per layer con hash e dimensioni, fonti dei dati e versione della pipeline. Lo genera la pipeline (`palazzolo-pipeline build`, M2.3.3) ed è validato da `WorldManifestSchema` (`src/content/schema/worldManifest.ts`) sia in Python sia in TypeScript ([ADR-0011](adr/0011-output-della-pipeline.md)).
+Il **manifest del mondo** (`public/world/manifest.json`) elenca zone, bounding box in coordinate di scena, file per layer con hash e dimensioni, fonti dei dati e versione della pipeline. Ogni zona ha sempre il layer `terrain`; il layer `buildings` (M3.3, [ADR-0013](adr/0013-estrusione-degli-edifici.md)) solo se la zona ha edifici, e la scatola della zona contiene anche quelli. Lo genera la pipeline (`palazzolo-pipeline build`, M2.3.3) ed è validato da `WorldManifestSchema` (`src/content/schema/worldManifest.ts`) sia in Python sia in TypeScript ([ADR-0011](adr/0011-output-della-pipeline.md)).
 
 I percorsi dei file sono sempre relativi al manifest e non possono contenere URL, percorsi assoluti o `..`: il motore li risolve accanto al manifest e non può essere indotto a caricare risorse di terzi.
 

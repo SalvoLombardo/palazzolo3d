@@ -26,3 +26,4 @@ Un ADR registra **una** decisione architetturale: il contesto, le opzioni consid
 | [0010](0010-mesh-del-terreno.md) | Mesh del terreno: TIN propria su Delaunay di scipy, con tutti i nodi di bordo | Accettato |
 | [0011](0011-output-della-pipeline.md) | Output della pipeline: GLB scritti in proprio e manifest del mondo come contratto | Accettato |
 | [0012](0012-streaming-delle-zone.md) | Streaming delle zone: distanza dalla camera alla scatola della zona, con isteresi | Accettato |
+| [0013](0013-estrusione-degli-edifici.md) | Edifici LoD1: estrusione con fondazione e una mesh per zona con l'indice dell'edificio per vertice | Accettato |
