@@ -6,6 +6,10 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-06
+
+Milestone M2 — Terreno: sistema di coordinate, pipeline del terreno da TINITALY a GLB deterministici con il manifest del mondo, terreno di Palazzolo nella pagina Esplora con quota del suolo e streaming delle zone.
+
 ### Aggiunto
 
 - Sistema di coordinate (M2.1, ADR-0003): origine della scena in `content/world.json` (centro di Piazza del Popolo da OSM, UTM 33N arrotondato al metro, quota di riferimento 670 m); conversioni UTM ↔ scena e azimut → rotazione in TypeScript (`src/engine/geo/`) e in Python (`pipeline/palazzolo_pipeline/geo.py`, con WGS84 → UTM tramite pyproj), verificate con gli stessi vettori di test (`tests/fixtures/geo-vectors.json`) e con test di proprietà (hypothesis).
@@ -88,6 +92,7 @@ Milestone M0 — Fondamenta: documentazione, progetto web e pipeline, qualità e
 - Impostazioni di sicurezza del repository GitHub: secret scanning con push protection, Dependabot alerts e security updates, segnalazione privata delle vulnerabilità, token dei workflow in sola lettura, pinning obbligatorio delle Actions, ruleset su `main` (PR e CI verde obbligatorie) versionato in `.github/rulesets/main.json`.
 - `README.md`, `CLAUDE.md`, configurazione minima del repository (`.gitignore`, `.editorconfig`, `.gitattributes`).
 
-[Unreleased]: https://github.com/SalvoLombardo/palazzolo3d/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/SalvoLombardo/palazzolo3d/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/SalvoLombardo/palazzolo3d/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/SalvoLombardo/palazzolo3d/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/SalvoLombardo/palazzolo3d/releases/tag/v0.1.0

@@ -135,7 +135,7 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | M2.5.1 ✅ | `ZoneManager` con raggi e isteresi | Zone caricate/scaricate al muoversi della camera | Unit: percorso simulato della camera → sequenza attesa di eventi |
 | M2.5.2 ✅ | Annullamento caricamenti e dispose | Nessun leak muovendosi avanti e indietro | E2E memoria |
 
-**Chiusura M2**: tag `v0.3.0`, devlog con confronto tra rilievo reale (foto/ortofoto) e scena.
+**Chiusura M2**: tag `v0.3.0`, devlog con confronto tra rilievo reale (foto/ortofoto) e scena. ✅ 2026-12-06 ([devlog](devlog/m2-terreno.md)): orientamento, quote e fedeltà al DEM verificati; il confronto visivo con foto o ortofoto attende un'immagine con licenza compatibile (vedi devlog).
 
 ---
 
