@@ -25,6 +25,8 @@ export interface ExploreTestSnapshot {
   readonly renderStats: RenderStats | undefined;
   /** Modelli in cache nell'AssetManager. */
   readonly cachedModels: number;
+  /** Quota del suolo sotto la camera (M2.4.2), o `undefined` se lì non c'è terreno. */
+  readonly groundBelowCamera: number | undefined;
 }
 
 export interface ModelCycleResult {
@@ -57,6 +59,7 @@ export function installTestProbe(engine: Engine, canvas: HTMLCanvasElement): () 
       canvasHeight: canvas.height,
       renderStats: engine.renderStats,
       cachedModels: engine.assets.size,
+      groundBelowCamera: engine.groundHeightAt(engine.camera.position.x, engine.camera.position.z),
     }),
     cycleModel: async (url) => {
       const handle = await engine.assets.acquire(url);
