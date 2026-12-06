@@ -4,8 +4,8 @@ Comandi (docs/data-pipeline.md):
 - `fetch`: scarica le fonti (DEM, OSM) e ne verifica i checksum (M2.2.2);
 - `prepare`: raster di lavoro per zona (M2.3.1);
 - `extract-osm`: GeoJSON di edifici e strade dallo snapshot OSM, sotto ODbL (M3.1.2);
-- `build`: GLB del terreno e manifest del mondo in `public/world/` (M2.3.3; edifici e
-  strade arriveranno con M3);
+- `build`: GLB di terreno, edifici e strade e manifest del mondo in `public/world/` (M2.3.3,
+  M3); gli edifici sostituiti da un monumento dei luoghi restano fuori (M4.3);
 - `validate`: verifica manifest e file generati (M2.3.3).
 
 Si usa `argparse` della libreria standard: per pochi comandi non serve una dipendenza.
@@ -40,6 +40,7 @@ from palazzolo_pipeline.manifest import (
     zone_entry,
 )
 from palazzolo_pipeline.osm_export import export_odbl
+from palazzolo_pipeline.places import PLACES_DIR, PlacesError, monument_buildings
 from palazzolo_pipeline.roads import Road, RoadLayerError, build_zone_roads, load_roads, zone_roads
 from palazzolo_pipeline.sources.coverage import uncovered_points
 from palazzolo_pipeline.sources.fetch import (
@@ -160,6 +161,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=ODBL_DIR,
         help="where the GeoJSON files from `extract-osm` are (default: pipeline/output/odbl)",
     )
+    build.add_argument(
+        "--places-dir",
+        type=Path,
+        default=PLACES_DIR,
+        help="where the places are, to leave out the buildings their monuments replace "
+        "(default: content/places)",
+    )
     validate = commands.add_parser(
         "validate", help="check the world manifest against its schema and the generated files"
     )
@@ -217,7 +225,16 @@ def main(
 
     if args.command == "build":
         zones = world.zones if args.zone is None else (world.zone(args.zone),)
-        return _build(world, config, zones, args.data_dir, args.output_dir, args.odbl_dir, compress)
+        return _build(
+            world,
+            config,
+            zones,
+            args.data_dir,
+            args.output_dir,
+            args.odbl_dir,
+            args.places_dir,
+            compress,
+        )
 
     return _validate(world, args.output_dir)
 
@@ -312,6 +329,7 @@ def _build(
     data_dir: Path,
     output_dir: Path,
     odbl_dir: Path,
+    places_dir: Path,
     compress: Compressor,
 ) -> int:
     sources = config.sources
@@ -345,9 +363,24 @@ def _build(
         try:
             footprints = load_footprints(odbl_dir / "buildings.geojson")
             roads = load_roads(odbl_dir / "roads.geojson")
-        except (BuildingLayerError, RoadLayerError) as error:
+            replaced = monument_buildings(places_dir)
+        except (BuildingLayerError, RoadLayerError, PlacesError) as error:
             print(f"error: {error}", file=sys.stderr)
             return EXIT_CONFIG_ERROR
+        # Gli edifici che un monumento sostituisce (M4.3, ADR-0018) non vanno estrusi: il
+        # blocco coprirebbe il segnaposto. Un riferimento che non trova l'edificio è un errore
+        # dei contenuti (o un estratto OSM vecchio): meglio fermarsi che lasciare un doppione.
+        known = {building.osm_id for building in footprints}
+        stale = [f"{osm} ({slug})" for osm, slug in replaced.items() if osm not in known]
+        if stale:
+            print(
+                f"error: monument buildings not in buildings.geojson: {', '.join(stale)}",
+                file=sys.stderr,
+            )
+            return EXIT_CONFIG_ERROR
+        footprints = [building for building in footprints if building.osm_id not in replaced]
+        if replaced:
+            print(f"{len(replaced)} buildings replaced by monuments: {', '.join(replaced)}")
 
     manifest_path = output_dir / MANIFEST_NAME
     entries: dict[str, dict[str, object]] = {}

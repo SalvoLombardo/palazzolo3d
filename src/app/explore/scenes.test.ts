@@ -208,6 +208,10 @@ describe('the real world (manifest and GLB files)', () => {
       for (let index = 0; index < ids.count; index += 1) seen.add(ids.getX(index));
       expect([...seen].sort((a, b) => a - b)).toEqual(buildingIds.map((_, index) => index));
       expect(buildingIds.every((id) => /^(way|relation)\/\d+$/.test(id))).toBe(true);
+      // Gli edifici sostituiti da un monumento non ci sono: c'è il segnaposto (M4.3).
+      const replaced = PLACES.flatMap((place) => place.monument?.osm ?? []);
+      expect(replaced).toHaveLength(2);
+      expect(buildingIds.filter((id) => replaced.includes(id))).toEqual([]);
     },
   );
 

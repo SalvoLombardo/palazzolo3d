@@ -31,9 +31,9 @@
         },
         "buildings": {
           "file": "buildings/piazza-del-popolo.glb",
-          "sha256": "a30cd1b17f35d1d4df5e6aa738585b06f0355c18d84090c5833dba5078ebcb8f",
-          "bytes": 49704,
-          "triangles": 2712
+          "sha256": "b35334ae11ab27f669c5626bbc41327aa56415d8387456185c90300bcb913784",
+          "bytes": 49056,
+          "triangles": 2676
         },
         "roads": {
           "file": "roads/piazza-del-popolo.glb",
@@ -101,9 +101,9 @@
         },
         "buildings": {
           "file": "buildings/piazza-san-paolo.glb",
-          "sha256": "f2fa748a9dec5003968e5dce0b8259f86c3dfb50d155d904b900aeb237b2c824",
-          "bytes": 30900,
-          "triangles": 1640
+          "sha256": "a3d2d37c07c9768bc1db5694e0ff74661b722626dc8b9b78191a36064767fbdc",
+          "bytes": 28716,
+          "triangles": 1512
         },
         "roads": {
           "file": "roads/piazza-san-paolo.glb",

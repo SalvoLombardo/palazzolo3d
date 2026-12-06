@@ -188,7 +188,10 @@ def test_build_is_deterministic_and_validate_accepts_its_output(
 
     first, second = tmp_path / "first", tmp_path / "second"
     assert _build(data, first) == 0
-    assert "piazza-del-popolo:" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "piazza-del-popolo:" in out
+    # Le due chiese dei luoghi sono monumenti: i loro edifici OSM non si estrudono (M4.3).
+    assert "2 buildings replaced by monuments: way/302410132, way/1060285144" in out
     assert _build(data, second) == 0
 
     files = sorted(path.relative_to(first) for path in first.rglob("*") if path.is_file())
@@ -248,6 +251,26 @@ def test_build_requires_the_osm_extract_first(
     capsys.readouterr()
     assert _build(data, tmp_path / "world", "--odbl-dir", str(tmp_path)) == EXIT_CONFIG_ERROR
     assert "run `extract-osm` first" in capsys.readouterr().err
+
+
+def test_build_stops_on_a_monument_building_missing_from_the_osm_extract(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data = _with_synthetic_dem(tmp_path / "data")
+    assert main(["prepare", "--data-dir", str(data)]) == 0
+    places = tmp_path / "places" / "san-paolo"
+    places.mkdir(parents=True)
+    raw = json.loads((REPO_ROOT / "content" / "places" / "san-paolo" / "place.json").read_text())
+    raw["monument"]["osm"] = "way/1"
+    (places / "place.json").write_text(json.dumps(raw))
+    capsys.readouterr()
+
+    args = ("--places-dir", str(tmp_path / "places"))
+    assert _build(data, tmp_path / "world", *args) == EXIT_CONFIG_ERROR
+    assert (
+        "monument buildings not in buildings.geojson: way/1 (san-paolo)" in capsys.readouterr().err
+    )
+    assert not (tmp_path / "world" / "manifest.json").exists()
 
 
 def test_building_one_zone_keeps_the_others(tmp_path: Path) -> None:
