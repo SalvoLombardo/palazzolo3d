@@ -15,6 +15,11 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
   - schemi, riferimenti tra file, traduzioni complete, immagini presenti;
   - niente HTML grezzo né link pericolosi nel Markdown;
   - niente file inattesi.
+- Dati dei tre luoghi (M4.2): `content/places/` con San Sebastiano, Corso Vittorio Emanuele e San Paolo.
+  - Posizioni ed edifici da OSM, azimut delle facciate ricavati dalle impronte, quote dal DEM.
+  - Inquadrature d'arrivo marcate per i test visivi; punti di interesse sui monumenti; testi brevi in italiano e inglese.
+  - Le misure non disponibili nelle fonti sono stime, elencate in `content/README.md`.
+  - Nuovo campo `monument.osm`: l'edificio OSM che il monumento sostituisce.
 - Dipendenza di sviluppo `yaml` 2.9.1 (ISC, già presente tramite Astro): frontmatter e righe degli errori.
 
 ## [0.4.0] - 2026-12-06

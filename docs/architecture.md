@@ -312,6 +312,7 @@ classDiagram
   }
   class MonumentRef {
     +assetId: slug
+    +osm?: edificio OSM sostituito
     +anchor: UtmPoint
     +headingDeg: 0–360
     +placeholder: PlaceholderSpec
