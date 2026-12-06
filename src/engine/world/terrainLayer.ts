@@ -30,9 +30,13 @@ export interface PlacedLayer {
  * geometria e materiale restano della cache (AssetManager), che li libererà quando nessuno
  * li userà più. Chi chiama resta il proprietario dell'handle del modello.
  */
-export function placeTerrain(asset: ModelAsset, ground: GroundHeight): PlacedLayer {
+export function placeTerrain(
+  asset: ModelAsset,
+  ground: GroundHeight,
+  name = 'terrain',
+): PlacedLayer {
   const instance = instantiateModel(asset);
-  instance.name = 'terrain';
+  instance.name = name;
   const keys = registerGround(instance, ground);
   let disposed = false;
   return {
