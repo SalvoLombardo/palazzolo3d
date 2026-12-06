@@ -1,7 +1,8 @@
 """Estrusione degli edifici: dall'impronta al solido LoD1 posato sul terreno (M3.3).
 
 **LoD1** (*Level of Detail 1*, convenzione CityGML) vuol dire "scatola con tetto piano":
-l'impronta alzata fino all'altezza dell'edificio. È il primo passo: tetti a falde in M5.
+l'impronta alzata fino all'altezza dell'edificio (glossario: "LoD1 ed estrusione",
+ADR-0013). È il primo passo: tetti a falde in M5.
 
 **Base e tetto.** Palazzolo è in pendio: sotto un edificio il terreno può salire di qualche
 metro. Si campiona la quota del suolo (raster di lavoro della zona, bilineare) nei vertici
@@ -17,7 +18,8 @@ dell'impronta e nei nodi del raster che cadono dentro, poi:
 i lati dell'impronta e dei cortili restano lati dei triangoli. Le pareti sono un rettangolo
 (due triangoli) per lato. I vertici non si condividono tra facce diverse: ogni faccia ha la
 sua normale, e gli spigoli restano netti (glossario: "Normali"). Il solido è **chiuso**:
-ogni spigolo appartiene a esattamente due triangoli, con versi opposti.
+ogni spigolo appartiene a esattamente due triangoli, con versi opposti (glossario: "Solido
+chiuso").
 
 Ogni vertice porta anche l'**indice dell'edificio** (M3.3.2): unite tutte le case di una
 zona in una mesh sola, il motore potrà ancora sapere a quale edificio appartiene un punto
