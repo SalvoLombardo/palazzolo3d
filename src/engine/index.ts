@@ -44,6 +44,9 @@ export {
   type ZoneLayerSource,
   type ZoneManagerOptions,
 } from './world/ZoneManager.ts';
+export type { WorldMonument } from './world/monumentLayer.ts';
+export type { BellTowerParams, ChurchBaroqueParams } from './procedural/churchBaroque.ts';
+export type { PlaceholderParams } from './procedural/placeholder.ts';
 export {
   distanceToBox,
   type Point3,

@@ -5,6 +5,7 @@ import type { ModelAsset } from '../assets/gltf.ts';
 import type { EngineContext, SubsystemFactory } from '../core/Engine.ts';
 import type { Subsystem } from '../core/Subsystem.ts';
 import { placeDraped, placeSolid } from './modelLayers.ts';
+import { placeMonument, type WorldMonument } from './monumentLayer.ts';
 import { placeTerrain, type PlacedLayer } from './terrainLayer.ts';
 import { ZoneStreamer, type StreamingRadii, type ZoneBounds } from './zoneStreaming.ts';
 
@@ -50,6 +51,11 @@ export interface WorldZone {
   readonly bounds: ZoneBounds;
   /** I layer della zona; la zona è in scena quando sono arrivati tutti. */
   readonly layers: readonly ZoneLayerSource[];
+  /**
+   * I monumenti della zona (M4.3): segnaposto generati in memoria, senza file da scaricare.
+   * Vanno in scena con la zona, dopo i layer, perché si posano sul terreno.
+   */
+  readonly monuments?: readonly WorldMonument[] | undefined;
 }
 
 /** Cosa succede alle zone: per l'interfaccia (annunci, pannello di debug) e per i test. */
@@ -220,7 +226,10 @@ class ZoneManagerSubsystem implements Subsystem {
     this.context.invalidate();
   }
 
-  /** `handles` è nello stesso ordine dei layer della zona. */
+  /**
+   * `handles` è nello stesso ordine dei layer della zona. Prima i layer, nel loro ordine (il
+   * terreno registra la quota del suolo), poi i monumenti, che su quella quota si posano.
+   */
   private mount(slot: ZoneSlot, handles: AssetHandle<ModelAsset>[]): void {
     const node = new Group();
     node.name = `zone-${slot.zone.id}`;
@@ -229,6 +238,9 @@ class ZoneManagerSubsystem implements Subsystem {
       if (handle === undefined) return [];
       return [this.place(layer, handle.asset)];
     });
+    for (const monument of slot.zone.monuments ?? []) {
+      placed.push(placeMonument(monument, this.context.ground));
+    }
     for (const layer of placed) node.add(layer.object);
     this.root.add(node);
     slot.node = node;

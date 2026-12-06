@@ -345,6 +345,58 @@ describe('zoneManager', () => {
     });
   });
 
+  describe('a zone with monuments (M4.3)', () => {
+    const WITH_MONUMENT: readonly WorldZone[] = [
+      {
+        id: 'west',
+        bounds: { min: [-300, 0, -50], max: [-200, 0, 50] },
+        layers: terrainOnly('west.glb'),
+        monuments: [
+          {
+            id: 'chiesa',
+            anchor: [0, 0],
+            headingDeg: 180,
+            placeholder: {
+              kind: 'church-baroque',
+              width: 8,
+              depth: 12,
+              facadeHeight: 10,
+              orders: 1,
+            },
+          },
+        ],
+      },
+    ];
+
+    it('places the monuments after the layers, on the ground they registered', async () => {
+      const { world, context, subsystem } = setup(-100, WITH_MONUMENT);
+      const init = subsystem.init?.();
+      await world.finish('west.glb');
+      await init;
+
+      const zone = context.scene.getObjectByName('zone-west');
+      expect(zone?.children.map((child) => child.name)).toEqual(['terrain', 'monument-chiesa']);
+      // Il terreno finto è un cubo di lato 1 centrato nell'origine: la faccia di sopra è a 0,5.
+      expect(zone?.getObjectByName('monument-chiesa')?.position.y).toBeCloseTo(0.5);
+    });
+
+    it('frees the monument geometry when the zone is unloaded', async () => {
+      const { world, context, subsystem, moveTo } = setup(-100, WITH_MONUMENT);
+      const init = subsystem.init?.();
+      await world.finish('west.glb');
+      await init;
+      const monument = context.scene.getObjectByName('monument-chiesa') as Mesh;
+      let freed = false;
+      monument.geometry.addEventListener('dispose', () => {
+        freed = true;
+      });
+
+      moveTo(200);
+      expect(freed).toBe(true);
+      expect(context.scene.getObjectByName('monument-chiesa')).toBeUndefined();
+    });
+  });
+
   it('rejects duplicate zone ids', () => {
     const { context } = setup();
     const twice = [ZONES[0], ZONES[0]].filter((zone) => zone !== undefined);
