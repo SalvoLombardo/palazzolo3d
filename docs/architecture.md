@@ -165,7 +165,10 @@ Il motore definisce **i propri tipi di input** (es. `EngineWorldDescriptor`); è
 | `input/` | Normalizza tastiera e interfaccia in azioni della camera (`CameraAction`: `orbit`, `pan`, `zoom`; in seguito `select`, `next-poi`) eseguite da `Engine.perform()` con gli stessi limiti dei gesti; `cameraActionForKey` (funzione pura) traduce i tasti. Mouse e touch restano a `OrbitControls` (ADR-0007) | — |
 | `assets/` | `AssetManager`: cache per URL con **reference counting** (handle con `release()`; all'ultimo rilascio le risorse GPU si liberano subito; `dispose()` libera anche ciò che è in caricamento), loader iniettato. `gltf.ts`: `GLTFLoader` con meshopt e KTX2, worker del decoder Basis servito come file proprio ([ADR-0008](adr/0008-caricamento-degli-asset.md)); `instantiateModel` crea copie che condividono geometrie e texture. `disposeObject.ts`: libera geometrie, materiali e texture di un sottoalbero | [glTF](glossary-3d.md#gltf-e-glb), [meshopt e KTX2](glossary-3d.md#compressione-meshopt-e-ktx2), [dispose](glossary-3d.md#dispose) |
 | `world/ZoneManager` | Decide quali zone caricare/scaricare in base alla camera, con isteresi | [LOD](glossary-3d.md#lod) |
-| `world/testScene` | Scena di prova (M1.3): piano, luce emisferica + sole, quattro solidi e un cono che indica il nord; dal M1.6 anche un modello GLB compresso (il pilastro di prova), caricato tramite l'`AssetManager`; sottosistema che la aggiunge e la libera. Sarà sostituita dal mondo vero da M2 | [mesh](glossary-3d.md#mesh-geometria-materiale), [luci](glossary-3d.md#luci) |
+| `world/environment` | Cielo e luci (emisferica + sole), comuni a ogni scena (M2.4.1) | [luci](glossary-3d.md#luci) |
+| `world/terrainLayer` | Terreno (M2.4.1): un GLB per zona, già in coordinate di scena, caricato tramite l'`AssetManager` e restituito alla cache al `dispose()`; riceve l'elenco dei file da `app/` | [glTF](glossary-3d.md#gltf-e-glb), [TIN](glossary-3d.md#tin) |
+| `world/groundHeight` | Quota del suolo sotto un punto (M2.4.2): i layer di terreno registrano i triangoli della superficie, la camera la usa per restare almeno 2 m sopra i pendii | [quota del suolo](glossary-3d.md#quota-del-suolo) |
+| `world/testScene` | Scena di prova (M1.3): piano, quattro solidi e un cono che indica il nord; dal M1.6 anche un modello GLB compresso (il pilastro di prova). Da M2.4.1 resta per gli e2e del motore (`?scene=test`) | [mesh](glossary-3d.md#mesh-geometria-materiale) |
 | `world/layers` | Terreno, edifici, strade, monumenti, arredi: ogni layer sa costruirsi da un descrittore e distruggersi | [mesh](glossary-3d.md#mesh-geometria-materiale), [instancing](glossary-3d.md#instancing) |
 | `procedural/` | Genera segnaposto low-poly da parametri (chiesa barocca, campanile, fontana) | [geometria](glossary-3d.md#mesh-geometria-materiale) |
 | `picking/` | Raycasting dal puntatore; mappa oggetto → id di POI | [raycasting](glossary-3d.md#raycasting) |
@@ -238,7 +241,7 @@ Implementazione attuale (M1.3), in `src/app/explore/`:
 - `status.ts` mostra stato e passo (`<progress>` nativo, `aria-current="step"`) e copia lo stesso testo nella regione `role="status"`, letta dai lettori di schermo (M1.8);
 - lo stato è esposto come `data-state` (`loading`, `ready`, `unsupported`, `error`) sul contenitore, che mostra il messaggio corrispondente già presente nell'HTML (testi tradotti nella pagina, mai costruiti in JavaScript);
 - su `pagehide` il motore viene liberato; su `pageshow` da bfcache viene ricreato;
-- la scena è per ora quella di prova (`world/testScene`); il manifest del mondo arriverà da M2.
+- la scena è il terreno delle zone (M2.4.1, `scenes.ts`): il manifest del mondo è importato nel chunk del viewer, già convalidato in build dalla pagina (`parseWorldManifest`), e diventa l'elenco dei GLB per `terrainLayer`; `?scene=test` mostra invece la scena di prova del motore.
 
 ## 6. Il modello del mondo: zone e layer
 

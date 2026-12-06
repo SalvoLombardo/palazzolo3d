@@ -1,13 +1,7 @@
-import {
-  cameraActionForKey,
-  Engine,
-  loadDebugPanel,
-  TEST_SCENE_CAMERA,
-  testScene,
-  type DebugPanel,
-} from '../../engine';
+import { cameraActionForKey, Engine, loadDebugPanel, type DebugPanel } from '../../engine';
 import { bookmarkFor } from './bookmarks.ts';
 import type { ExploreOptions } from './options.ts';
+import { exploreScene } from './scenes.ts';
 
 /**
  * Il viewer 3D della pagina Esplora: crea l'Engine sul canvas e lo collega alla pagina.
@@ -33,12 +27,6 @@ export interface ViewerElements {
   readonly debugContainer: HTMLElement;
 }
 
-/**
- * Il pilastro di prova (M1.6), generato da `scripts/build-test-model.ts`. `BASE_URL` è la
- * radice del sito decisa da Astro: il motore riceve l'indirizzo completo e non conosce il sito.
- */
-const TEST_MODEL_URL = `${import.meta.env.BASE_URL}models/test-pillar.glb`;
-
 export async function createViewer(
   elements: ViewerElements,
   options: ExploreOptions,
@@ -50,10 +38,13 @@ export async function createViewer(
   // `data-ready` la sonda è già disponibile.
   const testProbe = options.probe ? await import('./testProbe.ts') : undefined;
 
+  // `BASE_URL` è la radice del sito decisa da Astro: il motore riceve indirizzi completi e
+  // non conosce la struttura del sito.
+  const scene = exploreScene(options.scene, import.meta.env.BASE_URL);
   const engine = new Engine({
     canvas,
-    camera: TEST_SCENE_CAMERA,
-    subsystems: [testScene({ modelUrl: TEST_MODEL_URL })],
+    camera: scene.camera,
+    subsystems: scene.subsystems,
     deterministic: options.deterministic,
   });
 
@@ -68,7 +59,7 @@ export async function createViewer(
   // bfcache e un listener rimasto attaccato comanderebbe un motore già distrutto.
   const onBookmarkClick = (event: Event): void => {
     const button = event.currentTarget as HTMLButtonElement;
-    const view = bookmarkFor(button.dataset.bookmark);
+    const view = bookmarkFor(scene.bookmarks, button.dataset.bookmark);
     if (view !== undefined && engine.isRunning) engine.goTo(view);
   };
   for (const button of bookmarkButtons) button.addEventListener('click', onBookmarkClick);

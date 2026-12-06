@@ -11,8 +11,15 @@
  * ad annunciarlo e ad avviare il motore. Lo script
  * è un modulo esterno (mai inline: CSP `script-src 'self'`) e scarica il motore 3D con un
  * import dinamico, solo su questa pagina.
+ *
+ * Il manifest del mondo (`public/world/manifest.json`, generato dalla pipeline) viene
+ * convalidato qui, durante la build: il viewer lo importa senza ricontrollarlo nel browser,
+ * quindi un manifest rotto deve fermare la build (ADR-0004, ADR-0011).
  */
 import type { GetStaticPaths } from 'astro';
+
+import worldManifest from '../../../public/world/manifest.json';
+import { parseWorldManifest } from '../../content/schema/worldManifest';
 
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import {
@@ -23,6 +30,8 @@ import {
   routeAlternates,
   useTranslations,
 } from '../../i18n';
+
+parseWorldManifest(worldManifest);
 
 export const getStaticPaths = (() =>
   LOCALES.map((lang) => ({

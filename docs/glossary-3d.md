@@ -9,7 +9,7 @@
 - Basi: [GPU, WebGL e WebGPU](#gpu-webgl-e-webgpu) · [Renderer](#renderer) · [Scene graph](#scene-graph) · [Trasformazioni](#trasformazioni) · [Sistema di coordinate](#sistema-di-coordinate) · [Render loop](#render-loop)
 - Oggetti: [Mesh, geometria, materiale](#mesh-geometria-materiale) · [Vertici, triangoli e indici](#vertici-triangoli-e-indici) · [Normali](#normali) · [UV mapping](#uv-mapping) · [Texture e mipmap](#texture-e-mipmap) · [Shader](#shader)
 - Luce e colore: [Luci](#luci) · [Materiali PBR](#materiali-pbr) · [Ombre e shadow map](#ombre-e-shadow-map) · [Spazio colore e tone mapping](#spazio-colore-e-tone-mapping)
-- Vista: [Camera](#camera) · [Coordinate sferiche](#coordinate-sferiche) · [Interpolazione ed easing](#interpolazione-ed-easing) · [Frustum e frustum culling](#frustum-e-frustum-culling) · [Depth buffer e z-fighting](#depth-buffer-e-z-fighting) · [Device pixel ratio](#device-pixel-ratio) · [Raycasting](#raycasting)
+- Vista: [Camera](#camera) · [Coordinate sferiche](#coordinate-sferiche) · [Interpolazione ed easing](#interpolazione-ed-easing) · [Frustum e frustum culling](#frustum-e-frustum-culling) · [Quota del suolo](#quota-del-suolo) · [Depth buffer e z-fighting](#depth-buffer-e-z-fighting) · [Device pixel ratio](#device-pixel-ratio) · [Raycasting](#raycasting)
 - Asset: [glTF e GLB](#gltf-e-glb) · [Compressione: meshopt e KTX2](#compressione-meshopt-e-ktx2)
 - Prestazioni: [Draw call](#draw-call) · [Instancing](#instancing) · [Merge e BatchedMesh](#merge-e-batchedmesh) · [LOD](#lod) · [Dispose](#dispose) · [Precisione float32](#precisione-float32)
 - Dati geografici: [DEM, DTM, DSM](#dem-dtm-dsm) · [TIN](#tin) · [Gonne (skirts)](#gonne-skirts) · [Proiezione UTM](#proiezione-utm)
@@ -89,7 +89,7 @@ Piccoli programmi eseguiti dalla GPU: il **vertex shader** posiziona ogni vertic
 
 Tipi principali: **ambientale/emisferica** (luce diffusa dal cielo, senza direzione, economica), **direzionale** (il sole: raggi paralleli, può proiettare ombre), **puntiforme** e **spot** (costose, da evitare su mobile in grande numero).
 **Nel progetto**: una luce emisferica + un sole direzionale. Per una luce direzionale conta solo la direzione (dalla sua posizione verso il bersaglio), non la distanza.
-**Dove**: `src/engine/world/testScene.ts` (prima versione, M1.3), `src/engine/world/lighting.ts` (M5).
+**Dove**: `src/engine/world/environment.ts` (cielo e luci comuni a ogni scena, M2.4.1; prima in `testScene.ts`), configurazione per livello di qualità con le ombre in M5.
 
 ### Materiali PBR
 
@@ -130,6 +130,11 @@ Un modo di indicare un punto attorno a un centro con **tre numeri diversi da x, 
 Il **frustum** è il volume visibile dalla camera (una piramide tronca tra *near* e *far*). Il **frustum culling** scarta gli oggetti fuori da questo volume prima di disegnarli: Three.js lo fa automaticamente per ogni mesh usando la sua *bounding sphere*. Per questo unire *troppo* (un'unica mesh enorme) può peggiorare: non viene mai scartata.
 **Dove**: `src/engine/world/` (dimensione delle zone e dei blocchi uniti).
 
+### Quota del suolo
+
+"A che altezza è il terreno sotto questo punto?". Si risponde cercando il triangolo della superficie che contiene il punto, visto dall'alto, e interpolando le quote dei suoi tre vertici con le coordinate baricentriche (tre pesi che sommano a 1, come fa la GPU quando disegna). Per non provare tutti i triangoli a ogni domanda li si distribuisce in una **griglia uniforme** di celle: come un indice in un database, si consulta solo la cella del punto. Serve a tenere la camera sopra i pendii e, più avanti, a posare oggetti sul terreno.
+**Dove**: `src/engine/world/groundHeight.ts` (M2.4.2, celle da 20 m, gonne escluse), `src/engine/camera/CameraControlsSubsystem.ts` (`keepAboveGround`: la camera resta almeno 2 m sopra il suolo).
+
 ### Depth buffer e z-fighting
 
 Il **depth buffer** memorizza per ogni pixel la distanza della superficie più vicina, così le superfici dietro restano nascoste. Due superfici quasi coincidenti (strada e terreno) "litigano" e sfarfallano: **z-fighting**. Soluzioni: sollevare leggermente la strada, `polygonOffset`, rapporto *near/far* non eccessivo.
@@ -150,7 +155,7 @@ Lanciare un raggio (dalla camera attraverso il punto toccato sullo schermo) e tr
 ### glTF e GLB
 
 **glTF 2.0** è lo standard Khronos per trasmettere scene 3D: JSON per la struttura + buffer binari per geometrie/texture. **GLB** è la versione in un unico file binario. È "il JPEG del 3D": Blender lo esporta, Three.js lo carica con `GLTFLoader`. Supporta estensioni (compressione, materiali avanzati).
-**Dove**: `src/engine/assets/gltf.ts` (caricamento, una scena per file, copie con `instantiateModel`), `scripts/build-test-model.ts` (scrittura con glTF Transform), `public/models/test-pillar.glb`, `pipeline/palazzolo_pipeline/gltf.py` (scrittura in Python, byte per byte: intestazione, blocco JSON, blocco BIN; buffer, bufferView e accessor spiegati nel commento iniziale, [ADR-0011](adr/0011-output-della-pipeline.md)), `public/world/terrain/` (terreno delle zone).
+**Dove**: `src/engine/assets/gltf.ts` (caricamento, una scena per file, copie con `instantiateModel`), `scripts/build-test-model.ts` (scrittura con glTF Transform), `public/models/test-pillar.glb`, `pipeline/palazzolo_pipeline/gltf.py` (scrittura in Python, byte per byte: intestazione, blocco JSON, blocco BIN; buffer, bufferView e accessor spiegati nel commento iniziale, [ADR-0011](adr/0011-output-della-pipeline.md)), `public/world/terrain/` (terreno delle zone), `src/engine/world/terrainLayer.ts` (caricamento del terreno, M2.4.1).
 
 ### Compressione: meshopt e KTX2
 

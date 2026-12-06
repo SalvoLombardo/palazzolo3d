@@ -2,7 +2,7 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { CameraSetup, CameraView, Vec3Tuple } from './cameraView.ts';
-import { CameraControlsSubsystem } from './CameraControlsSubsystem.ts';
+import { CameraControlsSubsystem, GROUND_CLEARANCE_M } from './CameraControlsSubsystem.ts';
 import { asHtmlElement, FakeControlElement } from './domFakes.fixture.ts';
 
 const setup: CameraSetup = {
@@ -15,7 +15,13 @@ const setup: CameraSetup = {
   },
 };
 
-function create(options: { smoothMotion?: boolean; setup?: CameraSetup } = {}) {
+function create(
+  options: {
+    smoothMotion?: boolean;
+    setup?: CameraSetup;
+    groundHeight?: (x: number, z: number) => number | undefined;
+  } = {},
+) {
   const camera = new PerspectiveCamera();
   const element = new FakeControlElement();
   const invalidate = vi.fn();
@@ -24,6 +30,7 @@ function create(options: { smoothMotion?: boolean; setup?: CameraSetup } = {}) {
     element: asHtmlElement(element),
     setup: options.setup ?? setup,
     smoothMotion: () => options.smoothMotion ?? false,
+    ...(options.groundHeight === undefined ? {} : { groundHeight: options.groundHeight }),
     invalidate,
   });
   subsystem.init();
@@ -260,5 +267,46 @@ describe('CameraControlsSubsystem', () => {
     expect(() => {
       subsystem.goTo(setup.view);
     }).toThrow('not initialized');
+  });
+});
+
+describe('CameraControlsSubsystem on a terrain (M2.4.2)', () => {
+  /** Un pendio: il suolo sale di 1 m ogni metro verso sud (+Z). */
+  const slope = (_x: number, z: number): number => z;
+
+  it('lifts the camera above the ground and keeps looking at the target', () => {
+    // Bookmark a 10 m dal bersaglio, verso sud: senza correzione la camera starebbe a y = 6
+    // con il suolo a z = 8, cioè dentro il pendio.
+    const { camera, subsystem } = create({ groundHeight: slope });
+    subsystem.goTo({ position: [0, 6, 8], target: [0, 0, 0] });
+
+    expect(camera.position.y).toBeCloseTo(8 + GROUND_CLEARANCE_M);
+    expect(subsystem.view?.target).toEqual([0, 0, 0]);
+    const forward = camera.getWorldDirection(new Vector3());
+    const toTarget = new Vector3(0, 0, 0).sub(camera.position).normalize();
+    expect(forward.dot(toTarget)).toBeCloseTo(1);
+  });
+
+  it('applies the clearance after every update, e.g. after zooming in', () => {
+    const { camera, subsystem } = create({ groundHeight: slope });
+    subsystem.goTo({ position: [0, 30, 40], target: [0, 0, 0] });
+    for (let step = 0; step < 20; step += 1) {
+      subsystem.perform({ type: 'zoom', direction: 'in' });
+      subsystem.perform({ type: 'orbit', direction: 'down' });
+      subsystem.update(0);
+      expect(camera.position.y).toBeGreaterThanOrEqual(
+        slope(camera.position.x, camera.position.z) + GROUND_CLEARANCE_M - 1e-9,
+      );
+    }
+  });
+
+  it('leaves the camera alone where it is already high enough or there is no terrain', () => {
+    const high = create({ groundHeight: () => -100 });
+    high.subsystem.goTo({ position: [0, 6, 8], target: [0, 0, 0] });
+    expect(high.camera.position.toArray()).toEqual([0, 6, 8]);
+
+    const nowhere = create({ groundHeight: () => undefined });
+    nowhere.subsystem.goTo({ position: [0, 6, 8], target: [0, 0, 0] });
+    expect(nowhere.camera.position.toArray()).toEqual([0, 6, 8]);
   });
 });

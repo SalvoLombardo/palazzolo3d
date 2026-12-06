@@ -23,9 +23,9 @@ export const en = {
   'explore.description':
     'Technical preview of the interactive 3D scene of Palazzolo Acreide, right in your browser.',
   'explore.status':
-    'Technical preview: for now the scene only contains test shapes, not the places of Palazzolo.',
+    'Technical preview: for now the scene only shows the relief of the terrain around three places of Palazzolo, without buildings.',
   'explore.canvasLabel':
-    'Test 3D scene: a light-coloured ground with a block, a column, a dome, a pillar of stone blocks and a red cone pointing north, under a blue sky.',
+    '3D scene of the terrain of Palazzolo Acreide under a blue sky: three earth-coloured patches of relief around Piazza del Popolo, Corso Vittorio Emanuele, which runs west, and Piazza San Paolo, about 300 metres further north. The buildings are not there yet.',
   'explore.loading': 'Loading the 3D scene…',
   'explore.loadingEngine': 'Step 1 of 2: downloading the 3D engine',
   'explore.loadingScene': 'Step 2 of 2: starting the scene and loading the models',

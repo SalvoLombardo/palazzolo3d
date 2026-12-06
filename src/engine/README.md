@@ -15,7 +15,7 @@ Rendering, camera, input, caricamento degli asset e gestione del mondo, costruit
 - [`core/`](core/) (M1.1): `Engine`, ciclo di vita dei sottosistemi (`Subsystem`, `SubsystemGroup`), `EventBus` tipizzato, `RenderLoop` con rendering on demand e adattatori del browser (`browser.ts`).
 - [`rendering/`](rendering/) (M1.2): creazione del renderer (`createRenderer.ts`, unico punto, ADR-0002), livelli di qualità e pixel ratio, sottosistemi renderer e viewport.
 - [`camera/`](camera/) (M1.2, M1.4): camera prospettica con parametri motivati; viste e limiti come dati (`cameraView.ts`); navigazione in orbita con `OrbitControls` (`CameraControlsSubsystem.ts`, ADR-0007); transizioni tra bookmark (`transition.ts`).
-- [`world/`](world/) (M1.3): per ora la scena di prova (`testScene.ts`); da M2 zone e layer del mondo vero.
+- [`world/`](world/): `environment.ts` (cielo e luci, comuni a tutte le scene, M2.4.1), `terrainLayer.ts` (GLB del terreno delle zone, M2.4.1), `testScene.ts` (scena di prova del motore, M1.3). Lo streaming delle zone arriverà con M2.5.
 
 - [`input/`](input/) (M1.5): azioni della camera indipendenti dal dispositivo (`actions.ts`) e mappatura dei tasti (`keyboard.ts`).
 - [`assets/`](assets/) (M1.6): cache dei modelli con reference counting (`AssetManager.ts`), loader glTF con meshopt e KTX2 (`gltf.ts`, ADR-0008), liberazione delle risorse GPU di un sottoalbero (`disposeObject.ts`). `generated/basis-worker.js` è generato da `scripts/build-basis-worker.ts`: non si modifica a mano.

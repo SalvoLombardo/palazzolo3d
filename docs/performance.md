@@ -38,6 +38,7 @@
 | 2026-12-04 | M1.6 | `basis_transcoder.js` scaricato da `KTX2Loader` e non usato (costo accettato, ADR-0008) | 14,8 KiB gzip | — |
 | 2026-12-04 | M1.6 | Modello di prova `test-pillar.glb` (geometria meshopt + texture KTX2 ETC1S 256 px con mipmap) | 13,3 KB | — |
 | 2026-12-04 | M1.7 | Pannello di debug (`DebugPanel.*.js` + `debugPanel.*.css`, solo con `?debug`, ADR-0009) | 1,1 KiB + 0,3 KiB gzip | — |
+| 2026-12-06 | M2.4.1 | Motore + layer del terreno, ambiente e manifest del mondo importato (chunk `viewer`) | 191,7 KiB gzip | ≤ 250 KiB |
 | 2026-12-06 | M2.3 | Terreno delle tre zone (GLB non compressi: 8,0 + 15,4 + 8,5 KiB; 338 + 732 + 376 triangoli con le gonne) | 31,9 KiB | ≤ 3 MiB per zona, ≤ 20 MiB in tutto |
 
 Il decoder Basis vero e proprio (`basis_transcoder.*.wasm`, 515 KiB, circa 239 KiB con gzip) si scarica solo nella pagina Esplora, una volta (cache immutabile), e non rientra nei budget dei chunk JavaScript: lo script di budget misura i file `.js`. Con i modelli veri si valuterà un budget dedicato ai file WebAssembly.

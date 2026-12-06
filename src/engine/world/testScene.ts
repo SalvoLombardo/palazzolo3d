@@ -1,11 +1,8 @@
 import {
   BoxGeometry,
-  Color,
   ConeGeometry,
   CylinderGeometry,
-  DirectionalLight,
   Group,
-  HemisphereLight,
   Mesh,
   MeshStandardMaterial,
   PlaneGeometry,
@@ -22,7 +19,8 @@ import type { EngineContext, SubsystemFactory } from '../core/Engine.ts';
 import type { Subsystem } from '../core/Subsystem.ts';
 
 /**
- * Scena di prova del motore (M1.3): un piano, due luci e alcuni solidi semplici.
+ * Scena di prova del motore (M1.3): un piano e alcuni solidi semplici. Le luci e il cielo
+ * li aggiunge il sottosistema `environment` (M2.4.1), comune anche al terreno vero.
  *
  * Non è un luogo di Palazzolo: serve a vedere e a collaudare la catena di rendering
  * (renderer, camera, luci, materiali, resize, test visivi) prima che arrivino i dati veri
@@ -30,9 +28,6 @@ import type { Subsystem } from '../core/Subsystem.ts';
  * 1 metro, X = Est, Y = su, Z = Sud (ADR-0003), così un errore di orientamento si vede
  * già qui.
  */
-
-/** Colore del cielo dietro la scena. */
-const SKY_COLOR = '#bcd4e6';
 
 /**
  * Inquadrature della scena di prova (bookmark), come dati: in futuro arriveranno dai
@@ -117,18 +112,7 @@ export function buildTestScene(): TestScene {
   const northMarker = solid('north-marker', new ConeGeometry(2, 6, 32), '#a63d2f', 0.6);
   northMarker.position.set(0, 3, -30);
 
-  // Luci. Vedi docs/glossary-3d.md#luci.
-  // Emisferica: luce diffusa che arriva dal cielo (azzurra) e rimbalza dal suolo (calda);
-  // non ha direzione né ombre ed è quasi gratuita: impedisce che le facce in ombra siano nere.
-  const skyLight = new HemisphereLight('#dfeaf5', '#8c7b5a', 1.6);
-
-  // Direzionale: il sole, con raggi paralleli. Conta solo la direzione, da `position` verso
-  // il bersaglio (l'origine): qui da sud-ovest (+Z è Sud, −X è Ovest) e alto sull'orizzonte.
-  // Le ombre arriveranno con la configurazione per livello di qualità (M5).
-  const sun = new DirectionalLight('#fff4e0', 2.4);
-  sun.position.set(-40, 70, 35);
-
-  root.add(ground, block, column, dome, northMarker, skyLight, sun);
+  root.add(ground, block, column, dome, northMarker);
 
   return {
     root,
@@ -151,8 +135,8 @@ export interface TestSceneOptions {
 }
 
 /**
- * Sottosistema che mette la scena di prova nell'Engine: aggiunge il sottoalbero e il cielo,
- * e all'uscita rimette tutto com'era liberando le risorse. L'inquadratura non è affar suo:
+ * Sottosistema che mette la scena di prova nell'Engine: aggiunge il sottoalbero e all'uscita
+ * rimette tutto com'era liberando le risorse. L'inquadratura non è affar suo:
  * la decidono i controlli della camera (`TEST_SCENE_CAMERA`, ADR-0007).
  */
 class TestSceneSubsystem implements Subsystem {
@@ -173,7 +157,6 @@ class TestSceneSubsystem implements Subsystem {
     const { scene } = this.context;
     this.testScene = buildTestScene();
     scene.add(this.testScene.root);
-    scene.background = new Color(SKY_COLOR);
     this.context.invalidate();
 
     if (this.options.modelUrl === undefined) return;
@@ -201,13 +184,12 @@ class TestSceneSubsystem implements Subsystem {
     this.model = undefined;
     this.testScene?.dispose();
     this.testScene = undefined;
-    this.context.scene.background = null;
   }
 }
 
 /**
  * Da passare all'Engine:
- * `new Engine({ canvas, camera: TEST_SCENE_CAMERA, subsystems: [testScene({ modelUrl })] })`.
+ * `new Engine({ canvas, camera: TEST_SCENE_CAMERA, subsystems: [environment(), testScene()] })`.
  */
 export function testScene(options: TestSceneOptions = {}): SubsystemFactory {
   return (context) => new TestSceneSubsystem(context, options);

@@ -38,7 +38,7 @@ test('the loading screen shows and announces each step, then the scene being rea
   page,
 }) => {
   const releaseEngine = await holdRequests(page, '**/_astro/viewer.*.js');
-  const releaseModel = await holdRequests(page, '**/models/test-pillar.glb');
+  const releaseTerrain = await holdRequests(page, '**/world/terrain/**');
   await page.goto('/it/esplora/');
 
   // Passo 1: download del motore. Barra vuota, passo marcato, testo nella regione di stato.
@@ -49,7 +49,7 @@ test('the loading screen shows and announces each step, then the scene being rea
   await expect(status(page)).toHaveText('Passo 1 di 2: download del motore 3D');
   await expect(status(page)).toHaveRole('status');
 
-  // Passo 2: motore arrivato, il modello è ancora in viaggio.
+  // Passo 2: motore arrivato, il terreno è ancora in viaggio.
   releaseEngine();
   await expect(currentStep(page)).toHaveText(
     'Passo 2 di 2: avvio della scena e caricamento dei modelli',
@@ -60,7 +60,7 @@ test('the loading screen shows and announces each step, then the scene being rea
   );
   await expect(viewer(page)).toHaveAttribute('data-state', 'loading');
 
-  releaseModel();
+  releaseTerrain();
   await expect(viewer(page)).toHaveAttribute('data-state', 'ready');
   await expect(loading(page)).toBeHidden();
   await expect(status(page)).toHaveText('La scena 3D è pronta.');
@@ -108,7 +108,7 @@ test.describe('without WebGL2', () => {
     await message.getByRole('link', { name: 'Leggi la versione testuale' }).click();
     await expect(page.getByRole('heading', { name: 'Versione testuale' })).toBeInViewport();
     const textVersion = page.locator('#explore-text');
-    await expect(textVersion).toContainText('un pilastro in conci di pietra');
+    await expect(textVersion).toContainText('Piazza San Paolo');
     await expect(textVersion.getByRole('link', { name: 'Torna alla home' })).toHaveAttribute(
       'href',
       '/it/',
@@ -143,7 +143,7 @@ test.describe('without JavaScript', () => {
     await expect(noscriptLink).toBeVisible();
     await noscriptLink.click();
     await expect(page.getByRole('heading', { name: 'Versione testuale' })).toBeInViewport();
-    await expect(page.locator('#explore-text')).toContainText('un pilastro in conci di pietra');
+    await expect(page.locator('#explore-text')).toContainText('Piazza San Paolo');
     expect(scripts).toEqual([]);
   });
 });

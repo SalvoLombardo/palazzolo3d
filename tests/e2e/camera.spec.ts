@@ -188,7 +188,7 @@ test.describe('view buttons', () => {
 
   test('animate the jump with normal motion preferences', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await openExplore(page, '?test=live');
+    await openExplore(page, '?test=live&scene=test');
 
     await page.getByRole('button', { name: 'Verso il nord' }).click();
     // Subito dopo il clic la camera è ancora vicina al punto di partenza…
@@ -202,7 +202,7 @@ test.describe('view buttons', () => {
 
   test('cut straight to the bookmark with prefers-reduced-motion', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await openExplore(page, '?test=live');
+    await openExplore(page, '?test=live&scene=test');
 
     await page.getByRole('button', { name: 'Verso il nord' }).click();
 

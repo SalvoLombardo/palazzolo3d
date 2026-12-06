@@ -25,7 +25,7 @@ test('without ?debug there is no panel and its files are never downloaded', asyn
 });
 
 test('with ?debug the panel shows the renderer counters of the scene', async ({ page }) => {
-  await openExplore(page, '?test&debug');
+  await openExplore(page, '?test&scene=test&debug');
 
   await expect(panel(page)).toBeVisible();
   await expect(panel(page)).toHaveAccessibleName('Debug');
@@ -42,7 +42,7 @@ test('with ?debug the panel shows the renderer counters of the scene', async ({ 
 test('continuous rendering makes frames flow; at rest on-demand rendering goes back to 0 FPS', async ({
   page,
 }) => {
-  await openExplore(page, '?test&debug');
+  await openExplore(page, '?test&scene=test&debug');
   const fps = async (): Promise<number> => Number(await stat(page, 'fps').textContent());
 
   await expect.poll(fps, { timeout: 3000 }).toBe(0);
@@ -57,7 +57,7 @@ test('continuous rendering makes frames flow; at rest on-demand rendering goes b
 test('the panel is removed with the engine and recreated once after the bfcache', async ({
   page,
 }) => {
-  await openExplore(page, '?test&debug');
+  await openExplore(page, '?test&scene=test&debug');
   await expect(panel(page)).toHaveCount(1);
 
   await page.evaluate(() =>
@@ -74,7 +74,7 @@ test('the panel is removed with the engine and recreated once after the bfcache'
 });
 
 test('the open debug panel has no detectable WCAG A/AA violations', async ({ page }) => {
-  await openExplore(page, '?test&debug');
+  await openExplore(page, '?test&scene=test&debug');
   await expect(panel(page)).toBeVisible();
 
   const results = await new AxeBuilder({ page })

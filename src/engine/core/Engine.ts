@@ -4,6 +4,7 @@ import { AssetManager, type AssetLoader } from '../assets/AssetManager.ts';
 import { createGltfLoader, type ModelAsset } from '../assets/gltf.ts';
 import type { CameraSetup, CameraView } from '../camera/cameraView.ts';
 import { CameraControlsSubsystem, type GoToOptions } from '../camera/CameraControlsSubsystem.ts';
+import { GroundHeight } from '../world/groundHeight.ts';
 import { applyAspect, createCamera } from '../camera/createCamera.ts';
 import type { CameraAction } from '../input/actions.ts';
 import { createRenderer } from '../rendering/createRenderer.ts';
@@ -63,13 +64,15 @@ export interface EnginePlatform {
 
 /**
  * Ciò che un sottosistema aggiuntivo può usare dell'Engine: la scena in cui aggiungere i
- * propri oggetti, la camera, la cache dei modelli e la richiesta di un nuovo frame. Niente
- * renderer né loop: restano dettagli interni.
+ * propri oggetti, la camera, la cache dei modelli, la quota del suolo e la richiesta di un
+ * nuovo frame. Niente renderer né loop: restano dettagli interni.
  */
 export interface EngineContext {
   readonly scene: Scene;
   readonly camera: PerspectiveCamera;
   readonly assets: AssetManager<ModelAsset>;
+  /** Quota del suolo: i layer di terreno vi registrano la loro superficie (M2.4.2). */
+  readonly ground: GroundHeight;
   invalidate(): void;
 }
 
@@ -160,6 +163,11 @@ export class Engine {
    * riceve un handle e lo restituisce quando non gli serve più. Si usa dopo `init()`.
    */
   readonly assets: AssetManager<ModelAsset>;
+  /**
+   * Quota del suolo sotto un punto, alimentata dai layer di terreno: la camera la usa per non
+   * entrare nei pendii (M2.4.2).
+   */
+  private readonly ground = new GroundHeight();
 
   private readonly rendererSubsystem: RendererSubsystem;
   private readonly viewportSubsystem: ViewportSubsystem;
@@ -198,6 +206,7 @@ export class Engine {
             element: options.canvas,
             setup: options.camera,
             smoothMotion: () => !platform.prefersReducedMotion(),
+            groundHeight: (x, z) => this.ground.heightAt(x, z),
             invalidate: () => {
               this.invalidate();
             },
@@ -206,6 +215,7 @@ export class Engine {
       scene: this.scene,
       camera: this.camera,
       assets: this.assets,
+      ground: this.ground,
       invalidate: () => {
         this.invalidate();
       },
@@ -270,6 +280,11 @@ export class Engine {
     this.state = 'running';
     this.loop.start();
     this.events.emit('ready');
+  }
+
+  /** Quota del suolo sotto (x, z) in metri di scena, o `undefined` se lì non c'è terreno. */
+  groundHeightAt(x: number, z: number): number | undefined {
+    return this.ground.heightAt(x, z);
   }
 
   /** Inquadratura attuale (posizione e punto guardato), se la navigazione è configurata. */

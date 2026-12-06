@@ -1,13 +1,11 @@
-import { TEST_SCENE_BOOKMARKS, type CameraView } from '../../engine';
+import type { CameraView } from '../../engine';
+import type { BookmarkId, Bookmarks } from './scenes.ts';
 
 /**
- * Inquadrature raggiungibili dai pulsanti della pagina (`data-bookmark="…"`). Per ora
- * sono quelle della scena di prova; con i luoghi veri arriveranno dai contenuti.
+ * Restringe il valore di un attributo HTML (stringa qualunque) a un bookmark della scena.
+ * `Object.hasOwn`: chiavi ereditate come `toString` o `__proto__` non sono bookmark.
  */
-export type BookmarkId = keyof typeof TEST_SCENE_BOOKMARKS;
-
-/** Restringe il valore di un attributo HTML (stringa qualunque) a un bookmark noto. */
-export function bookmarkFor(id: string | undefined): CameraView | undefined {
-  if (id === undefined || !Object.hasOwn(TEST_SCENE_BOOKMARKS, id)) return undefined;
-  return TEST_SCENE_BOOKMARKS[id as BookmarkId];
+export function bookmarkFor(bookmarks: Bookmarks, id: string | undefined): CameraView | undefined {
+  if (id === undefined || !Object.hasOwn(bookmarks, id)) return undefined;
+  return bookmarks[id as BookmarkId];
 }

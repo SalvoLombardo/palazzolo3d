@@ -47,8 +47,14 @@ export async function simulateMissingWebGL2(page: Page): Promise<void> {
 
 export const viewerCanvas = (page: Page): Locator => page.locator('canvas[data-viewer-canvas]');
 
-/** Apre la pagina Esplora e attende il primo frame disegnato. */
-export async function openExplore(page: Page, query = '?test'): Promise<void> {
+/**
+ * Query della scena di prova del motore (M2.4.1): geometria nota, per i test che collaudano
+ * camera, asset compressi, memoria e pannello di debug indipendentemente dai dati del mondo.
+ */
+export const TEST_SCENE = '?test&scene=test';
+
+/** Apre la pagina Esplora (di default sulla scena di prova) e attende il primo frame disegnato. */
+export async function openExplore(page: Page, query = TEST_SCENE): Promise<void> {
   await page.goto(`/it/esplora/${query}`);
   await expect(viewerCanvas(page)).toHaveAttribute('data-ready', '');
 }

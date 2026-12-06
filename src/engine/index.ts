@@ -25,7 +25,7 @@ export { loadDebugPanel } from './debug/loadDebugPanel.ts';
 export type { DebugPanel } from './debug/DebugPanel.ts';
 export type { Viewport } from './rendering/viewport.ts';
 export type { CameraSetup, CameraView, OrbitConstraints, Vec3Tuple } from './camera/cameraView.ts';
-export type { GoToOptions } from './camera/CameraControlsSubsystem.ts';
+export { GROUND_CLEARANCE_M, type GoToOptions } from './camera/CameraControlsSubsystem.ts';
 export type { CameraAction } from './input/actions.ts';
 export { cameraActionForKey, type KeyInput } from './input/keyboard.ts';
 export {
@@ -34,6 +34,9 @@ export {
   testScene,
   type TestSceneOptions,
 } from './world/testScene.ts';
+export { environment, SKY_COLOR } from './world/environment.ts';
+export type { GroundHeight, SurfaceGeometry } from './world/groundHeight.ts';
+export { terrainLayer, type TerrainLayerOptions, type TerrainTile } from './world/terrainLayer.ts';
 export {
   azimuthToDirection,
   azimuthToYaw,

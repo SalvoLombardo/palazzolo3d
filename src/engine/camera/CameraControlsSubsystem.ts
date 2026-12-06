@@ -17,6 +17,11 @@ export interface CameraControlsOptions {
    * la preferenza anche se l'utente la cambia con la pagina aperta.
    */
   readonly smoothMotion: () => boolean;
+  /**
+   * Quota del suolo sotto (x, z), o `undefined` dove non c'è terreno (M2.4.2). Senza, la
+   * camera è limitata solo dall'angolo polare, che la tiene sopra il piano del bersaglio.
+   */
+  readonly groundHeight?: (x: number, z: number) => number | undefined;
   /** Chiede un nuovo frame al render loop. */
   readonly invalidate: () => void;
 }
@@ -46,6 +51,12 @@ const ORBIT_STEP_RAD = MathUtils.degToRad(8);
 const PAN_STEP_PX = 40;
 /** Ogni passo di zoom cambia la distanza del 20%: avvicinarsi resta proporzionale. */
 const ZOOM_STEP_SCALE = 1.2;
+
+/**
+ * Altezza minima della camera sopra il suolo, in metri: poco più degli occhi di una persona.
+ * Il near plane (0,5 m) resta così sempre ben sopra il terreno e non lo taglia.
+ */
+export const GROUND_CLEARANCE_M = 2;
 
 /**
  * Navigazione in orbita attorno al luogo (ADR-0007): un dito o il tasto sinistro ruotano,
@@ -110,7 +121,9 @@ export class CameraControlsSubsystem implements Subsystem {
     if (controls === undefined) return false;
     if (this.transition !== undefined) return this.advanceTransition(dtSeconds);
     // Inerzia: `update` restituisce true finché la camera si sta ancora muovendo.
-    return controls.update();
+    const moving = controls.update();
+    this.keepAboveGround();
+    return moving;
   }
 
   /** Porta la camera su un'inquadratura, con una transizione se consentita. */
@@ -196,7 +209,28 @@ export class CameraControlsSubsystem implements Subsystem {
     this.options.camera.position.set(...view.position);
     controls.target.set(...view.target);
     controls.update();
+    this.keepAboveGround();
     this.options.invalidate();
+  }
+
+  /**
+   * Se la camera è scesa sotto `GROUND_CLEARANCE_M` dal suolo (zoom o rotazione vicino a un
+   * pendio), la si alza in verticale e la si rivolge di nuovo al bersaglio. Il bersaglio non
+   * cambia: al prossimo `update()` `OrbitControls` ricalcola distanza e angolo dalla nuova
+   * posizione, quindi l'utente continua a girare attorno allo stesso punto, solo un po' più
+   * dall'alto. Si corregge dopo `controls.update()` e prima del disegno: il frame con la
+   * camera dentro il terreno non arriva mai sullo schermo.
+   */
+  private keepAboveGround(): void {
+    const { camera, groundHeight } = this.options;
+    const controls = this.controls;
+    if (groundHeight === undefined || controls === undefined) return;
+    const ground = groundHeight(camera.position.x, camera.position.z);
+    if (ground === undefined) return;
+    const minimum = ground + GROUND_CLEARANCE_M;
+    if (camera.position.y >= minimum) return;
+    camera.position.y = minimum;
+    camera.lookAt(controls.target);
   }
 
   private readonly handleChange = (): void => {
