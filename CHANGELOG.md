@@ -19,12 +19,18 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
   - percorsi dei file solo relativi (niente URL esterni);
   - `validate` controlla impronte, origine e file orfani.
 - Terreno di Palazzolo nella pagina Esplora (M2.4.1):
-  - sottosistemi del motore `environment` (cielo e luci, prima nella scena di prova) e `terrainLayer` (un GLB per zona dall'`AssetManager`);
+  - sottosistemi del motore `environment` (cielo e luci, prima nella scena di prova) e layer del terreno (un GLB per zona dall'`AssetManager`);
   - il viewer importa il manifest del mondo, convalidato in build dalla pagina, e carica i GLB con l'impronta come chiave di cache;
   - inquadrature "Vista d'insieme" dall'alto e "Verso il nord" su Piazza San Paolo;
   - la scena di prova resta con `?scene=test` per gli e2e del motore;
   - la camera resta almeno 2 m sopra il suolo (M2.4.2): quota del suolo nel motore (`GroundHeight`, griglia uniforme sui triangoli della superficie, alimentata dal layer del terreno);
   - testi della pagina e versione testuale descrivono il terreno.
+- Streaming delle zone (M2.5, ADR-0012):
+  - `ZoneStreamer` decide quali zone servono in base alla distanza della camera dalla loro scatola, con raggio di caricamento (1100 m) e di scaricamento (1300 m) e isteresi;
+  - il sottosistema `zoneManager` carica e scarica le zone mentre la camera si muove e annulla all'arrivo i caricamenti non più necessari;
+  - il layer del terreno diventa `placeTerrain`, sincrono;
+  - la sonda dei test espone le zone in scena e un `goTo`;
+  - e2e di streaming, annullamento e memoria (dieci andate e ritorno).
 - Budget del mondo in `npm run check:budgets`: peso reale dei file di ogni zona (≤ 3 MiB) e totale (≤ 20 MiB), letti dal manifest in `dist/`.
 - Dipendenze della pipeline: `scipy` 1.18.1 (BSD-3-Clause), `rasterio` 1.5.2 (BSD-3-Clause, con GDAL), `numpy` 2.5.5 (BSD-3-Clause), `pyproj` 3.8.0 (MIT), `jsonschema` 4.26.0 (MIT), `certifi` (MPL-2.0) e, per test e tipi, `hypothesis` 6.170.28 (MPL-2.0), `types-jsonschema` e `scipy-stubs` (BSD-3-Clause).
 
