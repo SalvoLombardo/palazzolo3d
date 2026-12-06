@@ -168,7 +168,16 @@ Consiglio pratico: installare **QGIS** per ispezionare visivamente i file interm
 ## Edifici: dettagli
 
 - Fonte: elementi OSM `building=*` (way e relation multipoligono), con cortili interni.
-- Altezza (in ordine di priorità): `height` → `building:levels × 3,3 m` (+ `roof:levels`) → default per tipo di edificio (es. `church` 15 m, residenziale 2 piani). La **fonte** dell'altezza usata viene registrata per ogni edificio.
+- Altezza (in ordine di priorità, `buildings.py`, M3.2.2): `height` (accetta `12`, `12.5`, `12,5`, `12 m`; al massimo 80 m) → `building:levels × 3,3 m` (+ `roof:levels`; al massimo 25 piani) → default per tipo di edificio (`church` 15 m, `cathedral`/`basilica` 20 m, `chapel` 8 m, `ruins`/`roof` 4 m, `garage`/`hut`/`kiosk`/`greenhouse` 3 m, `shed` 2,5 m; tutti gli altri 2 piani, 6,6 m). Un valore illeggibile o fuori dai limiti passa alla regola successiva. La **fonte** dell'altezza usata (`height`, `building:levels`, `default:<tipo>`, `default`) viene registrata per ogni edificio, nel GeoJSON ODbL (`height_m`, `height_source`).
+  - **Limite dei dati**: nello snapshot del 2026-12-01 solo 1 edificio su 1368 ha i piani e nessuno ha `height`. 1341 usano il default di 2 piani, 26 quello del loro tipo (13 ruderi, 10 chiese, 3 tettoie). Le altezze sono quindi stime: i luoghi principali avranno modelli propri (M5), e altezze migliori potranno venire dallo studio o da un rilievo, registrandone la fonte.
+- Impronte valide (`buildings.py`, M3.2.1), in metri UTM 33N:
+  1. nodi ripetuti tolti;
+  2. poligoni invalidi riparati con `make_valid` di GEOS (metodo `structure`: un "papillon" diventa due triangoli, un cortile resta un buco);
+  3. semplificazione a 10 cm che conserva la topologia;
+  4. parti e cortili sotto i 2 m² scartati;
+  5. bordo esterno antiorario, cortili orari.
+
+  Il risultato si verifica valido; gli edifici riparati e quelli scartati vengono elencati dal comando. Snapshot del 2026-12-01: 1368 impronte tutte valide, nessuna riparata o scartata; i 3 multipoligoni hanno un solo bordo esterno e diventano poligoni con cortile.
 - Base: quota **minima** del terreno sotto l'impronta; le pareti scendono di 1–2 m sotto il terreno (fondazione invisibile) così sui pendii nessun edificio resta sospeso.
 - Gli edifici che saranno sostituiti da monumenti (es. le chiese dei luoghi) vengono **esclusi** in base al loro `osm_id` elencato nei contenuti, per non sovrapporre volume OSM e modello.
 - Tetti: piani nel prototipo M3; a falde semplici per impronte quasi rettangolari in M5.
@@ -212,6 +221,8 @@ Registro unico (fonte di verità), da cui verrà generata la pagina dei crediti 
 | numpy | BSD-3-Clause | Nessuna (strumento della pipeline, non distribuito) | Calcoli sulle griglie di quote | In uso (M2.3.1) |
 | scipy (con Qhull incluso) | BSD-3-Clause (Qhull: licenza Qhull, permissiva) | Nessuna (strumento della pipeline, non distribuito) | Triangolazione di Delaunay per la TIN del terreno | In uso (M2.3.2) |
 | scipy-stubs (solo sviluppo, con optype) | BSD-3-Clause | Nessuna (solo controllo dei tipi) | Tipi di scipy per mypy | In uso (M2.3.2) |
+| shapely (con GEOS incluso nel wheel) | BSD-3-Clause (GEOS: LGPL-2.1, collegata dinamicamente) | Nessuna (strumento della pipeline, non distribuito) | Validità e riparazione delle impronte degli edifici, semplificazione, aree | In uso (M3.2.1) |
+| types-shapely (solo sviluppo) | Apache-2.0 | Nessuna (solo controllo dei tipi) | Tipi di shapely per mypy | In uso (M3.2.1) |
 | jsonschema | MIT | Nessuna nel sito (strumento della pipeline, non distribuito) | Validazione di `content/world.json` con lo schema esportato da Zod | In uso (M2.2.1) |
 
 **ODbL e share-alike.** Le nostre geometrie degli edifici sono costruite direttamente da dati OSM: potrebbero essere considerate un *Derivative Database*. Per essere conformi in ogni interpretazione:

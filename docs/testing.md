@@ -136,6 +136,18 @@ Verifica una tantum del job `security` (M0.4.3, 2026-12-04): in un progetto di p
   - lettura: nodi, vie, multipoligoni con ruoli;
   - snapshot incoerenti rifiutati: nodi mancanti, coordinate fuori intervallo, id ripetuti, tag o membri non validi;
   - lock sul contenuto normalizzato; nuovi tentativi solo per errori passeggeri (`test_fetch.py`).
+- **Edifici: impronte e altezze** (M3.2, `test_buildings.py`, impronte costruite in metri):
+  - impronta valida conservata e orientata;
+  - "papillon" auto-intersecante → due triangoli validi;
+  - nodi ripetuti e allineati tolti;
+  - cortile conservato come buco orario;
+  - punta di 5 cm semplificata;
+  - cortili e frammenti sotto i 2 m² scartati;
+  - impronte troppo piccole o degeneri → nessun edificio;
+  - andata e ritorno WGS84 ↔ UTM senza deriva;
+  - tabella delle altezze: priorità `height` → piani → tipo → default, formati dei numeri, valori assurdi che passano alla regola successiva, fonte registrata.
+
+  In `test_osm_export.py`: altezza e fonte nelle feature, papillon riparato e segnalato, **ogni edificio versionato valido (shapely) e con altezza e fonte**.
 - **GeoJSON ODbL** (M3.1.2, `test_osm_export.py`):
   - ogni edificio e strada della fixture diventa una feature con il suo `osm_id`, tag compresi;
   - anelli con la regola della mano destra e cortile dentro il bordo esterno;
