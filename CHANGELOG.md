@@ -11,6 +11,12 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 - Snapshot OpenStreetMap riproducibile (M3.1.1): `palazzolo-pipeline fetch` interroga Overpass con data fissa (`[osm]` in `config/palazzolo.toml`) per edifici e strade dell'area di interesse; la risposta, normalizzata (solo gli elementi, ordinati), è fissata con sha256 nel lock; nuovi tentativi con attese crescenti per gli errori passeggeri del servizio.
 - GeoJSON derivati da OSM sotto ODbL (M3.1.2): `palazzolo-pipeline extract-osm` scrive in `pipeline/output/odbl/` edifici (poligoni e multipoligoni con cortili) e strade con `osm_id` e tag, coordinate al centimetro, una feature per riga, più l'avviso di licenza ODbL con l'attribuzione.
 - Impronte e altezze degli edifici (M3.2, `buildings.py`): poligoni OSM riparati e semplificati in metri (`make_valid` di GEOS, tolleranza 10 cm, parti sotto i 2 m² scartate) e altezze da `height`, piani × 3,3 m o tipo di edificio, con la fonte registrata; il GeoJSON ODbL pubblica le impronte ripulite con `height_m` e `height_source`.
+- Edifici estrusi sul terreno (M3.3, [ADR-0013](docs/adr/0013-estrusione-degli-edifici.md)):
+  - solidi LoD1 chiusi dalle impronte del GeoJSON ODbL (`extrusion.py`), con base 1,5 m sotto il punto più basso del suolo e tetto almeno 2,5 m sopra il più alto;
+  - `palazzolo-pipeline build` scrive per ogni zona `public/world/buildings/<zona>.glb` (`building_layer.py`): una mesh e un materiale per zona, con l'indice dell'edificio come attributo per vertice `_BUILDING_ID` e gli id OSM nelle `extras` (`buildingIds`);
+  - layer `buildings` facoltativo nel manifest del mondo (Zod, JSON Schema esportato, pipeline); la scatola della zona contiene anche gli edifici; la fonte OSM (ODbL) tra le `sources`;
+  - lo scrittore dei GLB accetta attributi per vertice dell'applicazione ed elenchi di stringhe nelle `extras`; i GLB del terreno restano identici byte per byte;
+  - lo script dei budget somma tutti i layer di una zona.
 - Dipendenze della pipeline: `shapely` 2.2.0 (BSD-3-Clause, GEOS LGPL-2.1) e, per i tipi, `types-shapely` (Apache-2.0).
 
 ## [0.3.0] - 2026-12-06

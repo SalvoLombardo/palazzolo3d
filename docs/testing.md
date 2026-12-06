@@ -147,6 +147,17 @@ Verifica una tantum del job `security` (M0.4.3, 2026-12-04): in un progetto di p
   - andata e ritorno WGS84 ↔ UTM senza deriva;
   - tabella delle altezze: priorità `height` → piani → tipo → default, formati dei numeri, valori assurdi che passano alla regola successiva, fonte registrata.
 
+- **Edifici: estrusione e layer** (M3.3, `test_extrusion.py`, `test_building_layer.py`):
+  - suolo campionato su un piano inclinato noto (bilineare esatto) e nodi del raster dentro l'impronta;
+  - base sotto il suolo in ogni vertice, avvallamento interno che abbassa la base, regola dei 2,5 m a monte;
+  - per quadrato, L, cortile e due parti: solido chiuso con ogni spigolo percorso una volta per verso; volume = area × altezza delle pareti (positivo = normali verso l'esterno); normali unitarie, coerenti con il verso dei triangoli e uscenti dalle pareti;
+  - indice dell'edificio su ogni vertice e indici spostati nell'unione;
+  - GeoJSON letto in metri e nell'ordine del file, altezze mancanti o assurde rifiutate;
+  - assegnazione alle zone per baricentro, con il lato comune a una zona sola;
+  - GLB della zona riletto con il lettore indipendente di `test_gltf.py`: una mesh, `_BUILDING_ID` coerente con le posizioni, `buildingIds` nelle `extras`.
+
+  In `test_gltf.py`: attributi per vertice dell'applicazione ed `extras` con elenchi; nomi senza `_` o con il numero di valori sbagliato rifiutati. In `test_cli.py`: `build` scrive anche `buildings/*.glb` e la fonte OSM, ed esige `extract-osm` prima. In Vitest (`scenes.test.ts`): il `GLTFLoader` del motore legge i GLB degli edifici versionati, con `_building_id` su ogni vertice e indici validi in `userData.buildingIds`; la scatola del manifest contiene terreno ed edifici.
+
   In `test_osm_export.py`: altezza e fonte nelle feature, papillon riparato e segnalato, **ogni edificio versionato valido (shapely) e con altezza e fonte**.
 - **GeoJSON ODbL** (M3.1.2, `test_osm_export.py`):
   - ogni edificio e strada della fixture diventa una feature con il suo `osm_id`, tag compresi;

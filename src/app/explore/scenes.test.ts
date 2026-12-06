@@ -4,6 +4,7 @@ import { Box3, Mesh, Vector3, type Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { describe, expect, it } from 'vitest';
 
+import { WorldSchema } from '../../content/schema/world.ts';
 import { parseWorldManifest, type ManifestZone } from '../../content/schema/worldManifest.ts';
 import { distanceToBox, type CameraSetup } from '../../engine';
 import {
@@ -27,14 +28,30 @@ function zone(id: string): ManifestZone {
 const centre = (z: ManifestZone): Vector3 =>
   new Vector3(...z.bounds.min).add(new Vector3(...z.bounds.max)).multiplyScalar(0.5);
 
+/**
+ * Centro in pianta (x, z di scena, ADR-0003) del rettangolo della zona in content/world.json.
+ * Per "dove sta la piazza" vale questo, non la scatola del manifest: quella contiene anche gli
+ * edifici che sporgono oltre il bordo, e si allarga di qualche decina di metri.
+ */
+function plannedCentre(id: string): { x: number; z: number } {
+  const world = WorldSchema.parse(readJson('../../../content/world.json'));
+  const found = world.zones.find((candidate) => candidate.id === id);
+  if (found === undefined) throw new Error(`No zone ${id} in world.json`);
+  const { bounds } = found;
+  return {
+    x: (bounds.minEasting + bounds.maxEasting) / 2 - world.origin.easting,
+    z: -((bounds.minNorthing + bounds.maxNorthing) / 2 - world.origin.northing),
+  };
+}
+
 /** Legge un GLB versionato con lo stesso loader del motore (senza i decoder: non servono). */
-async function loadTerrain(z: ManifestZone): Promise<Object3D> {
-  const bytes = readFileSync(
-    new URL(`../../../public/world/${z.layers.terrain.file}`, import.meta.url),
-  );
+async function loadGlb(file: string): Promise<Object3D> {
+  const bytes = readFileSync(new URL(`../../../public/world/${file}`, import.meta.url));
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
   return (await new GLTFLoader().parseAsync(buffer, '')).scene;
 }
+
+const loadTerrain = (z: ManifestZone): Promise<Object3D> => loadGlb(z.layers.terrain.file);
 
 function onlyMesh(root: Object3D): Mesh {
   const meshes: Mesh[] = [];
@@ -94,11 +111,38 @@ describe('the real world (manifest and GLB files)', () => {
       expect(extras.surfaceTriangles).toBeGreaterThan(0);
       expect(extras.surfaceTriangles).toBeLessThan(z.layers.terrain.triangles);
 
-      // La scatola del manifest contiene la mesh (arrotondata al centimetro verso l'esterno).
+      // La scatola del manifest contiene terreno ed edifici (arrotondata al centimetro verso
+      // l'esterno), e non di più.
       const box = new Box3().setFromObject(mesh);
+      if (z.layers.buildings !== undefined) {
+        box.union(new Box3().setFromObject(await loadGlb(z.layers.buildings.file)));
+      }
       const declared = new Box3(new Vector3(...z.bounds.min), new Vector3(...z.bounds.max));
       expect(declared.containsBox(box)).toBe(true);
       expect(box.min.distanceTo(declared.min)).toBeLessThan(0.02);
+      expect(box.max.distanceTo(declared.max)).toBeLessThan(0.02);
+    },
+  );
+
+  it.each(manifest.zones.map((z) => [z.id, z] as const))(
+    'loads the buildings of %s with the building index on every vertex (M3.3.2)',
+    async (_id, z) => {
+      const layer = z.layers.buildings;
+      if (layer === undefined) throw new Error(`No buildings in ${z.id}`);
+      const mesh = onlyMesh(await loadGlb(layer.file));
+      const { geometry } = mesh;
+      expect(geometry.index?.count).toBe(layer.triangles * 3);
+
+      // GLTFLoader porta gli attributi dell'applicazione in minuscolo: `_BUILDING_ID` diventa
+      // `_building_id`. Ogni valore è un indice valido nell'elenco degli id OSM in userData.
+      const ids = geometry.getAttribute('_building_id');
+      expect(ids.count).toBe(geometry.getAttribute('position').count);
+      const { buildingIds } = mesh.userData as { buildingIds: string[] };
+      expect(buildingIds.length).toBeGreaterThan(0);
+      const seen = new Set<number>();
+      for (let index = 0; index < ids.count; index += 1) seen.add(ids.getX(index));
+      expect([...seen].sort((a, b) => a - b)).toEqual(buildingIds.map((_, index) => index));
+      expect(buildingIds.every((id) => /^(way|relation)\/\d+$/.test(id))).toBe(true);
     },
   );
 
@@ -146,10 +190,10 @@ describe('world camera', () => {
 
   it('looks from Piazza del Popolo to Piazza San Paolo in the north bookmark', () => {
     const { position, target } = WORLD_BOOKMARKS.north;
-    const sanPaolo = centre(zone('piazza-san-paolo'));
+    const sanPaolo = plannedCentre('piazza-san-paolo');
     expect(target[0]).toBeCloseTo(sanPaolo.x, -1);
     expect(target[2]).toBeCloseTo(sanPaolo.z, -1);
-    expect(position[2]).toBeGreaterThan(centre(zone('piazza-del-popolo')).z);
+    expect(position[2]).toBeGreaterThan(plannedCentre('piazza-del-popolo').z);
   });
 });
 
