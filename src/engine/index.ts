@@ -40,6 +40,8 @@ export {
   zoneManager,
   type WorldZone,
   type ZoneEvent,
+  type ZoneLayerKind,
+  type ZoneLayerSource,
   type ZoneManagerOptions,
 } from './world/ZoneManager.ts';
 export {
