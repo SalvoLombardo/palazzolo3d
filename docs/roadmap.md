@@ -143,9 +143,9 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 
 | # | Sottotappa | Completamento verificabile | Test |
 |---|---|---|---|
-| **M3.1** | **Dati OSM** | | |
-| M3.1.1 | Query Overpass con data fissa; snapshot grezzo con checksum | Dati riproducibili | pytest: parsing di una fixture OSM |
-| M3.1.2 | Export GeoJSON derivati sotto ODbL in `pipeline/output/odbl/` | File presenti con licenza e attribuzione | Test: ogni feature ha `osm_id` |
+| **M3.1** ✅ | **Dati OSM** | | |
+| M3.1.1 ✅ | Query Overpass con data fissa; snapshot grezzo con checksum | Dati riproducibili | pytest: parsing di una fixture OSM |
+| M3.1.2 ✅ | Export GeoJSON derivati sotto ODbL in `pipeline/output/odbl/` | File presenti con licenza e attribuzione | Test: ogni feature ha `osm_id` |
 | **M3.2** | **Pulizia e altezze** | | |
 | M3.2.1 | Validità poligoni, multipoligoni con cortili, semplificazione | Nessuna geometria invalida | pytest: fixture con buchi, auto-intersezioni, nodi duplicati |
 | M3.2.2 | Altezze: `height` → `building:levels` × 3,3 m → default per tipo; fonte registrata | Ogni edificio ha altezza e fonte | pytest: tabella di casi |

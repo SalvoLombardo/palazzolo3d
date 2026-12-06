@@ -17,6 +17,7 @@ uv run palazzolo-pipeline --help
 uv run palazzolo-pipeline fetch           # scarica le fonti in data/raw/ e verifica i checksum del lock
 uv run palazzolo-pipeline fetch --update-lock  # accetta una fonte cambiata (da fare in una PR)
 uv run palazzolo-pipeline prepare [--zone ID]  # raster di lavoro per zona in data/work/terrain/
+uv run palazzolo-pipeline extract-osm     # GeoJSON di edifici e strade (ODbL) in output/odbl/
 uv run palazzolo-pipeline build [--zone ID]  # GLB del terreno + manifest in public/world/
 uv run palazzolo-pipeline validate        # manifest contro lo schema e impronte dei file
 
@@ -42,8 +43,11 @@ pipeline/
 │   │   └── build.py           # raster → mesh → GLB della zona
 │   ├── gltf.py                # scrittura GLB deterministica (ADR-0011)
 │   ├── manifest.py            # manifest del mondo: schema, regole, file
+│   ├── osm_export.py          # snapshot OSM → GeoJSON sotto ODbL (M3.1.2)
 │   └── sources/
-│       ├── fetch.py           # download con sha256 fissati in data/manifest.lock.json
+│       ├── fetch.py           # download con sha256 fissati in data/manifest.lock.json, nuovi tentativi
+│       ├── overpass.py        # query Overpass a data fissa, snapshot normalizzato (M3.1.1)
 │       └── coverage.py        # le fonti coprono l'area di interesse?
+├── output/odbl/               # GeoJSON derivati da OSM, versionati, licenza ODbL (LICENSE)
 └── tests/
 ```

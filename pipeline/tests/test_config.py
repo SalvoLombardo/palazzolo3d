@@ -81,3 +81,42 @@ def test_malformed_toml_is_reported(tmp_path: Path) -> None:
     path.write_text('crs = "EPSG:32633\n', encoding="utf-8")
     with pytest.raises(ConfigError, match="Invalid TOML"):
         load_config(path)
+
+
+def _osm(**override: object) -> dict[str, object]:
+    return {
+        "id": "osm-test",
+        "endpoint": "https://overpass.example/api/interpreter",
+        "date": "2026-12-01T00:00:00Z",
+        "license": "ODbL 1.0",
+        "attribution": "© OpenStreetMap contributors",
+    } | override
+
+
+def test_the_osm_source_is_read() -> None:
+    config = parse_config({"crs": "EPSG:32633", "osm": _osm()})
+    assert config.osm is not None
+    assert config.osm.date == "2026-12-01T00:00:00Z"
+    assert config.osm.filename == "osm-test.json"
+    assert parse_config({"crs": "EPSG:32633"}).osm is None
+
+
+@pytest.mark.parametrize(
+    ("osm", "message"),
+    [
+        ("not a table", "osm must be a table"),
+        (_osm(id="Not A Slug"), "kebab-case"),
+        (_osm(endpoint="http://overpass.example/api"), "https://"),
+        (_osm(endpoint="https://overpass.example/api?data=x"), "without a query"),
+        (_osm(date="2026-12-01"), "osm.date"),
+        (_osm(license=""), "osm.license"),
+    ],
+)
+def test_invalid_osm_sources_are_rejected(osm: object, message: str) -> None:
+    with pytest.raises(ConfigError, match=message):
+        parse_config({"crs": "EPSG:32633", "osm": osm})
+
+
+def test_the_osm_id_cannot_repeat_a_source_id() -> None:
+    with pytest.raises(ConfigError, match="Duplicate source id"):
+        parse_config({"crs": "EPSG:32633", "sources": [SOURCE], "osm": _osm(id=SOURCE["id"])})

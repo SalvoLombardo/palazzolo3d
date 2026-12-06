@@ -1,6 +1,12 @@
 {
   "description": "Exact versions of the downloaded sources (docs/data-pipeline.md). Written by `palazzolo-pipeline fetch`; change only with --update-lock.",
   "sources": {
+    "osm-palazzolo": {
+      "url": "https://overpass-api.de/api/interpreter?data=%5Bout%3Ajson%5D%5Btimeout%3A90%5D%5Bdate%3A%222026-12-01T00%3A00%3A00Z%22%5D%3B%0A%28%0A%20%20way%5B%22building%22%5D%2837.05599%2C14.89234%2C37.06990%2C14.91104%29%3B%0A%20%20relation%5B%22building%22%5D%5B%22type%22%3D%22multipolygon%22%5D%2837.05599%2C14.89234%2C37.06990%2C14.91104%29%3B%0A%20%20way%5B%22highway%22%5D%2837.05599%2C14.89234%2C37.06990%2C14.91104%29%3B%0A%29%3B%0A%28._%3B%3E%3B%29%3B%0Aout%20body%3B%0A",
+      "sha256": "5cead8528f8f858021312962b0117fe50d7154f9ce0ea92e1ed0fd55002ac64f",
+      "size": 1447357,
+      "retrieved": "2026-12-06"
+    },
     "tinitaly-w41010": {
       "url": "https://tinitaly.pi.ingv.it/data_1.1/w41010_s10/w41010_s10.zip",
       "sha256": "2f805468705933b393b3da19c5ad434bfff5bcc36b846fd4407df8636934037f",

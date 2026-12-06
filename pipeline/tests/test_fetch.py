@@ -3,19 +3,23 @@
 from __future__ import annotations
 
 import hashlib
+import urllib.error
 from collections.abc import Iterator
 from datetime import date
+from email.message import Message
 from pathlib import Path
 
 import pytest
 
 from palazzolo_pipeline.config import SourceConfig
 from palazzolo_pipeline.sources.fetch import (
+    Downloader,
     FetchError,
     LockEntry,
     fetch_source,
     file_sha256,
     read_lock,
+    with_retries,
     write_lock,
 )
 
@@ -126,3 +130,53 @@ def test_the_lock_round_trips_with_sorted_keys(tmp_path: Path) -> None:
     assert read_lock(path) == entries
     assert path.read_text().index('"a"') < path.read_text().index('"b"')
     assert read_lock(tmp_path / "missing.json") == {}
+
+
+def _http_error(code: int) -> urllib.error.HTTPError:
+    return urllib.error.HTTPError("https://x.example", code, "error", Message(), None)
+
+
+def test_transient_errors_are_retried_with_growing_waits() -> None:
+    calls: list[str] = []
+    waits: list[float] = []
+
+    def flaky(url: str) -> Iterator[bytes]:
+        calls.append(url)
+        if len(calls) < 3:
+            raise _http_error(502 if len(calls) == 1 else 429)
+        yield b"a"
+        yield b"b"
+
+    download = with_retries(flaky, sleep=waits.append)
+    assert b"".join(download("https://x.example/q")) == b"ab"
+    assert len(calls) == 3
+    assert waits == [10.0, 20.0]
+
+
+def test_retries_give_up_after_the_last_attempt_and_on_permanent_errors() -> None:
+    def always(code: int) -> Downloader:
+        def download(url: str) -> Iterator[bytes]:
+            # Un iteratore che fallisce al primo `next`, come `http_download` con un errore HTTP.
+            def chunks() -> Iterator[bytes]:
+                raise _http_error(code)
+
+            return chunks()
+
+        return download
+
+    waits: list[float] = []
+    with pytest.raises(urllib.error.HTTPError, match="error"):
+        list(with_retries(always(503), attempts=3, sleep=waits.append)("https://x.example"))
+    assert len(waits) == 2
+    # Un 404 non è passeggero: nessun nuovo tentativo.
+    waits.clear()
+    with pytest.raises(urllib.error.HTTPError):
+        list(with_retries(always(404), sleep=waits.append)("https://x.example"))
+    assert waits == []
+
+
+def test_an_empty_response_is_not_retried() -> None:
+    def empty(url: str) -> Iterator[bytes]:
+        yield from ()
+
+    assert list(with_retries(empty, sleep=lambda _: None)("https://x.example")) == []
