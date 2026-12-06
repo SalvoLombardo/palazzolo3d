@@ -9,6 +9,7 @@ import {
   openExplore,
   snapshot,
   zoneLayers,
+  zoneMonuments,
 } from './support/explore.ts';
 
 /**
@@ -55,8 +56,11 @@ test('loading and releasing a model 10 times brings GPU memory back to its initi
   expect((await snapshot(page)).cachedModels).toBe(initial.cachedModels);
 });
 
-const FAR_GEOMETRIES =
-  zoneLayers('corso-vittorio-emanuele').length + zoneLayers('piazza-san-paolo').length;
+/** Le geometrie delle zone lontane: un GLB per layer e un segnaposto per monumento (M4.3). */
+const FAR_GEOMETRIES = ['corso-vittorio-emanuele', 'piazza-san-paolo'].reduce(
+  (total, zone) => total + zoneLayers(zone).length + zoneMonuments(zone).length,
+  0,
+);
 
 test('moving back and forth between near and far zones 10 times leaks no GPU memory (M2.5.2)', async ({
   page,
@@ -72,7 +76,7 @@ test('moving back and forth between near and far zones 10 times leaks no GPU mem
     await goTo(page, FAR_EAST_VIEW);
     await expect.poll(async () => (await snapshot(page)).loadedZones, label).toHaveLength(1);
     // Lontano: il Corso e Piazza San Paolo scaricati, con tutti i loro layer (un GLB con una
-    // geometria ciascuno: terreno, strade, edifici) liberati dalla GPU.
+    // geometria ciascuno: terreno, strade, edifici) e i segnaposto liberati dalla GPU.
     expect((await snapshot(page)).renderStats?.geometries, label).toBe(
       (baseline?.geometries ?? 0) - FAR_GEOMETRIES,
     );

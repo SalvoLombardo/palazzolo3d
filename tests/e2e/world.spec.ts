@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test';
 
 import { GROUND_CLEARANCE_M } from '../../src/engine/camera/CameraControlsSubsystem.ts';
+import { placeholderGeometry } from '../../src/engine/procedural/placeholder.ts';
 import {
   failOnConsoleErrors,
   goTo,
   openExplore,
+  PLACES,
   RENDER_BUDGET,
   snapshot,
   WORLD_MANIFEST,
@@ -20,6 +22,18 @@ import {
 failOnConsoleErrors();
 
 const allLayers = WORLD_MANIFEST.zones.flatMap((zone) => Object.values(zone.layers));
+/**
+ * I segnaposto dei monumenti (M4.3), generati qui con lo stesso codice del motore: la
+ * fondazione cambia le quote, non il numero dei triangoli.
+ */
+const monumentTriangles = PLACES.flatMap((place) =>
+  place.monument === undefined
+    ? []
+    : [
+        placeholderGeometry(place.monument.placeholder, { foundation: 1 }).getAttribute('position')
+          .count / 3,
+      ],
+);
 
 test('every layer of every zone is downloaded once and drawn (M3.6)', async ({ page }) => {
   const worldRequests: string[] = [];
@@ -36,11 +50,14 @@ test('every layer of every zone is downloaded once and drawn (M3.6)', async ({ p
   );
   const state = await snapshot(page);
   expect(state.cachedModels).toBe(allLayers.length);
-  // Un GLB per layer con una sola mesh e un solo materiale: una draw call ciascuno. I
-  // triangoli sono quelli del manifest (gonne del terreno e fondazioni comprese).
-  expect(state.renderStats?.drawCalls).toBe(allLayers.length);
+  // Un GLB per layer con una sola mesh e un solo materiale: una draw call ciascuno, più una
+  // per segnaposto. I triangoli sono quelli del manifest (gonne del terreno e fondazioni
+  // comprese) più quelli dei segnaposto.
+  expect(monumentTriangles).toHaveLength(2);
+  expect(state.renderStats?.drawCalls).toBe(allLayers.length + monumentTriangles.length);
   expect(state.renderStats?.triangles).toBe(
-    allLayers.reduce((sum, layer) => sum + layer.triangles, 0),
+    allLayers.reduce((sum, layer) => sum + layer.triangles, 0) +
+      monumentTriangles.reduce((sum, count) => sum + count, 0),
   );
 });
 

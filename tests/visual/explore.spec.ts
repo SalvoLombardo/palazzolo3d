@@ -1,4 +1,8 @@
+import { readdirSync, readFileSync } from 'node:fs';
+
 import { expect, test, type Page } from '@playwright/test';
+
+import { parsePlace } from '../../src/content/schema/place.ts';
 
 /**
  * Regressione visiva della scena 3D (docs/testing.md §3).
@@ -83,3 +87,33 @@ test('explore world, north bookmark', async ({ page }) => {
   await hideOverlays(page);
   await expect(canvas).toHaveScreenshot('explore-world-north.png');
 });
+
+/**
+ * Le inquadrature dei luoghi marcate `visualTest` nei contenuti (M4.3): un'immagine per
+ * ciascuna, con il segnaposto del monumento al centro. Il test nasce dai dati: un luogo nuovo
+ * con un'inquadratura `visualTest` ha il suo test senza toccare questo file (serve solo
+ * l'immagine di riferimento, generata in Docker).
+ */
+const PLACES_DIR = new URL('../../content/places/', import.meta.url);
+const placeViews = readdirSync(PLACES_DIR).flatMap((slug) => {
+  const place = parsePlace(
+    JSON.parse(readFileSync(new URL(`${slug}/place.json`, PLACES_DIR), 'utf8')) as unknown,
+  );
+  return place.bookmarks
+    .filter((bookmark) => bookmark.visualTest === true)
+    .map((bookmark) => ({ name: `place-${place.slug}-${bookmark.id}`, bookmark }));
+});
+
+for (const { name, bookmark } of placeViews) {
+  test(`explore world, ${name}`, async ({ page }) => {
+    await page.goto('/it/esplora/?test');
+    const canvas = page.locator('canvas[data-viewer-canvas]');
+    await expect(canvas).toHaveAttribute('data-ready', '');
+
+    // `goTo` della sonda di test sposta la camera e attende il frame disegnato.
+    const { position, target } = bookmark;
+    await page.evaluate((view) => window.__palazzolo3dTest?.goTo(view), { position, target });
+    await hideOverlays(page);
+    await expect(canvas).toHaveScreenshot(`${name}.png`);
+  });
+}
