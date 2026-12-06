@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from shapely.geometry import shape
 
 from palazzolo_pipeline.cli import ODBL_DIR, main
 from palazzolo_pipeline.osm_export import (
@@ -60,10 +61,11 @@ def _relation(*members: tuple[int, str]) -> dict[str, Any]:
 
 def test_every_building_and_road_of_the_fixture_becomes_a_feature_with_its_osm_id() -> None:
     data = parse_osm(FIXTURE.read_bytes())
-    buildings, skipped = building_features(data)
+    buildings, skipped, repaired = building_features(data)
     roads = road_features(data)
 
     assert skipped == []
+    assert repaired == []
     assert [f["properties"]["osm_id"] for f in buildings] == [
         "way/1001",
         "way/1002",
@@ -78,9 +80,27 @@ def test_every_building_and_road_of_the_fixture_becomes_a_feature_with_its_osm_i
     assert len(roads[0]["geometry"]["coordinates"]) == 3
 
 
+def test_buildings_carry_their_height_and_its_source() -> None:
+    buildings, _, _ = building_features(parse_osm(FIXTURE.read_bytes()))
+    heights = [(f["properties"]["height_m"], f["properties"]["height_source"]) for f in buildings]
+    # Casa con 2 piani, chiesa con `height`, palazzo con 3 piani.
+    assert heights == [(6.6, "building:levels"), (18.0, "height"), (9.9, "building:levels")]
+
+
+def test_an_invalid_footprint_is_repaired_and_reported() -> None:
+    # Papillon: i nodi 1, 3, 2, 4 fanno incrociare i lati.
+    snapshot = _snapshot(SQUARE, _way(10, [1, 3, 2, 4, 1], building="yes"))
+    buildings, skipped, repaired = building_features(parse_osm(snapshot))
+
+    assert skipped == []
+    assert repaired == ["way/10"]
+    assert buildings[0]["geometry"]["type"] == "MultiPolygon"
+    assert shape(buildings[0]["geometry"]).is_valid
+
+
 def test_rings_follow_the_right_hand_rule_and_the_courtyard_stays_inside() -> None:
     data = parse_osm(FIXTURE.read_bytes())
-    buildings, _ = building_features(data)
+    buildings, _, _ = building_features(data)
 
     house = buildings[0]["geometry"]
     assert house["type"] == "Polygon"
@@ -88,9 +108,10 @@ def test_rings_follow_the_right_hand_rule_and_the_courtyard_stays_inside() -> No
     assert ring[0] == ring[-1]
     assert _signed_area(ring) > 0  # bordo esterno in senso antiorario
 
+    # Il multipoligono con un solo bordo esterno diventa un poligono con un buco.
     palace = buildings[2]["geometry"]
-    assert palace["type"] == "MultiPolygon"
-    [[outer, courtyard]] = palace["coordinates"]
+    assert palace["type"] == "Polygon"
+    [outer, courtyard] = palace["coordinates"]
     assert _signed_area(outer) > 0
     assert _signed_area(courtyard) < 0  # cortile in senso orario
     assert abs(_signed_area(courtyard)) < abs(_signed_area(outer))
@@ -104,10 +125,10 @@ def test_a_ring_split_into_several_ways_is_joined_even_when_a_way_runs_backwards
         _way(11, [1, 4, 3]),
         _relation((10, "outer"), (11, "outer")),
     )
-    buildings, skipped = building_features(parse_osm(snapshot))
+    buildings, skipped, _ = building_features(parse_osm(snapshot))
 
     assert skipped == []
-    [[outer]] = buildings[0]["geometry"]["coordinates"]
+    [outer] = buildings[0]["geometry"]["coordinates"]
     assert len(outer) == 5
     assert outer[0] == outer[-1]
     assert _signed_area(outer) > 0
@@ -126,7 +147,7 @@ def test_a_ring_split_into_several_ways_is_joined_even_when_a_way_runs_backwards
 def test_broken_buildings_are_skipped_with_the_reason(
     elements: list[dict[str, Any]], reason: str
 ) -> None:
-    buildings, skipped = building_features(parse_osm(_snapshot(SQUARE, *elements)))
+    buildings, skipped, _ = building_features(parse_osm(_snapshot(SQUARE, *elements)))
     assert buildings == []
     [message] = skipped
     assert reason in message
@@ -140,7 +161,7 @@ def test_a_courtyard_outside_every_outer_ring_is_skipped() -> None:
         _way(11, [9, 10, 11, 12, 9]),
         _relation((10, "outer"), (11, "inner")),
     )
-    _, skipped = building_features(parse_osm(snapshot))
+    _, skipped, _ = building_features(parse_osm(snapshot))
     assert "inner ring outside every outer ring" in skipped[0]
 
 
@@ -155,7 +176,7 @@ def test_coordinates_are_rounded_to_about_one_centimetre() -> None:
 
 def test_the_collection_is_valid_json_with_one_feature_per_line() -> None:
     data = parse_osm(FIXTURE.read_bytes())
-    buildings, _ = building_features(data)
+    buildings, _, _ = building_features(data)
     content = feature_collection(buildings, date=DATE, attribution=ATTRIBUTION).decode()
 
     document = json.loads(content)
@@ -173,7 +194,7 @@ def test_two_exports_give_the_same_bytes_and_a_license_notice(tmp_path: Path) ->
     report = export_odbl(data, tmp_path / "a", date=DATE, attribution=ATTRIBUTION)
     export_odbl(data, tmp_path / "b", date=DATE, attribution=ATTRIBUTION)
 
-    assert (report.buildings, report.roads, report.skipped) == (3, 1, ())
+    assert (report.buildings, report.roads, report.skipped, report.repaired) == (3, 1, (), ())
     for name in ("buildings.geojson", "roads.geojson", "LICENSE"):
         assert (tmp_path / "a" / name).read_bytes() == (tmp_path / "b" / name).read_bytes()
     notice = (tmp_path / "a" / "LICENSE").read_text(encoding="utf-8")
@@ -194,7 +215,7 @@ def test_the_command_needs_the_snapshot(tmp_path: Path, capsys: pytest.CaptureFi
 
     (tmp_path / "raw" / "osm-palazzolo.json").write_bytes(FIXTURE.read_bytes())
     assert main(args) == 0
-    assert "3 buildings, 1 roads" in capsys.readouterr().out
+    assert "3 buildings (0 repaired), 1 roads" in capsys.readouterr().out
     assert (tmp_path / "out" / "buildings.geojson").exists()
 
 
@@ -232,6 +253,16 @@ def test_every_versioned_feature_has_an_osm_id(name: str) -> None:
     ids = [feature["properties"]["osm_id"] for feature in document["features"]]
     assert all(isinstance(i, str) and i.split("/")[0] in {"way", "relation"} for i in ids)
     assert len(ids) == len(set(ids))
+
+
+def test_every_versioned_building_is_valid_and_has_a_height_with_its_source() -> None:
+    document = json.loads((ODBL_DIR / "buildings.geojson").read_text(encoding="utf-8"))
+    for feature in document["features"]:
+        osm_id = feature["properties"]["osm_id"]
+        assert shape(feature["geometry"]).is_valid, osm_id
+        assert feature["geometry"]["type"] in {"Polygon", "MultiPolygon"}, osm_id
+        assert feature["properties"]["height_m"] > 0, osm_id
+        assert feature["properties"]["height_source"], osm_id
 
 
 def test_the_versioned_files_carry_the_license_notice() -> None:

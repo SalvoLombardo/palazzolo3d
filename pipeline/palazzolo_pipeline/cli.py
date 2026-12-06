@@ -263,8 +263,8 @@ def _extract_osm(config: PipelineConfig, data_dir: Path, output_dir: Path) -> in
     for reason in report.skipped:
         print(f"warning: skipped {reason}", file=sys.stderr)
     print(
-        f"{config.osm.id}: {report.buildings} buildings, {report.roads} roads "
-        f"→ {output_dir} ({len(report.skipped)} skipped)"
+        f"{config.osm.id}: {report.buildings} buildings ({len(report.repaired)} repaired), "
+        f"{report.roads} roads → {output_dir} ({len(report.skipped)} skipped)"
     )
     return EXIT_OK
 
