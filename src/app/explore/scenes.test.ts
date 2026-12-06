@@ -5,8 +5,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { describe, expect, it } from 'vitest';
 
 import { parseWorldManifest, type ManifestZone } from '../../content/schema/worldManifest.ts';
-import type { CameraSetup } from '../../engine';
-import { exploreScene, terrainTiles, WORLD_BOOKMARKS, WORLD_CAMERA } from './scenes.ts';
+import { distanceToBox, type CameraSetup } from '../../engine';
+import {
+  exploreScene,
+  WORLD_BOOKMARKS,
+  WORLD_CAMERA,
+  WORLD_STREAMING,
+  worldZones,
+} from './scenes.ts';
 
 const readJson = (path: string): unknown =>
   JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
@@ -42,16 +48,28 @@ function onlyMesh(root: Object3D): Mesh {
   return mesh;
 }
 
-describe('terrainTiles', () => {
+describe('worldZones', () => {
   it('points next to the manifest, with the content hash as cache key', () => {
-    const tiles = terrainTiles(manifest, '/');
-    const popolo = zone('piazza-del-popolo').layers.terrain;
-    expect(tiles.map((tile) => tile.id)).toEqual(manifest.zones.map((z) => z.id));
-    expect(tiles[0]?.url).toBe(`/world/${popolo.file}?v=${popolo.sha256.slice(0, 16)}`);
+    const zones = worldZones(manifest, '/');
+    const popolo = zone('piazza-del-popolo');
+    expect(zones.map((z) => z.id)).toEqual(manifest.zones.map((z) => z.id));
+    expect(zones[0]?.terrainUrl).toBe(
+      `/world/${popolo.layers.terrain.file}?v=${popolo.layers.terrain.sha256.slice(0, 16)}`,
+    );
+    expect(zones[0]?.bounds).toEqual(popolo.bounds);
+  });
+
+  it('rejects a box without exactly three coordinates', () => {
+    const [first] = manifest.zones;
+    if (first === undefined) throw new Error('Empty manifest');
+    const broken = { ...first, bounds: { min: [0, 0], max: first.bounds.max } };
+    expect(() => worldZones({ zones: [broken] }, '/')).toThrow('Expected 3 coordinates, got 2');
   });
 
   it('respects the base URL of the site', () => {
-    expect(terrainTiles(manifest, '/preview/')[0]?.url).toMatch(/^\/preview\/world\/terrain\//);
+    expect(worldZones(manifest, '/preview/')[0]?.terrainUrl).toMatch(
+      /^\/preview\/world\/terrain\//,
+    );
   });
 });
 
@@ -133,6 +151,22 @@ describe('world camera', () => {
     expect(target[2]).toBeCloseTo(sanPaolo.z, -1);
     expect(position[2]).toBeGreaterThan(centre(zone('piazza-del-popolo')).z);
   });
+});
+
+describe('zone streaming in the real world', () => {
+  it('has a hysteresis band between the load and unload radius', () => {
+    expect(WORLD_STREAMING.unloadRadius).toBeGreaterThan(WORLD_STREAMING.loadRadius);
+  });
+
+  it.each(Object.entries(WORLD_BOOKMARKS))(
+    'loads every zone from the %s bookmark, so no view starts incomplete',
+    (_name, view) => {
+      const [x, y, z] = view.position;
+      for (const { id, bounds } of manifest.zones) {
+        expect(distanceToBox({ x, y, z }, bounds), id).toBeLessThan(WORLD_STREAMING.loadRadius);
+      }
+    },
+  );
 });
 
 describe('exploreScene', () => {

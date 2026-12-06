@@ -1,6 +1,7 @@
 import { expect, test, type ConsoleMessage, type Locator, type Page } from '@playwright/test';
 
 import type { ExploreTestSnapshot } from '../../../src/app/explore/testProbe.ts';
+import type { CameraView } from '../../../src/engine';
 
 /**
  * Strumenti comuni ai test della pagina Esplora. File di supporto, non di test: Playwright
@@ -64,6 +65,22 @@ export async function snapshot(page: Page): Promise<ExploreTestSnapshot> {
   const result = await page.evaluate(() => window.__palazzolo3dTest?.snapshot());
   if (result === undefined) throw new Error('Test probe not installed (is ?test in the URL?)');
   return result;
+}
+
+/** Le zone del mondo vero, in ordine alfabetico come le riporta la sonda. */
+export const ALL_ZONES = ['corso-vittorio-emanuele', 'piazza-del-popolo', 'piazza-san-paolo'];
+
+/**
+ * Il punto più lontano che la navigazione consente: bersaglio al margine est (415 m dal
+ * centro, limite 420), camera altri 1196 m più a est (limite 1200), a 79° dalla verticale.
+ * Da qui il Corso e Piazza San Paolo sono a più di 1300 m (raggio di scaricamento) e
+ * vengono scaricati; Piazza del Popolo, a 1280 m, resta nella fascia d'isteresi.
+ */
+export const FAR_EAST_VIEW: CameraView = { position: [1360, 238, -128], target: [186, 10, -128] };
+
+/** Porta la camera su un'inquadratura qualunque, con i limiti della navigazione. */
+export async function goTo(page: Page, view: CameraView): Promise<void> {
+  await page.evaluate((target) => window.__palazzolo3dTest?.goTo(target), view);
 }
 
 /** Geometria dell'inquadratura: distanza camera–bersaglio, inclinazione, bersaglio. */

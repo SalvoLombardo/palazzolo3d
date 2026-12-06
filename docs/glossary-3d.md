@@ -11,7 +11,7 @@
 - Luce e colore: [Luci](#luci) · [Materiali PBR](#materiali-pbr) · [Ombre e shadow map](#ombre-e-shadow-map) · [Spazio colore e tone mapping](#spazio-colore-e-tone-mapping)
 - Vista: [Camera](#camera) · [Coordinate sferiche](#coordinate-sferiche) · [Interpolazione ed easing](#interpolazione-ed-easing) · [Frustum e frustum culling](#frustum-e-frustum-culling) · [Quota del suolo](#quota-del-suolo) · [Depth buffer e z-fighting](#depth-buffer-e-z-fighting) · [Device pixel ratio](#device-pixel-ratio) · [Raycasting](#raycasting)
 - Asset: [glTF e GLB](#gltf-e-glb) · [Compressione: meshopt e KTX2](#compressione-meshopt-e-ktx2)
-- Prestazioni: [Draw call](#draw-call) · [Instancing](#instancing) · [Merge e BatchedMesh](#merge-e-batchedmesh) · [LOD](#lod) · [Dispose](#dispose) · [Precisione float32](#precisione-float32)
+- Prestazioni: [Draw call](#draw-call) · [Instancing](#instancing) · [Merge e BatchedMesh](#merge-e-batchedmesh) · [LOD](#lod) · [Streaming delle zone](#streaming-delle-zone) · [Dispose](#dispose) · [Precisione float32](#precisione-float32)
 - Dati geografici: [DEM, DTM, DSM](#dem-dtm-dsm) · [TIN](#tin) · [Gonne (skirts)](#gonne-skirts) · [Proiezione UTM](#proiezione-utm)
 
 ---
@@ -155,7 +155,7 @@ Lanciare un raggio (dalla camera attraverso il punto toccato sullo schermo) e tr
 ### glTF e GLB
 
 **glTF 2.0** è lo standard Khronos per trasmettere scene 3D: JSON per la struttura + buffer binari per geometrie/texture. **GLB** è la versione in un unico file binario. È "il JPEG del 3D": Blender lo esporta, Three.js lo carica con `GLTFLoader`. Supporta estensioni (compressione, materiali avanzati).
-**Dove**: `src/engine/assets/gltf.ts` (caricamento, una scena per file, copie con `instantiateModel`), `scripts/build-test-model.ts` (scrittura con glTF Transform), `public/models/test-pillar.glb`, `pipeline/palazzolo_pipeline/gltf.py` (scrittura in Python, byte per byte: intestazione, blocco JSON, blocco BIN; buffer, bufferView e accessor spiegati nel commento iniziale, [ADR-0011](adr/0011-output-della-pipeline.md)), `public/world/terrain/` (terreno delle zone), `src/engine/world/terrainLayer.ts` (caricamento del terreno, M2.4.1).
+**Dove**: `src/engine/assets/gltf.ts` (caricamento, una scena per file, copie con `instantiateModel`), `scripts/build-test-model.ts` (scrittura con glTF Transform), `public/models/test-pillar.glb`, `pipeline/palazzolo_pipeline/gltf.py` (scrittura in Python, byte per byte: intestazione, blocco JSON, blocco BIN; buffer, bufferView e accessor spiegati nel commento iniziale, [ADR-0011](adr/0011-output-della-pipeline.md)), `public/world/terrain/` (terreno delle zone), `src/engine/world/terrainLayer.ts` (terreno di una zona in scena, M2.4.1), `src/engine/world/ZoneManager.ts` (caricamento delle zone, M2.5).
 
 ### Compressione: meshopt e KTX2
 
@@ -184,10 +184,15 @@ Disegnare **molte copie della stessa geometria e materiale** con posizioni diver
 *Level of Detail*: più versioni dello stesso oggetto con dettaglio decrescente, scelte in base alla distanza dalla camera (`THREE.LOD`). Analogia: servire una miniatura invece dell'immagine originale quando è piccola sullo schermo. Va usato dove misurato utile (monumenti complessi), non ovunque.
 **Dove**: monumenti (`-lod0/1/2` in Blender), `src/engine/world/`; anche le zone sono una forma di LOD "a blocchi".
 
+### Streaming delle zone
+
+Tenere in memoria solo le parti del mondo vicine alla camera, caricandole e scaricandole mentre ci si muove: come la paginazione di una query, si tiene solo la "pagina" che serve. La vicinanza si misura fino alla **scatola** della zona (AABB, *axis-aligned bounding box*: il parallelepipedo allineato agli assi che la contiene), con due raggi. Si carica entro il primo e si scarica oltre il secondo, più grande: la fascia fra i due è l'**isteresi**, come in un termostato che accende a 19° e spegne a 21°, e impedisce che chi si muove sul confine provochi un carica/scarica a ogni frame.
+**Dove**: `src/engine/world/zoneStreaming.ts` (distanza dalla scatola, raggi, isteresi), `src/engine/world/ZoneManager.ts` (stati delle zone, annullamento all'arrivo dei caricamenti non più necessari), `src/app/explore/scenes.ts` (raggi del mondo: 1100 e 1300 m), [ADR-0012](adr/0012-streaming-delle-zone.md).
+
 ### Dispose
 
 Le risorse GPU (geometrie, texture, materiali, render target) **non vengono liberate dal garbage collector** di JavaScript: bisogna chiamare `dispose()`. `scene.remove(obj)` toglie l'oggetto dalla scena ma lascia la memoria occupata. Analogia: connessioni a un database o file aperti — il GC non le chiude per te in modo affidabile; serve un `close()` esplicito (o un context manager). Con risorse condivise serve il **reference counting**: si libera solo quando nessuno le usa più.
-**Dove**: `src/engine/core/Subsystem.ts` (contratto), `src/engine/core/SubsystemGroup.ts` (ordine inverso, errori), `src/engine/world/testScene.ts` (libera geometrie e materiali di un sottoalbero, una volta sola ciascuno), `src/app/explore/session.ts` (motore liberato quando si lascia la pagina, anche se sta ancora caricando), `src/engine/assets/AssetManager.ts` (reference counting: l'ultimo `release()` libera il modello), `src/engine/assets/disposeObject.ts` (geometrie, materiali e texture), `src/engine/core/Engine.ts` (cache svuotata prima del renderer), test di memoria `tests/e2e/memory.spec.ts`.
+**Dove**: `src/engine/core/Subsystem.ts` (contratto), `src/engine/core/SubsystemGroup.ts` (ordine inverso, errori), `src/engine/world/testScene.ts` (libera geometrie e materiali di un sottoalbero, una volta sola ciascuno), `src/app/explore/session.ts` (motore liberato quando si lascia la pagina, anche se sta ancora caricando), `src/engine/assets/AssetManager.ts` (reference counting: l'ultimo `release()` libera il modello), `src/engine/assets/disposeObject.ts` (geometrie, materiali e texture), `src/engine/core/Engine.ts` (cache svuotata prima del renderer), `src/engine/world/ZoneManager.ts` (zone scaricate: layer ritirati e handle restituiti; caricamenti arrivati dopo l'uscita o la chiusura restituiti subito), test di memoria `tests/e2e/memory.spec.ts` (anche dieci andate e ritorno fra zone vicine e lontane).
 
 ### Precisione float32
 

@@ -111,10 +111,23 @@ Verifica una tantum del job `security` (M0.4.3, 2026-12-04): in un progetto di p
 
 - **Proiezioni** (M2.1, `pipeline/tests/test_geo.py`): vettori noti condivisi con Vitest (`tests/fixtures/geo-vectors.json`, letti anche da `src/engine/geo/coordinates.test.ts`); test di proprietà con hypothesis (andata/ritorno UTM ↔ scena entro 1 µm su ±20 km, rotazione normalizzata che porta il Nord sull'azimut, simmetria UTM attorno al meridiano centrale); ordine longitudine/latitudine. `test_world.py` verifica che l'origine di `content/world.json` sia il punto OSM registrato, convertito e arrotondato al metro.
 - **Terreno nel motore** (M2.4.1, Vitest):
-  - `src/engine/world/terrainLayer.test.ts`, con un loader finto: le zone vanno in scena solo quando sono tutte arrivate, senza trasformazioni; al `dispose()` tornano alla cache senza distruggere geometrie condivise; i file arrivati dopo la chiusura, o insieme a uno fallito, vengono restituiti;
+  - `src/engine/world/terrainLayer.test.ts`: la copia del modello va in scena senza trasformazioni; la superficie entra nella quota del suolo (gonne escluse, mesh senza indice ignorate) e ne esce al `dispose()`, senza distruggere geometrie condivise;
   - `src/engine/world/groundHeight.test.ts`: interpolazione esatta su un piano inclinato, punti fuori dal terreno, triangoli che coprono molte celle, gonne escluse, superfici sovrapposte e adiacenti, sostituzione e rimozione;
   - `CameraControlsSubsystem.test.ts`: su un pendio finto la camera viene alzata e resta rivolta al bersaglio, anche dopo zoom e rotazioni ripetuti;
   - `src/app/explore/scenes.test.ts`: legge ogni GLB versionato con **GLTFLoader di Three.js** e lo confronta con il manifest (triangoli, `extras`, scatola, normali della superficie verso l'alto). Controlla anche che Piazza San Paolo stia a −Z rispetto a Piazza del Popolo ("Nord → z < 0") e che le inquadrature rispettino i limiti e inquadrino le zone.
+- **Streaming delle zone** (M2.5, Vitest ed e2e):
+  - `src/engine/world/zoneStreaming.test.ts`: distanza dalla scatola; un percorso simulato della camera produce la sequenza attesa di ingressi e uscite; un'oscillazione sul confine di caricamento non produce sfarfallio; la quota della camera conta; raggi senza isteresi rifiutati; nessuna allocazione nei frame tranquilli;
+  - `src/engine/world/ZoneManager.test.ts`, con un loader finto che il test fa arrivare quando vuole:
+    - avvio solo con le zone iniziali in scena;
+    - sequenza di eventi lungo un percorso simulato;
+    - quota del suolo ritirata con la zona;
+    - caricamento annullato all'arrivo e download riusato se la camera torna;
+    - cinque cicli senza perdite;
+    - errore all'avvio (fallisce) e durante il movimento (evento, nuovo tentativo solo al rientro);
+    - chiusura con caricamenti in corso;
+  - `src/app/explore/scenes.test.ts`: da ogni bookmark tutte le zone sono entro il raggio di caricamento;
+  - `tests/e2e/streaming.spec.ts`: dal punto più lontano consentito il Corso e Piazza San Paolo escono di scena e tornano con la vista d'insieme; un GLB trattenuto con `page.route` mentre la camera si riallontana non entra mai in scena e la cache torna a un solo modello;
+  - `tests/e2e/memory.spec.ts`: dieci andate e ritorno fra zone vicine e lontane riportano geometrie e texture della GPU ai valori iniziali (anche su WebKit).
 - **Contratto del mondo** (M2.2.1): `content/world.json` è validato con il JSON Schema esportato da Zod; le regole tra più campi (zone dentro l'area, senza sovrapposizioni, id unici) usano gli stessi casi di Vitest (`tests/fixtures/world-rule-cases.json`). Lato TypeScript: `src/content/schema/world.test.ts` (file reale, schema, regole) e `scripts/lib/schemas.test.ts` (i JSON Schema versionati sono aggiornati).
 - **Download delle fonti** (M2.2.2, `test_fetch.py`, `test_coverage.py`, `test_cli.py`): download finti (nessuna rete) per primo download con scrittura del lock, file già aggiornato, file locale corrotto, fonte cambiata (la pipeline si ferma e non lascia file), `--update-lock`, URL cambiato, download interrotto senza file parziali; copertura dell'area di interesse da parte del riquadro configurato.
 - **Mesh del terreno** (M2.3.2, `test_terrain_mesh.py`): quote da funzioni analitiche campionate sulle griglie vere delle zone. Si verifica con un calcolo baricentrico indipendente da scipy che l'errore in ogni nodo stia sotto la soglia (anche su terreni casuali, con hypothesis) e che ogni nodo sia coperto. I triangoli devono coprire il rettangolo della zona senza buchi né sovrapposizioni (somma delle aree) e guardare in alto. Un piano richiede solo i nodi del bordo e ha la normale esatta. Le gonne devono essere verticali, guardare verso l'esterno e chiudere ogni spigolo di bordo. Piazza del Popolo e Corso Vittorio Emanuele, adiacenti nel mondo reale, devono avere byte per byte gli stessi spigoli e le stesse normali sul lato in comune. Stesso input, stessa mesh.

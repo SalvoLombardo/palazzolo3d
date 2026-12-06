@@ -1,7 +1,14 @@
 import { expect, test } from '@playwright/test';
 
 import type { ModelCycleResult } from '../../src/app/explore/testProbe.ts';
-import { failOnConsoleErrors, openExplore, snapshot } from './support/explore.ts';
+import {
+  ALL_ZONES,
+  FAR_EAST_VIEW,
+  failOnConsoleErrors,
+  goTo,
+  openExplore,
+  snapshot,
+} from './support/explore.ts';
 
 /**
  * Test di memoria (M1.6.3, docs/testing.md): caricare e scaricare un modello deve riportare
@@ -45,4 +52,34 @@ test('loading and releasing a model 10 times brings GPU memory back to its initi
 
   // In cache resta solo il modello della scena.
   expect((await snapshot(page)).cachedModels).toBe(initial.cachedModels);
+});
+
+test('moving back and forth between near and far zones 10 times leaks no GPU memory (M2.5.2)', async ({
+  page,
+}) => {
+  // Il mondo vero: le zone entrano ed escono di scena con lo streaming.
+  await openExplore(page, '?test');
+  const initial = await snapshot(page);
+  const baseline = initial.renderStats;
+  expect(initial.loadedZones).toEqual(ALL_ZONES);
+
+  for (let cycle = 1; cycle <= CYCLES; cycle += 1) {
+    const label = `cycle ${String(cycle)}`;
+    await goTo(page, FAR_EAST_VIEW);
+    await expect.poll(async () => (await snapshot(page)).loadedZones, label).toHaveLength(1);
+    // Lontano: due zone (un GLB con una geometria ciascuna) scaricate e liberate dalla GPU.
+    expect((await snapshot(page)).renderStats?.geometries, label).toBe(
+      (baseline?.geometries ?? 0) - 2,
+    );
+
+    await page.getByRole('button', { name: 'Vista d’insieme' }).click();
+    await expect
+      .poll(async () => (await snapshot(page)).renderStats?.geometries, label)
+      .toBe(baseline?.geometries);
+  }
+
+  const final = await snapshot(page);
+  expect(final.loadedZones).toEqual(ALL_ZONES);
+  expect(final.cachedModels).toBe(initial.cachedModels);
+  expect(final.renderStats?.textures).toBe(baseline?.textures);
 });

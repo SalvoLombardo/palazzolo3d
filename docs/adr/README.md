@@ -25,3 +25,4 @@ Un ADR registra **una** decisione architetturale: il contesto, le opzioni consid
 | [0009](0009-pannello-di-debug.md) | Pannello di debug proprio invece di lil-gui | Accettato |
 | [0010](0010-mesh-del-terreno.md) | Mesh del terreno: TIN propria su Delaunay di scipy, con tutti i nodi di bordo | Accettato |
 | [0011](0011-output-della-pipeline.md) | Output della pipeline: GLB scritti in proprio e manifest del mondo come contratto | Accettato |
+| [0012](0012-streaming-delle-zone.md) | Streaming delle zone: distanza dalla camera alla scatola della zona, con isteresi | Accettato |

@@ -36,7 +36,18 @@ export {
 } from './world/testScene.ts';
 export { environment, SKY_COLOR } from './world/environment.ts';
 export type { GroundHeight, SurfaceGeometry } from './world/groundHeight.ts';
-export { terrainLayer, type TerrainLayerOptions, type TerrainTile } from './world/terrainLayer.ts';
+export {
+  zoneManager,
+  type WorldZone,
+  type ZoneEvent,
+  type ZoneManagerOptions,
+} from './world/ZoneManager.ts';
+export {
+  distanceToBox,
+  type Point3,
+  type StreamingRadii,
+  type ZoneBounds,
+} from './world/zoneStreaming.ts';
 export {
   azimuthToDirection,
   azimuthToYaw,

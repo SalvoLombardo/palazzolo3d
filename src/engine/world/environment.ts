@@ -59,7 +59,7 @@ class EnvironmentSubsystem implements Subsystem {
   }
 }
 
-/** Da passare all'Engine insieme ai layer: `subsystems: [environment(), terrainLayer(…)]`. */
+/** Da passare all'Engine insieme al mondo: `subsystems: [environment(), zoneManager(…)]`. */
 export function environment(): SubsystemFactory {
   return (context) => new EnvironmentSubsystem(context);
 }

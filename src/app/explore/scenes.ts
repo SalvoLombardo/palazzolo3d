@@ -2,12 +2,15 @@ import {
   environment,
   TEST_SCENE_BOOKMARKS,
   TEST_SCENE_CAMERA,
-  terrainLayer,
   testScene,
+  zoneManager,
   type CameraSetup,
   type CameraView,
+  type StreamingRadii,
   type SubsystemFactory,
-  type TerrainTile,
+  type Vec3Tuple,
+  type WorldZone,
+  type ZoneEvent,
 } from '../../engine';
 // Il manifest del mondo, generato dalla pipeline (ADR-0011). Importarlo invece di scaricarlo
 // lo mette nel chunk del viewer (2 KB): niente richiesta in più, e soprattutto nessun JSON da
@@ -45,7 +48,7 @@ export const WORLD_BOOKMARKS = {
 /**
  * Limiti della navigazione sul terreno: da 15 a 1200 m dal bersaglio, mai sotto i 10° sopra
  * l'orizzonte, bersaglio entro 420 m dal centro dell'area delle zone. Che la camera non entri
- * nei pendii lo garantirà il campionamento della quota (M2.4.2).
+ * nei pendii lo garantisce il motore con la quota del suolo (M2.4.2).
  */
 export const WORLD_CAMERA: CameraSetup = {
   view: WORLD_BOOKMARKS.overview,
@@ -57,32 +60,63 @@ export const WORLD_CAMERA: CameraSetup = {
   },
 };
 
-/** La parte del manifest che serve al terreno: la forma completa è `WorldManifestSchema`. */
-export interface TerrainManifest {
+/**
+ * Raggi dello streaming delle zone (ADR-0012), misurati dalla camera alla scatola di ogni
+ * zona. Scelti perché in ogni inquadratura prevista (i bookmark, la navigazione normale)
+ * tutte le zone siano caricate: la più lontana dalla vista d'insieme è a circa 960 m. Si
+ * scarica solo allontanandosi molto, ai margini della navigazione; i 200 m di differenza
+ * sono la fascia d'isteresi.
+ */
+export const WORLD_STREAMING: StreamingRadii = { loadRadius: 1100, unloadRadius: 1300 };
+
+/** La parte del manifest che serve alle zone: la forma completa è `WorldManifestSchema`. */
+export interface ZonesManifest {
   readonly zones: readonly {
     readonly id: string;
+    readonly bounds: { readonly min: readonly number[]; readonly max: readonly number[] };
     readonly layers: { readonly terrain: { readonly file: string; readonly sha256: string } };
   }[];
 }
 
 /**
- * Le zone del manifest come pezzi di terreno per il motore. I file stanno accanto al
- * manifest (`world/`); l'impronta del contenuto entra nell'URL (`?v=…`): quando la pipeline
- * rigenera un GLB l'indirizzo cambia, e nessuna cache può servire la versione vecchia.
+ * Le zone del manifest come zone del motore. I file stanno accanto al manifest (`world/`);
+ * l'impronta del contenuto entra nell'URL (`?v=…`): quando la pipeline rigenera un GLB
+ * l'indirizzo cambia, e nessuna cache può servire la versione vecchia.
  */
-export function terrainTiles(manifest: TerrainManifest, baseUrl: string): TerrainTile[] {
-  return manifest.zones.map((zone) => {
-    const { file, sha256 } = zone.layers.terrain;
-    return { id: zone.id, url: `${baseUrl}world/${file}?v=${sha256.slice(0, 16)}` };
+export function worldZones(manifest: ZonesManifest, baseUrl: string): WorldZone[] {
+  return manifest.zones.map(({ id, bounds, layers }) => {
+    const { file, sha256 } = layers.terrain;
+    return {
+      id,
+      bounds: { min: vec3(bounds.min), max: vec3(bounds.max) },
+      terrainUrl: `${baseUrl}world/${file}?v=${sha256.slice(0, 16)}`,
+    };
   });
 }
 
 /**
- * La scena da mostrare. Il mondo vero è la scena normale; quella di prova (`?scene=test`)
+ * Tre numeri come punto. Dal JSON importato TypeScript vede array di lunghezza qualunque:
+ * invece di forzare il tipo con un cast, lo si verifica (Zod l'ha già fatto in build).
+ */
+function vec3(values: readonly number[]): Vec3Tuple {
+  const [x, y, z] = values;
+  if (values.length !== 3 || x === undefined || y === undefined || z === undefined) {
+    throw new Error(`Expected 3 coordinates, got ${String(values.length)}`);
+  }
+  return [x, y, z];
+}
+
+/**
+ * La scena da mostrare. Il mondo vero è la scena normale, con le zone caricate e scaricate
+ * secondo la posizione della camera (`onZoneEvent` riceve ogni cambiamento); quella di prova (`?scene=test`)
  * resta per gli e2e che collaudano il motore su una geometria nota: limiti della camera,
  * modello compresso con meshopt e KTX2, memoria.
  */
-export function exploreScene(id: SceneId, baseUrl: string): ExploreScene {
+export function exploreScene(
+  id: SceneId,
+  baseUrl: string,
+  onZoneEvent?: (event: ZoneEvent) => void,
+): ExploreScene {
   if (id === 'test') {
     return {
       camera: TEST_SCENE_CAMERA,
@@ -94,6 +128,13 @@ export function exploreScene(id: SceneId, baseUrl: string): ExploreScene {
   return {
     camera: WORLD_CAMERA,
     bookmarks: WORLD_BOOKMARKS,
-    subsystems: [environment(), terrainLayer({ tiles: terrainTiles(worldManifest, baseUrl) })],
+    subsystems: [
+      environment(),
+      zoneManager({
+        zones: worldZones(worldManifest, baseUrl),
+        radii: WORLD_STREAMING,
+        onEvent: onZoneEvent,
+      }),
+    ],
   };
 }

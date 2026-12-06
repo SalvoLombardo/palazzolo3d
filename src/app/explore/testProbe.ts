@@ -11,8 +11,10 @@ import {
  *
  * Gli e2e devono verificare cose che il DOM non mostra (l'aspetto della camera, il
  * viewport misurato dal motore, la memoria GPU). Invece di esporre l'Engine intero su
- * `window`, si espone una fotografia di valori semplici e una sola operazione, il ciclo
- * carica/scarica del test di memoria, che lascia la scena esattamente com'era.
+ * `window`, si espone una fotografia di valori semplici e due operazioni: il ciclo
+ * carica/scarica del test di memoria, che lascia la scena esattamente com'era, e lo
+ * spostamento della camera su un'inquadratura qualunque (con gli stessi limiti dei bookmark),
+ * per portarla dove nessun bookmark arriva (test dello streaming, M2.5).
  */
 export interface ExploreTestSnapshot {
   readonly viewport: Viewport | undefined;
@@ -27,6 +29,8 @@ export interface ExploreTestSnapshot {
   readonly cachedModels: number;
   /** Quota del suolo sotto la camera (M2.4.2), o `undefined` se lì non c'è terreno. */
   readonly groundBelowCamera: number | undefined;
+  /** Zone del mondo in scena (M2.5), in ordine alfabetico. */
+  readonly loadedZones: readonly string[];
 }
 
 export interface ModelCycleResult {
@@ -40,6 +44,8 @@ export interface ExploreTestProbe {
   snapshot(): ExploreTestSnapshot;
   /** Carica un modello, lo disegna, lo toglie e lo restituisce alla cache (M1.6.3). */
   cycleModel(url: string): Promise<ModelCycleResult>;
+  /** Porta la camera su un'inquadratura e attende il frame successivo (`Engine.goTo`). */
+  goTo(view: CameraView): Promise<void>;
 }
 
 declare global {
@@ -49,7 +55,11 @@ declare global {
 }
 
 /** Installa la sonda; restituisce la funzione che la rimuove. */
-export function installTestProbe(engine: Engine, canvas: HTMLCanvasElement): () => void {
+export function installTestProbe(
+  engine: Engine,
+  canvas: HTMLCanvasElement,
+  loadedZones: () => readonly string[],
+): () => void {
   window.__palazzolo3dTest = {
     snapshot: () => ({
       viewport: engine.viewport,
@@ -60,7 +70,13 @@ export function installTestProbe(engine: Engine, canvas: HTMLCanvasElement): () 
       renderStats: engine.renderStats,
       cachedModels: engine.assets.size,
       groundBelowCamera: engine.groundHeightAt(engine.camera.position.x, engine.camera.position.z),
+      loadedZones: [...loadedZones()].sort(),
     }),
+    goTo: async (view) => {
+      engine.goTo(view);
+      // Lo streaming guarda la camera a ogni frame: dopo questo le zone hanno già reagito.
+      await nextFrame(engine);
+    },
     cycleModel: async (url) => {
       const handle = await engine.assets.acquire(url);
       const instance = instantiateModel(handle.asset);
