@@ -1,0 +1,37 @@
+{
+  "crs": "EPSG:32633",
+  "origin": {
+    "easting": 500000,
+    "northing": 4100000,
+    "elevation": 600,
+    "osm": { "element": "node/1", "name": "Piazza di prova", "lon": 15.0, "lat": 37.04 }
+  },
+  "aoi": {
+    "minEasting": 499000,
+    "minNorthing": 4099000,
+    "maxEasting": 501000,
+    "maxNorthing": 4101000
+  },
+  "zones": [
+    {
+      "id": "piazza",
+      "name": "Piazza",
+      "bounds": {
+        "minEasting": 499900,
+        "minNorthing": 4099900,
+        "maxEasting": 500100,
+        "maxNorthing": 4100100
+      }
+    },
+    {
+      "id": "corso",
+      "name": "Corso",
+      "bounds": {
+        "minEasting": 499500,
+        "minNorthing": 4099900,
+        "maxEasting": 499900,
+        "maxNorthing": 4100100
+      }
+    }
+  ]
+}

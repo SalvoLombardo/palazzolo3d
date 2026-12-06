@@ -1,0 +1,8 @@
+{
+  "slug": "corso-principale",
+  "zone": "corso",
+  "order": 2,
+  "location": { "easting": 499700, "northing": 4100000 },
+  "bookmarks": [{ "id": "arrival", "position": [-300, 40, 60], "target": [-300, 5, 0] }],
+  "pois": []
+}

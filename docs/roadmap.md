@@ -168,10 +168,10 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 
 | # | Sottotappa | Completamento verificabile | Test |
 |---|---|---|---|
-| **M4.1** | **Schemi dei contenuti** | | |
-| M4.1.1 | Schemi Zod: `World`, `Place`, `Poi`, `CameraBookmark`, `MonumentRef`, `PlaceholderSpec` | Tipi dedotti usati dal codice | Unit: fixture valide/non valide |
-| M4.1.2 | `schema:export` → JSON Schema; controllo di allineamento in CI | Schemi committati e aggiornati | CI fallisce se gli schemi non sono rigenerati |
-| M4.1.3 | `content:check`: riferimenti, traduzioni, alt delle immagini, niente HTML grezzo | Errori leggibili con file e riga | Unit su fixture con ogni tipo di errore |
+| **M4.1** ✅ | **Schemi dei contenuti** | | |
+| M4.1.1 ✅ | Schemi Zod: `World`, `Place`, `Poi`, `CameraBookmark`, `MonumentRef`, `PlaceholderSpec` | Tipi dedotti usati dal codice | Unit: fixture valide/non valide |
+| M4.1.2 ✅ | `schema:export` → JSON Schema; controllo di allineamento in CI | Schemi committati e aggiornati | CI fallisce se gli schemi non sono rigenerati |
+| M4.1.3 ✅ | `content:check`: riferimenti, traduzioni, alt delle immagini, niente HTML grezzo | Errori leggibili con file e riga | Unit su fixture con ogni tipo di errore |
 | **M4.2** | **Dati dei tre luoghi** | | |
 | M4.2.1 | `place.json` di San Sebastiano, San Paolo, Corso (posizioni da OSM, bookmark) | Validazione verde | `content:check` |
 | **M4.3** | **Segnaposto procedurali** | | |

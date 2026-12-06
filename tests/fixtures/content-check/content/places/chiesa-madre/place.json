@@ -1,0 +1,40 @@
+{
+  "slug": "chiesa-madre",
+  "zone": "piazza",
+  "order": 1,
+  "location": { "easting": 500000, "northing": 4100000 },
+  "osm": "way/123",
+  "monument": {
+    "assetId": "chiesa-madre",
+    "anchor": { "easting": 500010, "northing": 4100020 },
+    "headingDeg": 180,
+    "placeholder": {
+      "kind": "church-baroque",
+      "width": 18,
+      "depth": 40,
+      "facadeHeight": 24,
+      "orders": 2,
+      "bellTower": { "height": 32, "position": "left" }
+    }
+  },
+  "bookmarks": [
+    { "id": "arrival", "position": [0, 20, 60], "target": [10, 8, -20], "visualTest": true },
+    { "id": "facade", "position": [10, 6, 10], "target": [10, 12, -20] }
+  ],
+  "pois": [
+    {
+      "id": "portale",
+      "kind": "detail",
+      "position": { "frame": "monument", "offset": [0, 3, 0.5] }
+    },
+    {
+      "id": "belvedere",
+      "kind": "viewpoint",
+      "position": {
+        "frame": "map",
+        "point": { "easting": 500050, "northing": 4100050 },
+        "heightAboveGround": 1.6
+      }
+    }
+  ]
+}

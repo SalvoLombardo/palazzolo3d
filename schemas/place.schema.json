@@ -1,0 +1,308 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "zone": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "order": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "location": {
+      "type": "object",
+      "properties": {
+        "easting": {
+          "type": "number"
+        },
+        "northing": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "easting",
+        "northing"
+      ],
+      "additionalProperties": false
+    },
+    "osm": {
+      "type": "string",
+      "pattern": "^(node|way|relation)\\/\\d+$"
+    },
+    "monument": {
+      "type": "object",
+      "properties": {
+        "assetId": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "anchor": {
+          "type": "object",
+          "properties": {
+            "easting": {
+              "type": "number"
+            },
+            "northing": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "easting",
+            "northing"
+          ],
+          "additionalProperties": false
+        },
+        "headingDeg": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 360
+        },
+        "placeholder": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "church-baroque"
+                },
+                "width": {
+                  "type": "number",
+                  "minimum": 4,
+                  "maximum": 60
+                },
+                "depth": {
+                  "type": "number",
+                  "minimum": 4,
+                  "maximum": 120
+                },
+                "facadeHeight": {
+                  "type": "number",
+                  "minimum": 4,
+                  "maximum": 60
+                },
+                "orders": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                },
+                "dome": {
+                  "type": "boolean"
+                },
+                "bellTower": {
+                  "type": "object",
+                  "properties": {
+                    "height": {
+                      "type": "number",
+                      "minimum": 4,
+                      "maximum": 90
+                    },
+                    "position": {
+                      "type": "string",
+                      "enum": [
+                        "left",
+                        "right",
+                        "centre"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "height",
+                    "position"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "kind",
+                "width",
+                "depth",
+                "facadeHeight",
+                "orders"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "assetId",
+        "anchor",
+        "headingDeg",
+        "placeholder"
+      ],
+      "additionalProperties": false
+    },
+    "bookmarks": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "position": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "items": false,
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "target": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "items": false,
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "visualTest": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "target"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "pois": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "monument",
+              "detail",
+              "viewpoint"
+            ]
+          },
+          "position": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "frame": {
+                    "type": "string",
+                    "const": "monument"
+                  },
+                  "offset": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 3,
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "frame",
+                  "offset"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "frame": {
+                    "type": "string",
+                    "const": "map"
+                  },
+                  "point": {
+                    "type": "object",
+                    "properties": {
+                      "easting": {
+                        "type": "number"
+                      },
+                      "northing": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "easting",
+                      "northing"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "heightAboveGround": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "frame",
+                  "point",
+                  "heightAboveGround"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "position"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "slug",
+    "zone",
+    "order",
+    "location",
+    "bookmarks",
+    "pois"
+  ],
+  "additionalProperties": false
+}

@@ -38,7 +38,8 @@ La scena è un **albero** di oggetti (`Object3D`): ogni nodo ha una posizione/ro
 ### Trasformazioni
 
 Posizione (traslazione), rotazione e scala di un oggetto, combinate in una **matrice 4×4**. La matrice "mondo" di un oggetto è il prodotto delle matrici di tutti gli antenati. Three.js ricalcola le matrici a ogni frame (si può disattivare per oggetti statici con `matrixAutoUpdate = false`, utile per gli edifici). Le rotazioni si esprimono con angoli di Eulero (intuitivi) o **quaternioni** (senza ambiguità, usati per interpolare la camera).
-**Dove**: `src/engine/world/testScene.ts` (il piano ruotato di −90° attorno a X per stenderlo a terra; solidi alzati di metà altezza), `src/engine/geo/` (azimut → rotazione Y), `src/engine/camera/`.
+Lo **spazio locale** di un oggetto è il suo sistema di riferimento personale, che si muove e ruota con lui. "Tre metri sopra il portale" è una posizione locale della chiesa: resta giusta anche se la chiesa si sposta o ruota, perché la matrice dell'oggetto la porta nello spazio del mondo. Analogia: un percorso relativo rispetto a uno assoluto.
+**Dove**: `src/content/schema/place.ts` (punti di interesse con `"frame": "monument"`: `[destra, su, avanti]` nello spazio locale del monumento, M4.1), `src/engine/world/testScene.ts` (il piano ruotato di −90° attorno a X per stenderlo a terra; solidi alzati di metà altezza), `src/engine/geo/` (azimut → rotazione Y), `src/engine/camera/`.
 
 ### Sistema di coordinate
 
