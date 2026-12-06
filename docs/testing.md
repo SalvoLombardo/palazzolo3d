@@ -136,6 +136,14 @@ Verifica una tantum del job `security` (M0.4.3, 2026-12-04): in un progetto di p
   - lettura: nodi, vie, multipoligoni con ruoli;
   - snapshot incoerenti rifiutati: nodi mancanti, coordinate fuori intervallo, id ripetuti, tag o membri non validi;
   - lock sul contenuto normalizzato; nuovi tentativi solo per errori passeggeri (`test_fetch.py`).
+- **GeoJSON ODbL** (M3.1.2, `test_osm_export.py`):
+  - ogni edificio e strada della fixture diventa una feature con il suo `osm_id`, tag compresi;
+  - anelli con la regola della mano destra e cortile dentro il bordo esterno;
+  - anello spezzato in più vie, anche percorse al contrario, ricomposto;
+  - edifici rotti scartati con il motivo (via aperta, anello che non si chiude, membro mancante, nessun bordo esterno, cortile fuori);
+  - coordinate al centimetro; JSON valido con una feature per riga; due export con gli stessi byte e l'avviso di licenza;
+  - comando `extract-osm` (snapshot assente o rotto, avvisi per gli scarti);
+  - i file versionati in `pipeline/output/odbl/` hanno un `osm_id` unico per feature e la licenza.
 - **Download delle fonti** (M2.2.2, `test_fetch.py`, `test_coverage.py`, `test_cli.py`): download finti (nessuna rete) per primo download con scrittura del lock, file già aggiornato, file locale corrotto, fonte cambiata (la pipeline si ferma e non lascia file), `--update-lock`, URL cambiato, download interrotto senza file parziali; copertura dell'area di interesse da parte del riquadro configurato.
 - **Mesh del terreno** (M2.3.2, `test_terrain_mesh.py`): quote da funzioni analitiche campionate sulle griglie vere delle zone. Si verifica con un calcolo baricentrico indipendente da scipy che l'errore in ogni nodo stia sotto la soglia (anche su terreni casuali, con hypothesis) e che ogni nodo sia coperto. I triangoli devono coprire il rettangolo della zona senza buchi né sovrapposizioni (somma delle aree) e guardare in alto. Un piano richiede solo i nodi del bordo e ha la normale esatta. Le gonne devono essere verticali, guardare verso l'esterno e chiudere ogni spigolo di bordo. Piazza del Popolo e Corso Vittorio Emanuele, adiacenti nel mondo reale, devono avere byte per byte gli stessi spigoli e le stesse normali sul lato in comune. Stesso input, stessa mesh.
 - **Raster di lavoro** (M2.3.1, `test_terrain_raster.py`): un DEM sintetico a piano inclinato in UTM 32N, campionato sulla griglia UTM 33N, deve dare in ogni nodo la quota esatta del piano (il bilineare di una funzione lineare è esatto); griglia allineata con nodi condivisi tra zone adiacenti; lettura dentro lo zip; buchi nel DEM segnalati; GeoTIFF identici byte per byte in due scritture.

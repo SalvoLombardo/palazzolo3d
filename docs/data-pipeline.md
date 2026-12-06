@@ -104,6 +104,7 @@ Comandi previsti:
 ```bash
 uv run palazzolo-pipeline fetch           # scarica le fonti, verifica i checksum
 uv run palazzolo-pipeline prepare         # raster di lavoro per zona (riproiezione e ritaglio del DEM)
+uv run palazzolo-pipeline extract-osm     # GeoJSON di edifici e strade dallo snapshot OSM, in output/odbl/ (ODbL)
 uv run palazzolo-pipeline build           # GLB di tutte le zone + public/world/manifest.json
 uv run palazzolo-pipeline build --zone piazza-del-popolo   # una zona; le altre restano nel manifest
 uv run palazzolo-pipeline validate        # manifest contro lo schema, impronte dei file, origine
@@ -118,6 +119,12 @@ uv run palazzolo-pipeline validate        # manifest contro lo schema, impronte 
    - Nel lock l'"URL" è la query completa (GET `interpreter?data=…`): cambiare data, riquadro o tipi di elementi richiede `fetch --update-lock`.
    - Overpass è un servizio pubblico condiviso e sotto carico risponde 429 o 502: il download ritenta fino a 4 volte con attese crescenti (10, 20, 30 s), solo per questi errori e solo prima che arrivino dati. Lo User-Agent contiene solo nome e versione dello strumento.
    - Lo snapshot (circa 1,4 MB, `data/raw/osm-palazzolo.json`) non si versiona; si versionano i GeoJSON derivati sotto ODbL (M3.1.2).
+   - **GeoJSON ODbL** (M3.1.2, `osm_export.py`, comando `extract-osm`): `output/odbl/buildings.geojson` (vie chiuse come `Polygon`, multipoligoni come `MultiPolygon` con gli anelli ricomposti dalle vie membro e i cortili assegnati al bordo che li contiene), `roads.geojson` (`LineString`) e `LICENSE` con l'avviso ODbL e l'attribuzione.
+     - Ogni feature ha `id` e `properties.osm_id` (`way/123`, `relation/456`) e tutti i tag OSM.
+     - Coordinate WGS84 arrotondate a 1e-7° (circa 1 cm); anelli orientati come chiede la RFC 7946 (bordo esterno antiorario, cortili orari).
+     - Una feature per riga, feature ordinate per id: i diff mostrano solo gli elementi cambiati, e due esecuzioni danno gli stessi byte.
+     - Gli elementi che non formano un poligono (via di edificio aperta, anello che non si chiude, membro mancante) vengono scartati con un avviso che ne dice il motivo: non fermano la pipeline.
+     - Snapshot del 2026-12-01: 1368 edifici (3 multipoligoni), 777 strade, nessuno scarto; circa 840 KB in tutto.
 3. **Ordinamento e arrotondamento**: le feature sono ordinate per id; le coordinate arrotondate al centimetro prima dell'export; nessun timestamp dentro i GLB.
 4. **Versione della pipeline** scritta nel manifest del mondo.
 5. **Test di determinismo**: due esecuzioni sugli stessi input producono file con lo stesso hash.
@@ -191,7 +198,7 @@ Registro unico (fonte di verità), da cui verrà generata la pagina dei crediti 
 
 | Fonte | Licenza | Attribuzione richiesta | Uso nel progetto | Stato |
 |---|---|---|---|---|
-| OpenStreetMap | ODbL 1.0 | "© OpenStreetMap contributors", con link a <https://www.openstreetmap.org/copyright>, visibile senza interazione | Origine della scena (un solo punto, `content/world.json`); poi edifici, strade, arredi | In uso (M2.1); snapshot di edifici e strade al 2026-12-01 scaricato (M3.1.1, sha256 in `pipeline/data/manifest.lock.json`) |
+| OpenStreetMap | ODbL 1.0 | "© OpenStreetMap contributors", con link a <https://www.openstreetmap.org/copyright>, visibile senza interazione | Origine della scena (un solo punto, `content/world.json`); poi edifici, strade, arredi | In uso (M2.1); snapshot di edifici e strade al 2026-12-01 scaricato (M3.1.1, sha256 in `pipeline/data/manifest.lock.json`); GeoJSON derivati pubblicati sotto ODbL in `pipeline/output/odbl/` (M3.1.2) |
 | TINITALY 1.1 (INGV) | CC BY 4.0 | Tarquini S., Isola I., Favalli M., Battistini A., Dotta G. (2023). TINITALY, a digital elevation model of Italy with a 10 meters cell size (Version 1.1). INGV. <https://doi.org/10.13127/tinitaly/1.1> | Terreno | Scaricato (M2.2.2): riquadro `w41010` (sha256 in `pipeline/data/manifest.lock.json`) |
 | DTM SITR Regione Siciliana (ATA 2012-13) | **Da verificare** (presumibilmente CC BY 4.0) | Da definire sul metadato | Terreno di dettaglio | Non usato: licenza non confermata, rimandato (M2.2.3, decisione del 2026-12-05) |
 | Copernicus DEM GLO-30 | Licenza Copernicus WorldDEM-30 | "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved" (testo esatto da verificare sulla licenza al momento dell'uso) | Solo riserva | Non usato |
