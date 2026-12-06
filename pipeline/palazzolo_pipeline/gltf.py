@@ -48,6 +48,7 @@ import numpy.typing as npt
 
 # Costanti della specifica glTF 2.0 (sono i codici delle costanti WebGL corrispondenti).
 _BYTE = 5120
+_UNSIGNED_BYTE = 5121
 _FLOAT = 5126
 _UNSIGNED_SHORT = 5123
 _UNSIGNED_INT = 5125
@@ -96,6 +97,10 @@ class GltfMesh:
     #: Attributi per vertice dell'applicazione (un float32 per vertice). La specifica vuole che
     #: il nome inizi con `_` (es. `_BUILDING_ID`); GLTFLoader lo rende minuscolo (`_building_id`).
     custom_attributes: Mapping[str, npt.NDArray[np.float32]] = field(default_factory=dict)
+    #: Colore per vertice (n, 3), RGB **lineare** in [0, 1], o `None`. Si scrive come
+    #: `COLOR_0` a 8 bit; GLTFLoader lo moltiplica per il colore del materiale: così più tipi
+    #: di superficie stanno in una sola mesh e una sola draw call (le strade, M3.5).
+    colors: npt.NDArray[np.float32] | None = None
     #: Passo della quantizzazione delle posizioni in metri (vedi docstring del modulo), o
     #: `None` per scrivere float32 (il terreno: i vertici sul bordo comune a due zone devono
     #: coincidere esattamente, ADR-0010).
@@ -141,6 +146,8 @@ def encode_glb(mesh: GltfMesh, *, generator: str) -> bytes:
     if mesh.triangles.size == 0 or int(mesh.triangles.max()) >= vertex_count:
         raise ValueError("triangles must reference existing vertices")
 
+    if mesh.colors is not None and mesh.colors.shape != (vertex_count, 3):
+        raise ValueError("colors must be an (n, 3) array like positions")
     for name, values in mesh.custom_attributes.items():
         if not name.startswith("_") or values.shape != (vertex_count,):
             raise ValueError(f"custom attribute {name!r} must start with '_' and have n values")
@@ -191,8 +198,15 @@ def encode_glb(mesh: GltfMesh, *, generator: str) -> bytes:
     # Ordine delle fette: posizioni, normali, attributi dell'applicazione, indici. Senza
     # attributi in più né quantizzazione il file è identico a prima (i GLB del terreno non
     # cambiano).
+    color_views: list[tuple[npt.NDArray[np.generic], int, int | None]] = []
+    if mesh.colors is not None:
+        # RGBA a 8 bit (4 byte, già allineati): l'alfa è sempre opaco.
+        rgba = np.full((vertex_count, 4), 255, dtype="<u1")
+        rgba[:, :3] = np.clip(np.rint(mesh.colors.astype(np.float64) * 255), 0, 255)
+        color_views.append((rgba, _ARRAY_BUFFER, None))
     slices: list[tuple[npt.NDArray[np.generic], int, int | None]] = [
         *((array, _ARRAY_BUFFER, stride) for array, stride in vertex_views),
+        *color_views,
         *((values, _ARRAY_BUFFER, None) for _, values in custom),
         (indices, _ELEMENT_ARRAY_BUFFER, None),
     ]
@@ -224,9 +238,12 @@ def encode_glb(mesh: GltfMesh, *, generator: str) -> bytes:
                         "attributes": {
                             "POSITION": 0,
                             "NORMAL": 1,
-                            **{name: 2 + i for i, (name, _) in enumerate(custom)},
+                            **({"COLOR_0": 2} if color_views else {}),
+                            **{
+                                name: 2 + len(color_views) + i for i, (name, _) in enumerate(custom)
+                            },
                         },
-                        "indices": 2 + len(custom),
+                        "indices": 2 + len(color_views) + len(custom),
                         "material": 0,
                         "mode": _TRIANGLES,
                     }
@@ -261,7 +278,17 @@ def encode_glb(mesh: GltfMesh, *, generator: str) -> bytes:
             },
             *(
                 {
-                    "bufferView": 2 + i,
+                    "bufferView": 2,
+                    "componentType": _UNSIGNED_BYTE,
+                    "normalized": True,
+                    "count": vertex_count,
+                    "type": "VEC4",
+                }
+                for _ in color_views
+            ),
+            *(
+                {
+                    "bufferView": 2 + len(color_views) + i,
                     "componentType": _FLOAT,
                     "count": vertex_count,
                     "type": "SCALAR",
@@ -269,7 +296,7 @@ def encode_glb(mesh: GltfMesh, *, generator: str) -> bytes:
                 for i in range(len(custom))
             ),
             {
-                "bufferView": 2 + len(custom),
+                "bufferView": 2 + len(color_views) + len(custom),
                 "componentType": _UNSIGNED_SHORT if small else _UNSIGNED_INT,
                 "count": indices.size,
                 "type": "SCALAR",

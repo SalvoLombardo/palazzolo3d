@@ -18,8 +18,8 @@ import pytest
 from palazzolo_pipeline.gltf import GltfMesh, PbrMaterial, encode_glb, quantize_positions
 
 MATERIAL = PbrMaterial(name="test", base_color=(0.5, 0.25, 0.125, 1.0))
-COMPONENT_DTYPES = {5120: "<i1", 5126: "<f4", 5123: "<u2", 5125: "<u4"}
-COMPONENTS = {"SCALAR": 1, "VEC3": 3}
+COMPONENT_DTYPES = {5120: "<i1", 5121: "<u1", 5126: "<f4", 5123: "<u2", 5125: "<u4"}
+COMPONENTS = {"SCALAR": 1, "VEC3": 3, "VEC4": 4}
 
 
 def quad(offset: float = 0.0) -> GltfMesh:
@@ -157,6 +157,28 @@ def test_invalid_application_attributes_are_rejected(
 ) -> None:
     mesh = dataclasses.replace(quad(), custom_attributes=attributes)
     with pytest.raises(ValueError, match="must start with"):
+        encode_glb(mesh, generator="test")
+
+
+def test_vertex_colours_are_written_as_opaque_8_bit_rgba() -> None:
+    colors = np.array([[0, 0, 0], [1, 1, 1], [0.5, 0.25, 0.0], [0.2, 0.4, 0.6]], np.float32)
+    mesh = dataclasses.replace(quad(), colors=colors)
+    document, binary = read_glb(encode_glb(mesh, generator="test"))
+
+    primitive = document["meshes"][0]["primitives"][0]
+    assert list(primitive["attributes"]) == ["POSITION", "NORMAL", "COLOR_0"]
+    spec = document["accessors"][primitive["attributes"]["COLOR_0"]]
+    assert (spec["componentType"], spec["normalized"], spec["type"]) == (5121, True, "VEC4")
+    rgba = accessor(document, binary, primitive["attributes"]["COLOR_0"])
+    np.testing.assert_array_equal(rgba[:, 3], 255)
+    np.testing.assert_allclose(rgba[:, :3] / 255, colors, atol=0.5 / 255)
+    indices = accessor(document, binary, primitive["indices"])
+    np.testing.assert_array_equal(indices.reshape(-1, 3), mesh.triangles)
+
+
+def test_colours_must_match_the_vertices() -> None:
+    mesh = dataclasses.replace(quad(), colors=np.zeros((3, 3), np.float32))
+    with pytest.raises(ValueError, match="colors must be"):
         encode_glb(mesh, generator="test")
 
 

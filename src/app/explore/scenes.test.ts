@@ -116,11 +116,11 @@ describe('the real world (manifest and GLB files)', () => {
       expect(extras.surfaceTriangles).toBeGreaterThan(0);
       expect(extras.surfaceTriangles).toBeLessThan(z.layers.terrain.triangles);
 
-      // La scatola del manifest contiene terreno ed edifici (arrotondata al centimetro verso
-      // l'esterno), e non di più.
+      // La scatola del manifest contiene terreno, edifici e strade (arrotondata al centimetro
+      // verso l'esterno), e non di più.
       const box = new Box3().setFromObject(mesh);
-      if (z.layers.buildings !== undefined) {
-        box.union(new Box3().setFromObject(await loadGlb(z.layers.buildings.file)));
+      for (const layer of [z.layers.buildings, z.layers.roads]) {
+        if (layer !== undefined) box.union(new Box3().setFromObject(await loadGlb(layer.file)));
       }
       const declared = new Box3(new Vector3(...z.bounds.min), new Vector3(...z.bounds.max));
       expect(declared.containsBox(box)).toBe(true);
@@ -148,6 +148,20 @@ describe('the real world (manifest and GLB files)', () => {
       for (let index = 0; index < ids.count; index += 1) seen.add(ids.getX(index));
       expect([...seen].sort((a, b) => a - b)).toEqual(buildingIds.map((_, index) => index));
       expect(buildingIds.every((id) => /^(way|relation)\/\d+$/.test(id))).toBe(true);
+    },
+  );
+
+  it.each(manifest.zones.map((z) => [z.id, z] as const))(
+    'loads the roads of %s as one mesh coloured per vertex (M3.5)',
+    async (_id, z) => {
+      const layer = z.layers.roads;
+      if (layer === undefined) throw new Error(`No roads in ${z.id}`);
+      const mesh = onlyMesh(await loadGlb(layer.file));
+      expect(mesh.geometry.index?.count).toBe(layer.triangles * 3);
+      // `COLOR_0` diventa l'attributo `color`, e GLTFLoader accende i colori per vertice del
+      // materiale: i generi di strada (carreggiata, pedonale, sentiero) in una draw call.
+      expect(mesh.geometry.getAttribute('color').itemSize).toBe(4);
+      expect((mesh.material as { vertexColors: boolean }).vertexColors).toBe(true);
     },
   );
 

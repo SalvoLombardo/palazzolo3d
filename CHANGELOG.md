@@ -22,6 +22,13 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
   - `palazzolo-pipeline build` comprime i GLB degli edifici con meshopt senza perdita, passandoli a `scripts/compress-glb.ts` (glTF Transform + encoder ufficiale di meshoptimizer, già in uso per il modello di prova): da 655 a 159 KiB; il terreno resta invariato;
   - budget per zona di draw call (≤ 10) e triangoli (≤ 30 000), contati sui GLB veri della build dallo script dei budget;
   - il job `pipeline` della CI installa Node e le dipendenze npm.
+- Strade drappeggiate sul terreno (M3.5, [ADR-0015](docs/adr/0015-strade-drappeggiate.md)):
+  - nastri per tipo di strada (carreggiata, pedonale, sentiero) con larghezze tipiche o il `width` OSM, uniti per genere e senza sovrapposizioni;
+  - ritagliati sui triangoli della mesh del terreno e alzati di 0,2 m: strada e terreno non si incrociano mai, nemmeno sui crinali;
+  - gallerie e ponti esclusi;
+  - `palazzolo-pipeline build` scrive `public/world/roads/<zona>.glb`: una mesh con il colore per vertice (`COLOR_0`, una draw call per zona), quantizzata e compressa con meshopt;
+  - layer `roads` facoltativo nel manifest del mondo;
+  - lo scrittore GLB accetta i colori per vertice.
 - Dipendenze della pipeline: `shapely` 2.2.0 (BSD-3-Clause, GEOS LGPL-2.1) e, per i tipi, `types-shapely` (Apache-2.0).
 
 ## [0.3.0] - 2026-12-06

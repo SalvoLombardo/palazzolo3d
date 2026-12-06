@@ -25,7 +25,6 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import numpy.typing as npt
 from shapely.geometry import MultiPolygon, Polygon, shape
 
 from palazzolo_pipeline import __version__
@@ -33,6 +32,7 @@ from palazzolo_pipeline.buildings import Footprint, to_utm
 from palazzolo_pipeline.extrusion import GroundSampler, SolidMesh, building_levels, extrude
 from palazzolo_pipeline.geo import SceneOrigin
 from palazzolo_pipeline.gltf import GltfMesh, PbrMaterial, encode_glb, quantize_positions
+from palazzolo_pipeline.layers import ZoneLayer
 from palazzolo_pipeline.terrain.build import srgb_to_linear
 from palazzolo_pipeline.terrain.raster import read_raster
 from palazzolo_pipeline.world import UtmBounds
@@ -55,16 +55,6 @@ BUILDING_QUANTIZATION_M = 0.01
 
 class BuildingLayerError(ValueError):
     """GeoJSON degli edifici illeggibile o incoerente."""
-
-
-@dataclass(frozen=True, slots=True)
-class ZoneBuildings:
-    """Il layer degli edifici di una zona, pronto per la compressione e il manifest."""
-
-    data: bytes  # GLB quantizzato, non ancora compresso
-    triangles: int
-    #: Le posizioni che la GPU ricostruirà dagli interi: la scatola della zona le contiene.
-    positions: npt.NDArray[np.float64]
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,7 +106,7 @@ def zone_footprints(
 
 def build_zone_buildings(
     buildings: list[BuildingFootprint], raster: Path, zone_id: str, origin: SceneOrigin
-) -> ZoneBuildings | None:
+) -> ZoneLayer | None:
     """GLB degli edifici della zona, o `None` se la zona non ne ha."""
     if not buildings:
         return None
@@ -141,4 +131,4 @@ def build_zone_buildings(
         generator=f"palazzolo-pipeline {__version__}",
     )
     seen = quantize_positions(mesh.positions, BUILDING_QUANTIZATION_M).dequantized()
-    return ZoneBuildings(data=data, triangles=len(mesh.triangles), positions=seen)
+    return ZoneLayer(data=data, triangles=len(mesh.triangles), positions=seen)

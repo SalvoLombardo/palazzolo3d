@@ -21,6 +21,8 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+from collections.abc import Mapping
+from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 from typing import Any, cast
@@ -69,24 +71,33 @@ def layer_entry(file: str, data: bytes, triangles: int) -> dict[str, Any]:
     return {"file": file, "sha256": sha256_hex(data), "bytes": len(data), "triangles": triangles}
 
 
+@dataclass(frozen=True, slots=True)
+class PublishedLayer:
+    """Un layer della zona già scritto: file (relativo al manifest), contenuto, triangoli e
+    le posizioni che la GPU disegnerà (per la scatola della zona)."""
+
+    file: str
+    data: bytes
+    triangles: int
+    positions: npt.NDArray[np.floating]
+
+
 def zone_entry(
     zone_id: str,
     mesh: TerrainMesh,
     file: str,
     data: bytes,
-    buildings: tuple[npt.NDArray[np.floating], int, str, bytes] | None = None,
+    extra_layers: Mapping[str, PublishedLayer] | None = None,
 ) -> dict[str, Any]:
-    """Voce del manifest per una zona: terreno (gonne comprese) ed eventuali edifici.
-
-    `buildings` è (posizioni, triangoli, file, contenuto). La scatola della zona contiene
-    anche gli edifici: lo streaming (M2.5) misura la distanza fino a lì.
+    """Voce del manifest per una zona: terreno (gonne comprese) e altri layer (edifici,
+    strade), nell'ordine dato. La scatola della zona contiene tutti i layer: lo streaming
+    (M2.5) misura la distanza fino a lì.
     """
     layers = {"terrain": layer_entry(file, data, len(mesh.triangles))}
-    boxes = [mesh.positions]
-    if buildings is not None:
-        positions, triangles, building_file, building_data = buildings
-        layers["buildings"] = layer_entry(building_file, building_data, triangles)
-        boxes.append(positions)
+    boxes: list[npt.NDArray[np.floating]] = [mesh.positions]
+    for name, layer in (extra_layers or {}).items():
+        layers[name] = layer_entry(layer.file, layer.data, layer.triangles)
+        boxes.append(layer.positions)
     return {"id": zone_id, "bounds": scene_box(*boxes), "layers": layers}
 
 

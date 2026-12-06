@@ -52,10 +52,16 @@ export const ManifestZoneSchema = z
     id: SlugSchema,
     bounds: SceneBoxSchema,
     /**
-     * Un file per layer. Il terreno c'è sempre; gli edifici (M3.3) solo nelle zone che ne
-     * hanno. Le strade si aggiungeranno qui (M3.5).
+     * Un file per layer. Il terreno c'è sempre; edifici (M3.3) e strade (M3.5) solo nelle
+     * zone che ne hanno.
      */
-    layers: z.object({ terrain: LayerFileSchema, buildings: LayerFileSchema.optional() }).strict(),
+    layers: z
+      .object({
+        terrain: LayerFileSchema,
+        buildings: LayerFileSchema.optional(),
+        roads: LayerFileSchema.optional(),
+      })
+      .strict(),
   })
   .strict();
 

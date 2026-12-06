@@ -197,6 +197,9 @@ def test_build_is_deterministic_and_validate_accepts_its_output(
         "buildings/piazza-del-popolo.glb",
         "buildings/piazza-san-paolo.glb",
         "manifest.json",
+        "roads/corso-vittorio-emanuele.glb",
+        "roads/piazza-del-popolo.glb",
+        "roads/piazza-san-paolo.glb",
         "terrain/corso-vittorio-emanuele.glb",
         "terrain/piazza-del-popolo.glb",
         "terrain/piazza-san-paolo.glb",
@@ -208,11 +211,13 @@ def test_build_is_deterministic_and_validate_accepts_its_output(
     # Gli edifici sono un layer della zona, e i dati OSM compaiono tra le fonti (ODbL).
     zone = next(z for z in manifest["zones"] if z["id"] == "piazza-del-popolo")
     assert zone["layers"]["buildings"]["file"] == "buildings/piazza-del-popolo.glb"
+    assert zone["layers"]["roads"]["file"] == "roads/piazza-del-popolo.glb"
     assert [source["id"] for source in manifest["sources"]][-1] == "osm-palazzolo"
     # Gli edifici sono compressi con meshopt (M3.4); il terreno no (ADR-0014).
     buildings = (first / "buildings" / "piazza-del-popolo.glb").read_bytes()
     terrain = (first / "terrain" / "piazza-del-popolo.glb").read_bytes()
     assert b"EXT_meshopt_compression" in buildings
+    assert b"EXT_meshopt_compression" in (first / "roads" / "piazza-del-popolo.glb").read_bytes()
     assert b"EXT_meshopt_compression" not in terrain
 
     capsys.readouterr()
