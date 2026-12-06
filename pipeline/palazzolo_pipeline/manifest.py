@@ -25,6 +25,8 @@ from functools import cache
 from pathlib import Path
 from typing import Any, cast
 
+import numpy as np
+import numpy.typing as npt
 from jsonschema import Draft202012Validator
 
 from palazzolo_pipeline import __version__
@@ -47,34 +49,45 @@ def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def scene_box(mesh: TerrainMesh) -> dict[str, list[float]]:
-    """Scatola della mesh (gonne comprese), arrotondata al centimetro verso l'esterno.
+def scene_box(*positions: npt.NDArray[np.float32]) -> dict[str, list[float]]:
+    """Scatola che contiene tutti i vertici dati, arrotondata al centimetro verso l'esterno.
 
-    Arrotondare verso l'esterno la mantiene una scatola che contiene davvero la mesh; il
+    Arrotondare verso l'esterno la mantiene una scatola che contiene davvero le mesh; il
     centimetro basta per lo streaming e tiene il JSON leggibile.
     """
-    low = mesh.positions.min(axis=0)
-    high = mesh.positions.max(axis=0)
+    points = np.concatenate(positions)
+    low = points.min(axis=0)
+    high = points.max(axis=0)
     return {
         "min": [math.floor(float(v) * 100) / 100 for v in low],
         "max": [math.ceil(float(v) * 100) / 100 for v in high],
     }
 
 
-def zone_entry(zone_id: str, mesh: TerrainMesh, file: str, data: bytes) -> dict[str, Any]:
-    """Voce del manifest per una zona, dal suo terreno e dal GLB scritto."""
-    return {
-        "id": zone_id,
-        "bounds": scene_box(mesh),
-        "layers": {
-            "terrain": {
-                "file": file,
-                "sha256": sha256_hex(data),
-                "bytes": len(data),
-                "triangles": len(mesh.triangles),
-            }
-        },
-    }
+def layer_entry(file: str, data: bytes, triangles: int) -> dict[str, Any]:
+    """Voce di un layer: file relativo al manifest, impronta, peso, triangoli."""
+    return {"file": file, "sha256": sha256_hex(data), "bytes": len(data), "triangles": triangles}
+
+
+def zone_entry(
+    zone_id: str,
+    mesh: TerrainMesh,
+    file: str,
+    data: bytes,
+    buildings: tuple[npt.NDArray[np.float32], int, str, bytes] | None = None,
+) -> dict[str, Any]:
+    """Voce del manifest per una zona: terreno (gonne comprese) ed eventuali edifici.
+
+    `buildings` è (posizioni, triangoli, file, contenuto). La scatola della zona contiene
+    anche gli edifici: lo streaming (M2.5) misura la distanza fino a lì.
+    """
+    layers = {"terrain": layer_entry(file, data, len(mesh.triangles))}
+    boxes = [mesh.positions]
+    if buildings is not None:
+        positions, triangles, building_file, building_data = buildings
+        layers["buildings"] = layer_entry(building_file, building_data, triangles)
+        boxes.append(positions)
+    return {"id": zone_id, "bounds": scene_box(*boxes), "layers": layers}
 
 
 def build_manifest(

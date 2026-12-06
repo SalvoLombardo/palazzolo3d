@@ -8,6 +8,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 
 from palazzolo_pipeline.manifest import (
@@ -15,6 +16,7 @@ from palazzolo_pipeline.manifest import (
     load_manifest,
     output_problems,
     parse_manifest,
+    scene_box,
 )
 from palazzolo_pipeline.world import REPO_ROOT, load_world
 
@@ -90,3 +92,12 @@ def test_a_manifest_from_another_world_is_reported() -> None:
     problems = output_problems(manifest, WORLD, OUTPUT_DIR)
     assert "origin differs from content/world.json: rebuild the world" in problems
     assert 'zone "piazza-sparita" is not in content/world.json' in problems
+
+
+def test_the_zone_box_also_contains_the_buildings() -> None:
+    terrain = np.array([[0, -2, 0], [100, 5, -100]], dtype=np.float32)
+    buildings = np.array([[10, -3.5, -10], [20, 18.204, -20]], dtype=np.float32)
+    box = scene_box(terrain, buildings)
+    # La fondazione scende sotto il terreno, il tetto sale sopra: la scatola li segue,
+    # arrotondata al centimetro verso l'esterno.
+    assert box == {"min": [0.0, -3.5, -100.0], "max": [100.0, 18.21, 0.0]}

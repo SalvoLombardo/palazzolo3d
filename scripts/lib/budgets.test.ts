@@ -164,10 +164,20 @@ describe('checkBudgets', () => {
   describe('world data', () => {
     const world = { manifest: 'world/manifest.json', maxZoneMiB: 0.01, maxTotalMiB: 0.015 };
     const sha256 = '0'.repeat(64);
+    const layer = (folder: string, id: string) => ({
+      file: `${folder}/${id}.glb`,
+      sha256,
+      bytes: 1,
+      triangles: 2,
+    });
+    // Le zone il cui id inizia per "built" hanno anche il layer degli edifici.
     const zone = (id: string) => ({
       id,
       bounds: { min: [0, 0, 0], max: [1, 1, 1] },
-      layers: { terrain: { file: `terrain/${id}.glb`, sha256, bytes: 1, triangles: 2 } },
+      layers: {
+        terrain: layer('terrain', id),
+        ...(id.startsWith('built') ? { buildings: layer('buildings', id) } : {}),
+      },
     });
     const manifest = (...ids: string[]): Uint8Array =>
       text(
@@ -192,6 +202,19 @@ describe('checkBudgets', () => {
       expect(report.zones).toEqual([
         { zone: 'a', mib: 4 / 1024 },
         { zone: 'b', mib: 2 / 1024 },
+      ]);
+    });
+
+    it('adds the buildings to the weight of their zone', () => {
+      const files = new Map([
+        ['world/manifest.json', manifest('a', 'built')],
+        ['world/terrain/a.glb', new Uint8Array(1024)],
+        ['world/terrain/built.glb', new Uint8Array(1024)],
+        ['world/buildings/built.glb', new Uint8Array(3 * 1024)],
+      ]);
+      expect(checkBudgets(files, { ...budgets, world }).zones).toEqual([
+        { zone: 'a', mib: 1 / 1024 },
+        { zone: 'built', mib: 4 / 1024 },
       ]);
     });
 

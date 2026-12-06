@@ -258,7 +258,9 @@ function checkWorld(files: DistFiles, budget: WorldBudget, violations: string[])
   const folder = budget.manifest.replace(/[^/]*$/, '');
   const zones = parsed.data.zones.map((zone) => {
     let zoneBytes = 0;
+    // I layer facoltativi (edifici) mancano nelle zone che non li hanno.
     for (const layer of Object.values(zone.layers)) {
+      if (layer === undefined) continue;
       const file = files.get(folder + layer.file);
       if (file === undefined)
         violations.push(`World file not found in dist: ${folder}${layer.file}`);
