@@ -160,7 +160,7 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | M3.6.1 ✅ | Layer `buildings` e `roads` | Centro storico riconoscibile | Test visivi alle inquadrature di riferimento; E2E: `renderer.info.render.calls` ≤ budget |
 | M3.6.2 ✅ | Attribuzione "© OpenStreetMap contributors" sempre visibile nel viewer | Visibile senza interazione | E2E: testo presente e link a `openstreetmap.org/copyright` |
 
-**Chiusura M3**: tag `v0.4.0`, devlog con vista dall'alto e a livello strada.
+**Chiusura M3**: tag `v0.4.0`, devlog con vista dall'alto e a livello strada. ✅ 2026-12-06 ([devlog](devlog/m3-edifici-strade.md)): vista d'insieme, vista verso nord e tre viste a livello strada; limiti noti (altezze stimate, piazze, ponti) elencati nel devlog.
 
 ---
 

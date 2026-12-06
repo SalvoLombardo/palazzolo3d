@@ -6,6 +6,10 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-06
+
+Milestone M3 — Edifici e strade da OSM: snapshot OpenStreetMap riproducibile, edifici LoD1 estrusi sul terreno e strade drappeggiate senza z-fighting, GLB quantizzati e compressi con meshopt, layer nel motore con l'attribuzione dei dati sempre visibile.
+
 ### Aggiunto
 
 - Snapshot OpenStreetMap riproducibile (M3.1.1): `palazzolo-pipeline fetch` interroga Overpass con data fissa (`[osm]` in `config/palazzolo.toml`) per edifici e strade dell'area di interesse; la risposta, normalizzata (solo gli elementi, ordinati), è fissata con sha256 nel lock; nuovi tentativi con attese crescenti per gli errori passeggeri del servizio.
@@ -127,7 +131,8 @@ Milestone M0 — Fondamenta: documentazione, progetto web e pipeline, qualità e
 - Impostazioni di sicurezza del repository GitHub: secret scanning con push protection, Dependabot alerts e security updates, segnalazione privata delle vulnerabilità, token dei workflow in sola lettura, pinning obbligatorio delle Actions, ruleset su `main` (PR e CI verde obbligatorie) versionato in `.github/rulesets/main.json`.
 - `README.md`, `CLAUDE.md`, configurazione minima del repository (`.gitignore`, `.editorconfig`, `.gitattributes`).
 
-[Unreleased]: https://github.com/SalvoLombardo/palazzolo3d/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/SalvoLombardo/palazzolo3d/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/SalvoLombardo/palazzolo3d/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/SalvoLombardo/palazzolo3d/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/SalvoLombardo/palazzolo3d/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/SalvoLombardo/palazzolo3d/releases/tag/v0.1.0
