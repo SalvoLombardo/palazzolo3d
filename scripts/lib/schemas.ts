@@ -1,5 +1,7 @@
 import { z } from 'astro/zod';
 
+import { PlaceSchema } from '../../src/content/schema/place.ts';
+import { PlaceTextSchema } from '../../src/content/schema/placeText.ts';
 import { WorldSchema } from '../../src/content/schema/world.ts';
 import { WorldManifestSchema } from '../../src/content/schema/worldManifest.ts';
 
@@ -13,6 +15,10 @@ import { WorldManifestSchema } from '../../src/content/schema/worldManifest.ts';
 const SCHEMAS = {
   'world.schema.json': WorldSchema,
   'world-manifest.schema.json': WorldManifestSchema,
+  'place.schema.json': PlaceSchema,
+  // Frontmatter dei testi: per il completamento negli editor che leggono i JSON Schema anche
+  // per il YAML.
+  'place-text.schema.json': PlaceTextSchema,
 } as const;
 
 export function exportedSchemas(): Record<string, string> {
