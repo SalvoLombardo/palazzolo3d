@@ -96,10 +96,22 @@ describe('PlaceholderSpecSchema', () => {
     expect(PlaceholderSpecSchema.safeParse(church).success).toBe(true);
   });
 
+  it('reports a centre bell tower lower than the facade on its height', () => {
+    const result = PlaceholderSpecSchema.safeParse({
+      ...church,
+      bellTower: { height: 24, position: 'centre' },
+    });
+    expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual(['bellTower.height']);
+  });
+
   it.each([
     ['a fractional number of orders', { orders: 1.5 }],
     ['four orders', { orders: 4 }],
     ['a bell tower in an unknown position', { bellTower: { height: 30, position: 'back' } }],
+    [
+      'a centre bell tower lower than the facade',
+      { bellTower: { height: 20, position: 'centre' } },
+    ],
   ])('rejects %s', (_name, change) => {
     expect(PlaceholderSpecSchema.safeParse({ ...church, ...change }).success).toBe(false);
   });

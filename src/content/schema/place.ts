@@ -76,7 +76,16 @@ const ChurchBaroqueSchema = z
       .strict()
       .optional(),
   })
-  .strict();
+  .strict()
+  // La torre al centro sta sopra la facciata: più bassa, sarebbe dentro il timpano (M4.3).
+  .refine(
+    (church) =>
+      church.bellTower?.position !== 'centre' || church.bellTower.height > church.facadeHeight,
+    {
+      path: ['bellTower', 'height'],
+      message: 'a centre bell tower must be taller than the facade',
+    },
+  );
 
 /**
  * Segnaposto procedurale: un'unione con `kind` come discriminante, così un nuovo
