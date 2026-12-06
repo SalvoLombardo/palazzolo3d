@@ -56,6 +56,7 @@ export {
 export {
   azimuthToDirection,
   azimuthToYaw,
+  modelYaw,
   sceneToUtm,
   utmToScene,
   type SceneOrigin,

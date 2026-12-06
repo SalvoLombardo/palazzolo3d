@@ -1,7 +1,7 @@
 import { Group, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { azimuthToYaw } from '../geo/coordinates.ts';
+import { modelYaw } from '../geo/coordinates.ts';
 import { GroundHeight } from './groundHeight.ts';
 import {
   FOUNDATION_MARGIN_M,
@@ -50,17 +50,18 @@ describe('localToScene', () => {
     const object = new Object3D();
     object.position.set(12, 0, -7);
     for (const heading of [0, 37, 90, 155.6, 270]) {
-      object.rotation.y = azimuthToYaw(heading);
+      object.rotation.y = modelYaw(heading);
       object.updateMatrixWorld(true);
       const expected = object.localToWorld(new Vector3(3, 0, 25));
-      const [x, z] = localToScene([3, 25], [12, -7], azimuthToYaw(heading));
+      const [x, z] = localToScene([3, 25], [12, -7], modelYaw(heading));
       expect(x).toBeCloseTo(expected.x);
       expect(z).toBeCloseTo(expected.z);
     }
   });
 
   it('turns a facade with heading 90 (east) so that the church extends to the west', () => {
-    const [x, z] = localToScene([0, 40], [100, -50], azimuthToYaw(90));
+    // Il fondo della chiesa è 40 m dietro la facciata: z locale −40.
+    const [x, z] = localToScene([0, -40], [100, -50], modelYaw(90));
     expect(x).toBeCloseTo(60);
     expect(z).toBeCloseTo(-50);
   });
@@ -68,10 +69,10 @@ describe('localToScene', () => {
 
 describe('lowestGroundUnder', () => {
   it('samples the footprint, edges included, and ignores points without ground', () => {
-    const footprint = { minX: -10, maxX: 10, minZ: 0, maxZ: 40 };
+    const footprint = { minX: -10, maxX: 10, minZ: -40, maxZ: 0 };
     // Il terreno scende verso ovest: il punto più basso è il fondo della chiesa, in x = 60.
     const ground = plane((x) => 0.1 * x);
-    expect(lowestGroundUnder(ground, footprint, [100, -50], azimuthToYaw(90))).toBeCloseTo(6);
+    expect(lowestGroundUnder(ground, footprint, [100, -50], modelYaw(90))).toBeCloseTo(6);
     expect(lowestGroundUnder(new GroundHeight(), footprint, [0, 0], 0)).toBeUndefined();
   });
 });
@@ -86,7 +87,7 @@ describe('placeMonument', () => {
 
     expect(mesh.name).toBe('monument-chiesa-madre');
     expect(mesh.position.toArray()).toEqual([100, 7, -50]);
-    expect(mesh.rotation.y).toBeCloseTo(azimuthToYaw(90));
+    expect(mesh.rotation.y).toBeCloseTo(modelYaw(90));
     // Il monumento non si muove: la matrice è già calcolata e non si ricalcola a ogni frame.
     expect(mesh.matrixAutoUpdate).toBe(false);
     expect(mesh.matrix.elements[13]).toBe(7);

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   azimuthToDirection,
   azimuthToYaw,
+  modelYaw,
   sceneToUtm,
   utmToScene,
   type SceneOrigin,
@@ -57,6 +58,19 @@ describe('azimuthToYaw / azimuthToDirection (shared vectors)', () => {
       // Il vettore "avanti" (0, 0, −1) ruotato di `yaw` attorno a Y: ciò che fa Three.js con
       // `object.rotation.y = yaw`.
       expectClose([-Math.sin(yaw), 0, -Math.cos(yaw)], azimuthToDirection(azimuth));
+    }
+  });
+});
+
+describe('modelYaw', () => {
+  it('turns the front of a model (+Z, glTF) towards the azimuth', () => {
+    expect(modelYaw(180)).toBeCloseTo(0); // sud = +Z: nessuna rotazione
+    expect(modelYaw(0)).toBeCloseTo(Math.PI);
+    expect(modelYaw(90)).toBeCloseTo(Math.PI / 2);
+    for (let azimuth = 0; azimuth < 360; azimuth += 7.5) {
+      const yaw = modelYaw(azimuth);
+      // Il vettore (0, 0, 1) ruotato di `yaw` attorno a Y.
+      expectClose([Math.sin(yaw), 0, Math.cos(yaw)], azimuthToDirection(azimuth));
     }
   });
 });

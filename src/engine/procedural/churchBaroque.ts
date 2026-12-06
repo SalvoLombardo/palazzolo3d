@@ -18,11 +18,13 @@ import {
  * Lo **spazio locale** del segnaposto (docs/glossary-3d.md#trasformazioni):
  *
  * - l'origine è il centro della base della facciata, il punto di ancoraggio dei contenuti;
- * - la facciata guarda verso **−Z**, come vuole `azimuthToYaw`: a rotazione zero guarda a
- *   nord. La chiesa si allunga verso +Z;
- * - chi guarda la facciata da fuori sta verso −Z e guarda verso +Z: la sua **destra è −X**.
- *   È la stessa convenzione dei punti di interesse (`[destra, su, avanti]`) e della
- *   posizione del campanile;
+ * - la facciata guarda verso **+Z**, il "davanti" di un modello glTF (−Y in Blender,
+ *   docs/asset-pipeline.md): il modello vero, quando arriverà, prenderà il posto del
+ *   segnaposto senza rotazioni in più. La chiesa si allunga verso −Z. `modelYaw` la gira
+ *   verso l'azimut della facciata;
+ * - chi guarda la facciata da fuori sta verso +Z e guarda verso −Z: la sua **destra è +X**.
+ *   Così un punto di interesse `[destra, su, avanti]` è già `[x, y, z]` locale, e il
+ *   campanile `right` sta verso +X;
  * - y = 0 è il suolo all'ancoraggio. Sotto, una **fondazione** scende fino a `foundation`
  *   metri: su un terreno in pendenza nessun lato resta sospeso
  *   (docs/glossary-3d.md#fondazione).
@@ -41,7 +43,8 @@ import {
  * Le proporzioni sono costanti scelte per dare una sagoma plausibile, non misure di una
  * chiesa precisa. Si evitano facce sovrapposte sullo stesso piano e con lo stesso verso, che
  * darebbero z-fighting (docs/glossary-3d.md#depth-buffer-e-z-fighting): le cornici
- * finiscono un poco prima del retro della facciata, la torre centrale è arretrata.
+ * finiscono un poco prima del retro della facciata, il fusto delle torri finisce dentro la
+ * loro cornice, la torre centrale è arretrata.
  */
 
 export interface BellTowerParams {
@@ -114,7 +117,7 @@ interface Layout {
   readonly naveWidth: number;
   readonly naveWall: number;
   readonly ridge: number;
-  /** Lato della torre accanto alla facciata e da che parte sta (x < 0 è la destra). */
+  /** Lato della torre accanto alla facciata e da che parte sta (x > 0 è la destra). */
   readonly sideTower: { readonly size: number; readonly minX: number } | undefined;
 }
 
@@ -174,8 +177,8 @@ function layoutOf(params: ChurchBaroqueParams, foundation: number): Layout {
   let sideTower: Layout['sideTower'];
   if (tower !== undefined && tower.position !== 'centre') {
     const size = Math.min(SIDE_TOWER.widthRatio * width, SIDE_TOWER.maxWidth, depth);
-    // Per chi guarda la facciata la destra è −X: la torre di destra sta oltre −width/2.
-    sideTower = { size, minX: tower.position === 'right' ? -width / 2 - size : width / 2 };
+    // Per chi guarda la facciata la destra è +X: la torre di destra sta oltre width/2.
+    sideTower = { size, minX: tower.position === 'right' ? width / 2 : -width / 2 - size };
   }
   return {
     width,
@@ -202,8 +205,8 @@ export function churchBaroqueFootprint(params: ChurchBaroqueParams): LocalRect {
   return {
     minX: Math.min(-layout.width / 2, side?.minX ?? 0),
     maxX: Math.max(layout.width / 2, side === undefined ? 0 : side.minX + side.size),
-    minZ: 0,
-    maxZ: layout.depth,
+    minZ: -layout.depth,
+    maxZ: 0,
   };
 }
 
@@ -221,12 +224,12 @@ export function churchBaroqueGeometry(
   // Facciata: il corpo di ogni ordine e la sua cornice, che sporge davanti e ai lati.
   for (const order of orders) {
     const half = order.width / 2;
-    addBox(builder, [-half, order.bottom, 0], [half, order.top, thickness]);
+    addBox(builder, [-half, order.bottom, -thickness], [half, order.top, 0]);
     const corniceHalf = half + CORNICE.side;
     addBox(
       builder,
-      [-corniceHalf, order.top - CORNICE.height, -CORNICE.front],
-      [corniceHalf, order.top, thickness - CORNICE.backInset],
+      [-corniceHalf, order.top - CORNICE.height, -(thickness - CORNICE.backInset)],
+      [corniceHalf, order.top, CORNICE.front],
     );
   }
 
@@ -242,8 +245,8 @@ export function churchBaroqueGeometry(
         [half, layout.corniceTop],
         [0, params.facadeHeight],
       ],
-      -CORNICE.front,
-      thickness - CORNICE.backInset,
+      -(thickness - CORNICE.backInset),
+      CORNICE.front,
     );
   }
 
@@ -258,8 +261,8 @@ export function churchBaroqueGeometry(
       [0, ridge],
       [-naveHalf, naveWall],
     ],
-    thickness,
-    depth,
+    -depth,
+    -thickness,
   );
 
   if (tower !== undefined && last !== undefined) {
@@ -273,11 +276,11 @@ export function churchBaroqueGeometry(
       );
       const bodyTop = tower.height - CENTRE_TOWER.spireShare * (tower.height - params.facadeHeight);
       const z0 = CENTRE_TOWER.setback;
-      addTower(builder, [-size / 2, z0], size, naveWall, bodyTop, tower.height);
+      addTower(builder, [-size / 2, -(z0 + size)], size, naveWall, bodyTop, tower.height);
     } else if (layout.sideTower !== undefined) {
       const { size, minX } = layout.sideTower;
       const bodyTop = tower.height * (1 - SIDE_TOWER.spireShare);
-      addTower(builder, [minX, 0], size, -foundation, bodyTop, tower.height);
+      addTower(builder, [minX, -size], size, -foundation, bodyTop, tower.height);
     }
   }
 
@@ -287,7 +290,7 @@ export function churchBaroqueGeometry(
 }
 
 /**
- * Una torre quadrata di lato `size` a partire dall'angolo `[x, z]`: il fusto da `bottom` a
+ * Una torre quadrata di lato `size` a partire dall'angolo `[x, z]` (il minore dei due): il fusto da `bottom` a
  * `bodyTop`, chiuso da una cornice, e la cuspide fino a `top`. Il fusto finisce dentro la
  * cornice, perché le due facce di sopra non stiano sullo stesso piano (z-fighting).
  */
@@ -314,7 +317,7 @@ function addDomeOnNave(builder: SolidBuilder, layout: Layout): void {
   const { naveWidth, naveWall, ridge, depth, thickness } = layout;
   const length = depth - thickness;
   const radius = Math.min(DOME.widthRatio * naveWidth, DOME.depthRatio * length);
-  const centre: Vec2 = [0, thickness + DOME.position * length];
+  const centre: Vec2 = [0, -(thickness + DOME.position * length)];
   const drumTop = ridge + DOME.drumRise * radius;
   addCylinderY(builder, centre, radius, naveWall, drumTop, ROUND_SEGMENTS);
   addDome(builder, [centre[0], drumTop, centre[1]], radius, ROUND_SEGMENTS, DOME_RINGS);

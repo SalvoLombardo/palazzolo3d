@@ -1,6 +1,6 @@
 import { Mesh, MeshStandardMaterial } from 'three';
 
-import { azimuthToYaw } from '../geo/coordinates.ts';
+import { modelYaw } from '../geo/coordinates.ts';
 import type { LocalRect } from '../procedural/churchBaroque.ts';
 import {
   placeholderFootprint,
@@ -17,9 +17,9 @@ import type { PlacedLayer } from './terrainLayer.ts';
  *
  * Come si mette in scena un monumento (docs/glossary-3d.md#trasformazioni):
  *
- * 1. la geometria nasce nello spazio locale del segnaposto: facciata verso −Z, origine al
- *    centro della base della facciata;
- * 2. la **rotazione** attorno a Y la gira verso l'azimut della facciata (`azimuthToYaw`);
+ * 1. la geometria nasce nello spazio locale del segnaposto: facciata verso +Z (il davanti di
+ *    un modello glTF), origine al centro della base della facciata;
+ * 2. la **rotazione** attorno a Y la gira verso l'azimut della facciata (`modelYaw`);
  * 3. la **traslazione** la porta all'ancoraggio, alla quota del terreno in quel punto.
  *
  * Il terreno è in pendenza: sotto il fondo della chiesa può essere più basso che sotto la
@@ -100,7 +100,7 @@ export function lowestGroundUnder(
  * monumento si posa a quota 0, quella dell'origine della scena, invece di far fallire la zona.
  */
 export function placeMonument(monument: WorldMonument, ground: GroundHeight): PlacedLayer {
-  const yaw = azimuthToYaw(monument.headingDeg);
+  const yaw = modelYaw(monument.headingDeg);
   const base = ground.heightAt(...monument.anchor) ?? 0;
   const footprint = placeholderFootprint(monument.placeholder);
   const lowest = lowestGroundUnder(ground, footprint, monument.anchor, yaw) ?? base;
