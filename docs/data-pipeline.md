@@ -100,6 +100,7 @@ Comandi previsti:
 
 ```bash
 uv run palazzolo-pipeline fetch           # scarica le fonti, verifica i checksum
+uv run palazzolo-pipeline prepare         # raster di lavoro per zona (riproiezione e ritaglio del DEM)
 uv run palazzolo-pipeline build           # tutte le zone
 uv run palazzolo-pipeline build --zone piazza-del-popolo
 uv run palazzolo-pipeline validate        # valida output e manifest contro gli schemi
@@ -128,8 +129,13 @@ Consiglio pratico: installare **QGIS** per ispezionare visivamente i file interm
 
 ## Terreno: dettagli
 
-1. Riproiezione del DEM da EPSG:32632 (TINITALY) a EPSG:32633, ricampionamento bilineare.
-2. Ritaglio sulla bounding box della zona più un margine.
+1. Riproiezione del DEM da EPSG:32632 (TINITALY) a EPSG:32633 con **campionamento bilineare puntuale** (M2.3.1, `terrain/raster.py`):
+   - ogni nodo della griglia di lavoro viene convertito nel sistema del DEM con pyproj, e la quota è interpolata tra i quattro pixel che lo circondano;
+   - non si usa il *warp* di GDAL: tra i due fusi la scala cambia di circa lo 0,7%, e il suo bilineare in quel caso media su un'area, sbagliando fino a 2-3 cm su un piano inclinato noto; il campionamento puntuale è esatto entro l'arrotondamento dei float32.
+2. Ritaglio sulla bounding box della zona più un anello di nodi:
+   - la griglia ha passo 10 m (quello del DEM) e nodi su multipli esatti di 10 m, come i confini delle zone, quindi due zone adiacenti hanno gli stessi nodi sul lato in comune;
+   - l'anello in più serve a calcolare le normali dei bordi con i vicini veri;
+   - output in `pipeline/data/work/terrain/<zona>.tif` (`palazzolo-pipeline prepare`): GeoTIFF Float32, DEFLATE, byte identici a ogni esecuzione.
 3. Triangolazione adattiva: errore massimo più basso nelle piazze (es. 0,25 m) e più alto in periferia (es. 2 m).
 4. **Gonne** (*skirts*): una striscia di triangoli verticali sul bordo di ogni zona, che nasconde eventuali fessure tra zone adiacenti con triangolazioni diverse.
 5. Conversione in coordinate di scena (sottrazione dell'origine, mappatura assi di ADR-0003), normali calcolate, export GLB.
@@ -179,6 +185,8 @@ Registro unico (fonte di verità), da cui verrà generata la pagina dei crediti 
 | pyproj + PROJ (inclusa nel wheel) | MIT | Nessuna nel sito (strumento della pipeline, non distribuito) | Conversione WGS84 → UTM 33N in `pipeline/palazzolo_pipeline/geo.py` | In uso (M2.1) |
 | hypothesis | MPL-2.0 | Nessuna (solo test, non distribuito) | Test di proprietà della pipeline | In uso (M2.1) |
 | certifi | MPL-2.0 | Nessuna (strumento della pipeline, non distribuito) | Certificati per verificare il TLS dei download | In uso (M2.2.2) |
+| rasterio (con GDAL incluso nel wheel) | BSD-3-Clause (GDAL: MIT) | Nessuna (strumento della pipeline, non distribuito) | Lettura e scrittura dei GeoTIFF | In uso (M2.3.1) |
+| numpy | BSD-3-Clause | Nessuna (strumento della pipeline, non distribuito) | Calcoli sulle griglie di quote | In uso (M2.3.1) |
 | jsonschema | MIT | Nessuna nel sito (strumento della pipeline, non distribuito) | Validazione di `content/world.json` con lo schema esportato da Zod | In uso (M2.2.1) |
 
 **ODbL e share-alike.** Le nostre geometrie degli edifici sono costruite direttamente da dati OSM: potrebbero essere considerate un *Derivative Database*. Per essere conformi in ogni interpretazione:

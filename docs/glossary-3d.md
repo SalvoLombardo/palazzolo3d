@@ -194,7 +194,7 @@ La GPU usa numeri `float32` (~7 cifre significative). Coordinate grandi come que
 ### DEM, DTM, DSM
 
 **DEM** (*Digital Elevation Model*): griglia di quote, termine generico. **DTM** (*Terrain*): quota del suolo nudo, senza edifici né alberi — quello che ci serve. **DSM** (*Surface*): include edifici e vegetazione (Copernicus GLO-30 è un DSM). La **risoluzione** (10 m, 2 m) è la distanza tra due punti della griglia.
-**Dove**: [data-pipeline.md](data-pipeline.md), `pipeline/palazzolo_pipeline/terrain.py`.
+**Dove**: [data-pipeline.md](data-pipeline.md), `pipeline/palazzolo_pipeline/terrain/raster.py` (campionamento del DEM sui nodi di una griglia UTM 33N per zona, M2.3.1).
 
 ### TIN
 
