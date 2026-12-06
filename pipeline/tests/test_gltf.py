@@ -6,6 +6,7 @@ del contenitore, allineamenti, accessor e dati devono tornare identici.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import struct
 from typing import Any
@@ -118,6 +119,39 @@ def test_odd_sizes_are_padded_to_four_bytes() -> None:
 
 def test_the_same_mesh_gives_the_same_bytes() -> None:
     assert encode_glb(quad(), generator="test") == encode_glb(quad(), generator="test")
+
+
+def test_application_attributes_and_list_extras_are_written() -> None:
+    ids = np.array([0, 0, 1, 1], dtype=np.float32)
+    mesh = dataclasses.replace(
+        quad(), extras={"buildingIds": ["way/1", "way/2"]}, custom_attributes={"_BUILDING_ID": ids}
+    )
+    document, binary = read_glb(encode_glb(mesh, generator="test"))
+
+    primitive = document["meshes"][0]["primitives"][0]
+    assert document["meshes"][0]["extras"] == {"buildingIds": ["way/1", "way/2"]}
+    assert list(primitive["attributes"]) == ["POSITION", "NORMAL", "_BUILDING_ID"]
+    building_ids = accessor(document, binary, primitive["attributes"]["_BUILDING_ID"])
+    np.testing.assert_array_equal(building_ids.ravel(), ids)
+    # Gli indici vengono dopo gli attributi e restano leggibili.
+    indices = accessor(document, binary, primitive["indices"])
+    np.testing.assert_array_equal(indices.reshape(-1, 3), mesh.triangles)
+
+
+@pytest.mark.parametrize(
+    "attributes",
+    [
+        {"BUILDING_ID": np.zeros(4, np.float32)},  # manca il `_` iniziale
+        {"_BUILDING_ID": np.zeros(3, np.float32)},  # un valore in meno dei vertici
+    ],
+    ids=["no-underscore", "wrong-count"],
+)
+def test_invalid_application_attributes_are_rejected(
+    attributes: dict[str, npt.NDArray[np.float32]],
+) -> None:
+    mesh = dataclasses.replace(quad(), custom_attributes=attributes)
+    with pytest.raises(ValueError, match="must start with"):
+        encode_glb(mesh, generator="test")
 
 
 @pytest.mark.parametrize(

@@ -74,7 +74,10 @@ class GltfMesh:
     triangles: npt.NDArray[np.uint32]  # (m, 3)
     material: PbrMaterial
     #: Dati liberi dell'applicazione: GLTFLoader di Three.js li copia in `mesh.userData`.
-    extras: Mapping[str, int | float | str] = field(default_factory=dict)
+    extras: Mapping[str, int | float | str | list[str]] = field(default_factory=dict)
+    #: Attributi per vertice dell'applicazione (un float32 per vertice). La specifica vuole che
+    #: il nome inizi con `_` (es. `_BUILDING_ID`); GLTFLoader lo rende minuscolo (`_building_id`).
+    custom_attributes: Mapping[str, npt.NDArray[np.float32]] = field(default_factory=dict)
 
 
 def encode_glb(mesh: GltfMesh, *, generator: str) -> bytes:
@@ -85,17 +88,28 @@ def encode_glb(mesh: GltfMesh, *, generator: str) -> bytes:
     if mesh.triangles.size == 0 or int(mesh.triangles.max()) >= vertex_count:
         raise ValueError("triangles must reference existing vertices")
 
+    for name, values in mesh.custom_attributes.items():
+        if not name.startswith("_") or values.shape != (vertex_count,):
+            raise ValueError(f"custom attribute {name!r} must start with '_' and have n values")
+
     positions = np.ascontiguousarray(mesh.positions, dtype="<f4")
     normals = np.ascontiguousarray(mesh.normals, dtype="<f4")
+    custom = [
+        (name, np.ascontiguousarray(values, dtype="<f4"))
+        for name, values in mesh.custom_attributes.items()
+    ]
     # Indici a 16 bit quando bastano: metà dei byte, ed è il caso di quasi tutte le zone.
     small = vertex_count <= _MAX_UINT16_VERTICES
     indices = np.ascontiguousarray(mesh.triangles.ravel(), dtype="<u2" if small else "<u4")
 
     binary = bytearray()
     views: list[dict[str, int]] = []
+    # Ordine delle fette: posizioni, normali, attributi dell'applicazione, indici. Senza
+    # attributi in più il file è identico a prima (i GLB del terreno non cambiano).
     for array, target in (
         (positions, _ARRAY_BUFFER),
         (normals, _ARRAY_BUFFER),
+        *((values, _ARRAY_BUFFER) for _, values in custom),
         (indices, _ELEMENT_ARRAY_BUFFER),
     ):
         # Ogni fetta inizia a un multiplo di 4 byte: la specifica lo richiede perché la GPU
@@ -117,8 +131,12 @@ def encode_glb(mesh: GltfMesh, *, generator: str) -> bytes:
                 "name": mesh.name,
                 "primitives": [
                     {
-                        "attributes": {"POSITION": 0, "NORMAL": 1},
-                        "indices": 2,
+                        "attributes": {
+                            "POSITION": 0,
+                            "NORMAL": 1,
+                            **{name: 2 + i for i, (name, _) in enumerate(custom)},
+                        },
+                        "indices": 2 + len(custom),
                         "material": 0,
                         "mode": _TRIANGLES,
                     }
@@ -148,8 +166,17 @@ def encode_glb(mesh: GltfMesh, *, generator: str) -> bytes:
                 "max": [float(v) for v in positions.max(axis=0)],
             },
             {"bufferView": 1, "componentType": _FLOAT, "count": vertex_count, "type": "VEC3"},
+            *(
+                {
+                    "bufferView": 2 + i,
+                    "componentType": _FLOAT,
+                    "count": vertex_count,
+                    "type": "SCALAR",
+                }
+                for i in range(len(custom))
+            ),
             {
-                "bufferView": 2,
+                "bufferView": 2 + len(custom),
                 "componentType": _UNSIGNED_SHORT if small else _UNSIGNED_INT,
                 "count": indices.size,
                 "type": "SCALAR",
