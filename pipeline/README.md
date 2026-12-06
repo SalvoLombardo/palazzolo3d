@@ -14,7 +14,8 @@ Stato: **scheletro** (M0.3). Comandi presenti, logica in arrivo con M2 (terreno)
 cd pipeline
 uv sync                                   # crea .venv e installa le dipendenze dal lockfile
 uv run palazzolo-pipeline --help
-uv run palazzolo-pipeline fetch           # (M2.2) scarica le fonti e verifica i checksum
+uv run palazzolo-pipeline fetch           # scarica le fonti in data/raw/ e verifica i checksum del lock
+uv run palazzolo-pipeline fetch --update-lock  # accetta una fonte cambiata (da fare in una PR)
 uv run palazzolo-pipeline build [--zone ID]  # (M2.3) genera terreno, edifici e strade
 uv run palazzolo-pipeline validate        # (M2.3) valida output e manifest
 
@@ -28,11 +29,14 @@ uv run pip-audit --skip-editable          # vulnerabilità note nelle dipendenze
 
 ```text
 pipeline/
-├── config/palazzolo.toml      # configurazione: CRS, zone (poi AOI, fonti, parametri)
+├── config/palazzolo.toml      # configurazione: CRS (poi fonti e parametri); zone e AOI in content/world.json
 ├── palazzolo_pipeline/
 │   ├── cli.py                 # comandi
 │   ├── config.py              # lettura e convalida della configurazione
 │   ├── geo.py                 # WGS84 → UTM 33N (pyproj) → scena (ADR-0003)
-│   └── world.py               # lettura di content/world.json (origine della scena)
+│   ├── world.py               # lettura di content/world.json: JSON Schema + regole tra campi
+│   └── sources/
+│       ├── fetch.py           # download con sha256 fissati in data/manifest.lock.json
+│       └── coverage.py        # le fonti coprono l'area di interesse?
 └── tests/
 ```

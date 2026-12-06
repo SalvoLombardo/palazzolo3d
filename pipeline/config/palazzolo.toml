@@ -1,15 +1,22 @@
 # Configurazione della pipeline dei dati (docs/data-pipeline.md).
-# Area di interesse, fonti e parametri verranno aggiunti in M2 (terreno) e M3 (edifici).
+# Area di interesse e zone sono dati del mondo: stanno in content/world.json (M2.2.1).
 
 # Sistema di riferimento di lavoro: WGS 84 / UTM fuso 33N. Fisso per ADR-0003.
 crs = "EPSG:32633"
 
-# Zone del mondo (docs/architecture.md §6). I confini geografici arriveranno in M2.2.1.
-[[zones]]
-id = "piazza-del-popolo"
+# Fonti da scaricare con `palazzolo-pipeline fetch`. Le versioni esatte (sha256) sono
+# fissate in data/manifest.lock.json; ogni fonte va anche nel registro delle licenze
+# (docs/data-pipeline.md#licenze-e-attribuzioni).
 
-[[zones]]
-id = "piazza-san-paolo"
-
-[[zones]]
-id = "corso-vittorio-emanuele"
+# TINITALY 1.1 (INGV): DEM a celle di 10 m, riquadri di 50 km in UTM fuso 32N (il fuso
+# esteso copre anche la Sicilia orientale). Il nome del riquadro è l'angolo Sud-Ovest:
+# w41010 = Nord 4100 km, Est 1000 km. La copertura viene dai tag GeoTIFF del file
+# (5010 × 5010 celle da 10 m, angolo in alto a sinistra 999950, 4150050).
+[[sources]]
+id = "tinitaly-w41010"
+kind = "dem"
+url = "https://tinitaly.pi.ingv.it/data_1.1/w41010_s10/w41010_s10.zip"
+license = "CC BY 4.0"
+attribution = "Tarquini S., Isola I., Favalli M., Battistini A., Dotta G. (2023). TINITALY, a digital elevation model of Italy with a 10 meters cell size (Version 1.1). INGV. https://doi.org/10.13127/tinitaly/1.1"
+crs = "EPSG:32632"
+bounds = [999950, 4099950, 1050050, 4150050]

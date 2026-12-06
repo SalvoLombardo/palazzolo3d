@@ -1,4 +1,4 @@
-"""Lettura e coerenza di `content/world.json` (M2.1.1)."""
+"""Lettura e coerenza di `content/world.json` (M2.1.1, M2.2.1)."""
 
 from __future__ import annotations
 
@@ -10,11 +10,29 @@ from typing import Any
 import pytest
 
 from palazzolo_pipeline.geo import lonlat_to_utm33
-from palazzolo_pipeline.world import WorldError, load_world, parse_world
+from palazzolo_pipeline.world import REPO_ROOT, WorldError, load_world, parse_world
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
 WORLD_PATH = REPO_ROOT / "content" / "world.json"
 VALID: dict[str, Any] = json.loads(WORLD_PATH.read_text(encoding="utf-8"))
+# Stessi casi di `src/content/schema/world.test.ts`.
+RULE_CASES: dict[str, Any] = json.loads(
+    (REPO_ROOT / "tests" / "fixtures" / "world-rule-cases.json").read_text(encoding="utf-8")
+)
+
+
+def test_the_real_world_file_is_valid() -> None:
+    world = load_world(WORLD_PATH)
+    assert [zone.id for zone in world.zones] == [
+        "piazza-del-popolo",
+        "corso-vittorio-emanuele",
+        "piazza-san-paolo",
+    ]
+    assert world.zone("piazza-san-paolo").name == "Piazza San Paolo"
+
+
+def test_unknown_zone_is_reported() -> None:
+    with pytest.raises(WorldError, match="Unknown zone 'nowhere'"):
+        load_world(WORLD_PATH).zone("nowhere")
 
 
 def test_the_origin_is_the_osm_point_rounded_to_the_metre() -> None:
@@ -59,19 +77,40 @@ def _with(path: list[str], value: object) -> dict[str, Any]:
 @pytest.mark.parametrize(
     ("path", "value", "message"),
     [
-        (["crs"], "EPSG:4326", "ADR-0003"),
-        (["origin"], [], "origin must be an object"),
-        (["origin", "easting"], "491489", "origin.easting must be a number"),
-        (["origin", "elevation"], True, "origin.elevation must be a number"),
-        (["origin", "osm"], None, "origin.osm must be an object"),
-        (["origin", "osm", "element"], "", "origin.osm.element must be a non-empty string"),
+        (["crs"], "EPSG:4326", "crs: 'EPSG:32633' was expected"),
+        (["origin", "easting"], "491489", "origin.easting: '491489' is not of type 'number'"),
+        (["origin", "osm", "element"], "way-1", "origin.osm.element: 'way-1' does not match"),
+        (["zones"], [], "zones: [] should be non-empty"),
+        (["zones", 0, "id"], "Piazza Grande", "zones.0.id: 'Piazza Grande' does not match"),
+        (["extra"], True, "Additional properties are not allowed"),
     ],
 )
-def test_invalid_fields_are_reported(path: list[str], value: object, message: str) -> None:
-    with pytest.raises(WorldError, match=message):
+def test_the_exported_schema_rejects_the_wrong_shape(
+    path: list[Any], value: object, message: str
+) -> None:
+    with pytest.raises(WorldError, match=r"does not match schemas/world\.schema\.json") as error:
         parse_world(_with(path, value))
+    assert message in str(error.value)
 
 
 def test_non_object_is_rejected() -> None:
-    with pytest.raises(WorldError, match="must contain an object"):
+    with pytest.raises(WorldError, match="is not of type 'object'"):
         parse_world([])
+
+
+@pytest.mark.parametrize("case", RULE_CASES["cases"], ids=lambda case: case["name"])
+def test_cross_field_rules_match_the_shared_cases(case: dict[str, Any]) -> None:
+    with pytest.raises(WorldError, match="inconsistent") as error:
+        parse_world({**VALID, **case["override"]})
+    assert case["error"] in str(error.value)
+
+
+@pytest.mark.parametrize("case", RULE_CASES["valid"], ids=lambda case: case["name"])
+def test_cross_field_rules_accept_the_shared_valid_cases(case: dict[str, Any]) -> None:
+    parse_world({**VALID, **case["override"]})
+
+
+def test_inverted_bounds_are_rejected_although_json_schema_cannot_say_it() -> None:
+    raw = _with(["aoi", "minEasting"], 9_999_999)
+    with pytest.raises(WorldError, match="aoi: min values must be smaller than max values"):
+        parse_world(raw)

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 import pytest
@@ -14,35 +13,57 @@ from palazzolo_pipeline.config import WORKING_CRS, ConfigError, load_config, par
 def test_the_repository_configuration_is_valid() -> None:
     config = load_config(DEFAULT_CONFIG)
     assert config.crs == WORKING_CRS
-    assert [zone.id for zone in config.zones] == [
-        "piazza-del-popolo",
-        "piazza-san-paolo",
-        "corso-vittorio-emanuele",
-    ]
+    (tinitaly,) = config.sources
+    assert tinitaly.id == "tinitaly-w41010"
+    assert tinitaly.filename == "w41010_s10.zip"
+    assert tinitaly.license == "CC BY 4.0"
 
 
-def test_zone_lookup_returns_the_zone() -> None:
-    config = parse_config({"crs": WORKING_CRS, "zones": [{"id": "a"}, {"id": "b"}]})
-    assert config.zone("b").id == "b"
+SOURCE = {
+    "id": "dem-a",
+    "kind": "dem",
+    "url": "https://example.org/a.zip",
+    "license": "CC BY 4.0",
+    "attribution": "Someone",
+    "crs": "EPSG:32632",
+    "bounds": [0, 0, 10, 10],
+}
 
 
-def test_zone_lookup_fails_with_the_list_of_known_zones() -> None:
-    config = parse_config({"crs": WORKING_CRS, "zones": [{"id": "a"}]})
-    with pytest.raises(ConfigError, match=re.escape("Unknown zone 'x'. Known zones: a")):
-        config.zone("x")
+@pytest.mark.parametrize(
+    ("override", "message"),
+    [
+        ({"id": "Tile A"}, "kebab-case slug"),
+        ({"kind": "lidar"}, "kind must be one of"),
+        ({"url": "http://example.org/a.zip"}, "must be an https:// URL"),
+        ({"url": "file:///etc/passwd"}, "must be an https:// URL"),
+        ({"url": "https://example.org/"}, "ending with a file name"),
+        ({"crs": "UTM32"}, "crs must look like"),
+        ({"bounds": [0, 0, 10]}, "bounds must be"),
+        ({"bounds": [10, 0, 0, 10]}, "bounds must be"),
+        ({"bounds": [0, 0, True, 10]}, "bounds must be"),
+        ({"license": ""}, "license must be a non-empty string"),
+    ],
+)
+def test_invalid_sources_are_rejected(override: dict[str, object], message: str) -> None:
+    with pytest.raises(ConfigError, match=message):
+        parse_config({"crs": WORKING_CRS, "sources": [{**SOURCE, **override}]})
+
+
+def test_duplicate_or_malformed_source_lists_are_rejected() -> None:
+    with pytest.raises(ConfigError, match="Duplicate source id"):
+        parse_config({"crs": WORKING_CRS, "sources": [SOURCE, SOURCE]})
+    with pytest.raises(ConfigError, match="must be a list"):
+        parse_config({"crs": WORKING_CRS, "sources": {}})
+    with pytest.raises(ConfigError, match=r"sources\[0\] must be a table"):
+        parse_config({"crs": WORKING_CRS, "sources": ["x"]})
 
 
 @pytest.mark.parametrize(
     ("raw", "message"),
     [
-        ({"zones": [{"id": "a"}]}, "'crs' must be 'EPSG:32633'"),
-        ({"crs": "EPSG:4326", "zones": [{"id": "a"}]}, "'crs' must be 'EPSG:32633'"),
-        ({"crs": WORKING_CRS}, "'zones' must be a non-empty list"),
-        ({"crs": WORKING_CRS, "zones": []}, "'zones' must be a non-empty list"),
-        ({"crs": WORKING_CRS, "zones": ["a"]}, r"zones\[0\] must be a table"),
-        ({"crs": WORKING_CRS, "zones": [{"id": "Piazza Popolo"}]}, "kebab-case slug"),
-        ({"crs": WORKING_CRS, "zones": [{}]}, "kebab-case slug"),
-        ({"crs": WORKING_CRS, "zones": [{"id": "a"}, {"id": "a"}]}, "Duplicate zone id 'a'"),
+        ({}, "'crs' must be 'EPSG:32633'"),
+        ({"crs": "EPSG:4326"}, "'crs' must be 'EPSG:32633'"),
     ],
 )
 def test_invalid_configurations_are_rejected(raw: dict[str, object], message: str) -> None:
