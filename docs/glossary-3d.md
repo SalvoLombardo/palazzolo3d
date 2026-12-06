@@ -150,7 +150,7 @@ Lanciare un raggio (dalla camera attraverso il punto toccato sullo schermo) e tr
 ### glTF e GLB
 
 **glTF 2.0** è lo standard Khronos per trasmettere scene 3D: JSON per la struttura + buffer binari per geometrie/texture. **GLB** è la versione in un unico file binario. È "il JPEG del 3D": Blender lo esporta, Three.js lo carica con `GLTFLoader`. Supporta estensioni (compressione, materiali avanzati).
-**Dove**: `src/engine/assets/gltf.ts` (caricamento, una scena per file, copie con `instantiateModel`), `scripts/build-test-model.ts` (scrittura con glTF Transform), `public/models/test-pillar.glb`, poi `public/world/`.
+**Dove**: `src/engine/assets/gltf.ts` (caricamento, una scena per file, copie con `instantiateModel`), `scripts/build-test-model.ts` (scrittura con glTF Transform), `public/models/test-pillar.glb`, `pipeline/palazzolo_pipeline/gltf.py` (scrittura in Python, byte per byte: intestazione, blocco JSON, blocco BIN; buffer, bufferView e accessor spiegati nel commento iniziale, [ADR-0011](adr/0011-output-della-pipeline.md)), `public/world/terrain/` (terreno delle zone).
 
 ### Compressione: meshopt e KTX2
 

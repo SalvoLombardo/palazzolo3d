@@ -120,7 +120,7 @@ Il file `.github/rulesets/main.json` è la copia versionata del ruleset attivo. 
 - Tutti i file di contenuto sono validati con schema in build ([ADR-0004](adr/0004-contenuti-data-driven-validati-da-schema.md)).
 - Markdown → HTML **in build**, con HTML grezzo disabilitato e sanificazione (allow-list di tag e attributi); link esterni con `rel="noopener noreferrer"`.
 - A runtime: testo inserito con `textContent`, elementi creati con `document.createElement`; **vietato** `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` con dati non costanti (regola ESLint `no-restricted-properties` / `no-unsanitized`).
-- URL nei contenuti validati (solo `https:` o percorsi relativi).
+- URL nei contenuti validati (solo `https:` o percorsi relativi). I file del manifest del mondo (`public/world/manifest.json`) ammettono solo percorsi relativi del tipo `terrain/<zona>.glb`: niente URL, percorsi assoluti o `..` ([ADR-0011](adr/0011-output-della-pipeline.md)).
 - Parametri dell'URL (es. `?test` / `?test=live` della pagina Esplora, `src/app/explore/options.ts`): solo flag confrontati con valori fissi, mai valori interpretati come codice, HTML o percorsi. Allo stesso modo gli attributi `data-bookmark` dei pulsanti sono confrontati con le chiavi note (`Object.hasOwn`, niente accesso a proprietà ereditate come `__proto__`). `?test` non concede nulla in più: rende la scena deterministica e carica una sonda di **sola lettura** (`window.__palazzolo3dTest.snapshot()` restituisce numeri, nessun accesso all'`Engine`), in un chunk che senza il flag non viene scaricato.
 
 <a id="privacy-by-design"></a>
