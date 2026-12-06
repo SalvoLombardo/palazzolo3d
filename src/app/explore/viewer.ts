@@ -1,4 +1,10 @@
-import { cameraActionForKey, Engine, loadDebugPanel, type DebugPanel } from '../../engine';
+import {
+  cameraActionForKey,
+  Engine,
+  loadDebugPanel,
+  type DebugPanel,
+  type ZoneEvent,
+} from '../../engine';
 import { bookmarkFor } from './bookmarks.ts';
 import type { ExploreOptions } from './options.ts';
 import { exploreScene } from './scenes.ts';
@@ -38,9 +44,21 @@ export async function createViewer(
   // `data-ready` la sonda è già disponibile.
   const testProbe = options.probe ? await import('./testProbe.ts') : undefined;
 
+  // Le zone in scena, aggiornate dallo streaming (M2.5): oggi servono alla sonda dei test,
+  // domani all'annuncio dei luoghi raggiunti.
+  const loadedZones = new Set<string>();
+  const onZoneEvent = (event: ZoneEvent): void => {
+    if (event.type === 'loaded') loadedZones.add(event.zoneId);
+    else if (event.type === 'unloaded') loadedZones.delete(event.zoneId);
+    // All'avvio un errore fa fallire `ready` e lo mostra la pagina; dopo, la scena resta
+    // utilizzabile senza quella zona, e lo si segnala solo a chi sviluppa.
+    else if (event.type === 'failed' && engine.isRunning) {
+      console.warn(`Zone "${event.zoneId}" unavailable`, event.error);
+    }
+  };
   // `BASE_URL` è la radice del sito decisa da Astro: il motore riceve indirizzi completi e
   // non conosce la struttura del sito.
-  const scene = exploreScene(options.scene, import.meta.env.BASE_URL);
+  const scene = exploreScene(options.scene, import.meta.env.BASE_URL, onZoneEvent);
   const engine = new Engine({
     canvas,
     camera: scene.camera,
@@ -53,7 +71,7 @@ export async function createViewer(
   engine.events.once('rendered', () => {
     canvas.dataset.ready = '';
   });
-  const removeProbe = testProbe?.installTestProbe(engine, canvas);
+  const removeProbe = testProbe?.installTestProbe(engine, canvas, () => [...loadedZones]);
 
   // Un solo listener per pulsante, rimosso al dispose: la pagina può essere riaperta dalla
   // bfcache e un listener rimasto attaccato comanderebbe un motore già distrutto.
