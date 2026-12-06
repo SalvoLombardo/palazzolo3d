@@ -14,11 +14,12 @@ from __future__ import annotations
 
 import argparse
 import sys
-from collections.abc import Sequence
+import time
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from palazzolo_pipeline import __version__
-from palazzolo_pipeline.config import ConfigError, SourceConfig, load_config
+from palazzolo_pipeline.config import ConfigError, PipelineConfig, SourceConfig, load_config
 from palazzolo_pipeline.manifest import (
     MANIFEST_NAME,
     ManifestError,
@@ -32,10 +33,18 @@ from palazzolo_pipeline.sources.coverage import uncovered_points
 from palazzolo_pipeline.sources.fetch import (
     Downloader,
     FetchError,
+    fetch_file,
     fetch_source,
     http_download,
     read_lock,
+    with_retries,
     write_lock,
+)
+from palazzolo_pipeline.sources.overpass import (
+    aoi_bbox,
+    build_query,
+    normalize_snapshot,
+    query_url,
 )
 from palazzolo_pipeline.terrain.build import build_zone_terrain
 from palazzolo_pipeline.terrain.mesh import MeshError
@@ -126,10 +135,16 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: Sequence[str] | None = None, *, download: Downloader = http_download) -> int:
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    download: Downloader = http_download,
+    sleep: Callable[[float], None] = time.sleep,
+) -> int:
     """Punto di ingresso. Restituisce il codice di uscita invece di chiamare `sys.exit`.
 
-    `download` si può sostituire nei test: nessun test scarica davvero dalla rete.
+    `download` e `sleep` si possono sostituire nei test: nessun test scarica davvero dalla
+    rete né aspetta i secondi dei nuovi tentativi.
     """
     args = build_parser().parse_args(argv)
 
@@ -152,7 +167,7 @@ def main(argv: Sequence[str] | None = None, *, download: Downloader = http_downl
                 file=sys.stderr,
             )
             return EXIT_CONFIG_ERROR
-        return _fetch(config.sources, args.data_dir, args.update_lock, download)
+        return _fetch(config, world, args.data_dir, args.update_lock, download, sleep)
 
     if args.command == "prepare":
         zones = world.zones if args.zone is None else (world.zone(args.zone),)
@@ -166,16 +181,36 @@ def main(argv: Sequence[str] | None = None, *, download: Downloader = http_downl
 
 
 def _fetch(
-    sources: tuple[SourceConfig, ...], data_dir: Path, update_lock: bool, download: Downloader
+    config: PipelineConfig,
+    world: World,
+    data_dir: Path,
+    update_lock: bool,
+    download: Downloader,
+    sleep: Callable[[float], None],
 ) -> int:
     lock_path = data_dir / "manifest.lock.json"
     lock = read_lock(lock_path)
+    raw_dir = data_dir / "raw"
     try:
-        for source in sources:
+        for source in config.sources:
             path, outcome = fetch_source(
-                source, data_dir / "raw", lock, download=download, update_lock=update_lock
+                source, raw_dir, lock, download=download, update_lock=update_lock
             )
             print(f"{source.id}: {outcome} ({path.name})")
+        if config.osm is not None:
+            # Snapshot OSM: la query (e quindi l'URL nel lock) dipende dall'area di interesse e
+            # dalla data; la risposta si normalizza prima del checksum (sources/overpass.py).
+            query = build_query(aoi_bbox(world.aoi, config.crs), config.osm.date)
+            path, outcome = fetch_file(
+                config.osm.id,
+                query_url(config.osm.endpoint, query),
+                raw_dir / config.osm.filename,
+                lock,
+                download=with_retries(download, sleep=sleep),
+                update_lock=update_lock,
+                normalize=normalize_snapshot,
+            )
+            print(f"{config.osm.id}: {outcome} ({path.name})")
     except FetchError as error:
         print(f"error: {error}", file=sys.stderr)
         return EXIT_CONFIG_ERROR

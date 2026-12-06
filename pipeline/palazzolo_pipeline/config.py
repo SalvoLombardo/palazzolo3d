@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlparse
 
+from palazzolo_pipeline.sources.overpass import OsmConfig, OsmError, validate_date
+
 # Sistema di riferimento di lavoro: WGS 84 / UTM fuso 33N (ADR-0003).
 WORKING_CRS = "EPSG:32633"
 
@@ -55,6 +57,8 @@ class PipelineConfig:
 
     crs: str
     sources: tuple[SourceConfig, ...]
+    #: Snapshot OpenStreetMap da Overpass (M3.1.1); assente se la configurazione non lo chiede.
+    osm: OsmConfig | None = None
 
 
 def load_config(path: Path) -> PipelineConfig:
@@ -85,7 +89,40 @@ def parse_config(raw: dict[str, object]) -> PipelineConfig:
     duplicates = sorted({source_id for source_id in ids if ids.count(source_id) > 1})
     if duplicates:
         raise ConfigError(f"Duplicate source id(s): {', '.join(duplicates)}")
-    return PipelineConfig(crs=crs, sources=sources)
+    osm = _parse_osm(raw["osm"]) if "osm" in raw else None
+    if osm is not None and osm.id in ids:
+        raise ConfigError(f"Duplicate source id(s): {osm.id}")
+    return PipelineConfig(crs=crs, sources=sources, osm=osm)
+
+
+def _parse_osm(item: object) -> OsmConfig:
+    if not isinstance(item, dict):
+        raise ConfigError("osm must be a table")
+
+    def text(key: str) -> str:
+        value = item.get(key)
+        if not isinstance(value, str) or not value:
+            raise ConfigError(f"osm.{key} must be a non-empty string")
+        return value
+
+    source_id = text("id")
+    if not _SOURCE_ID.fullmatch(source_id):
+        raise ConfigError(f"osm.id must be a kebab-case slug, got {source_id!r}")
+    endpoint = text("endpoint")
+    parsed = urlparse(endpoint)
+    if parsed.scheme != "https" or not parsed.netloc or parsed.query:
+        raise ConfigError("osm.endpoint must be an https:// URL without a query string")
+    try:
+        date = validate_date(text("date"))
+    except OsmError as error:
+        raise ConfigError(f"osm.date: {error}") from error
+    return OsmConfig(
+        id=source_id,
+        endpoint=endpoint,
+        date=date,
+        license=text("license"),
+        attribution=text("attribution"),
+    )
 
 
 def _parse_source(index: int, item: object) -> SourceConfig:

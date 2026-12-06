@@ -61,18 +61,29 @@ def test_an_invalid_world_file_stops_every_command(
     assert "does not match schemas/world.schema.json" in capsys.readouterr().err
 
 
+OSM_FIXTURE = Path(__file__).parent / "fixtures" / "osm" / "overpass-response.json"
+
+
 def _fake_download(url: str) -> Iterator[bytes]:
-    yield f"content of {url}".encode()
+    # Overpass risponde in JSON (fixture inventata, vedi test_overpass.py); il resto è finto.
+    if "overpass" in url:
+        yield OSM_FIXTURE.read_bytes()
+    else:
+        yield f"content of {url}".encode()
 
 
 def test_fetch_downloads_the_configured_sources_and_writes_the_lock(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert main(["fetch", "--data-dir", str(tmp_path)], download=_fake_download) == 0
-    assert "tinitaly-w41010: locked (w41010_s10.zip)" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "tinitaly-w41010: locked (w41010_s10.zip)" in out
+    assert "osm-palazzolo: locked (osm-palazzolo.json)" in out
     assert (tmp_path / "raw" / "w41010_s10.zip").exists()
     lock = json.loads((tmp_path / "manifest.lock.json").read_text())
-    assert set(lock["sources"]) == {"tinitaly-w41010"}
+    assert set(lock["sources"]) == {"osm-palazzolo", "tinitaly-w41010"}
+    # Nel lock la query intera, con la data fissa: cambiarla richiede `--update-lock`.
+    assert "2026-12-01T00%3A00%3A00Z" in lock["sources"]["osm-palazzolo"]["url"]
 
     # Seconda esecuzione: il file c'è ed è quello fissato, niente da scaricare.
     def no_download(url: str) -> Iterator[bytes]:
@@ -89,7 +100,10 @@ def test_fetch_stops_when_a_source_has_changed(
     (tmp_path / "raw" / "w41010_s10.zip").unlink()
 
     def changed(url: str) -> Iterator[bytes]:
-        yield b"a different file"
+        if "overpass" in url:
+            yield from _fake_download(url)
+        else:
+            yield b"a different file"
 
     assert main(["fetch", "--data-dir", str(tmp_path)], download=changed) == EXIT_CONFIG_ERROR
     assert "checksum mismatch" in capsys.readouterr().err

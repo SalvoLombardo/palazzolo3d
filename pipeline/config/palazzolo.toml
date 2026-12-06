@@ -20,3 +20,14 @@ license = "CC BY 4.0"
 attribution = "Tarquini S., Isola I., Favalli M., Battistini A., Dotta G. (2023). TINITALY, a digital elevation model of Italy with a 10 meters cell size (Version 1.1). INGV. https://doi.org/10.13127/tinitaly/1.1"
 crs = "EPSG:32632"
 bounds = [999950, 4099950, 1050050, 4150050]
+
+# OpenStreetMap (M3.1.1): edifici e strade dell'area di interesse, interrogati su Overpass
+# con una data fissa, così lo snapshot non cambia quando qualcuno modifica la mappa. Il
+# riquadro della query si ricava dall'area di interesse di content/world.json. Aggiornare i
+# dati OSM = cambiare `date` in una PR dedicata, con confronto visivo (docs/data-pipeline.md).
+[osm]
+id = "osm-palazzolo"
+endpoint = "https://overpass-api.de/api/interpreter"
+date = "2026-12-01T00:00:00Z"
+license = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
