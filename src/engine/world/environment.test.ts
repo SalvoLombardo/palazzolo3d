@@ -4,13 +4,20 @@ import { describe, expect, it, vi } from 'vitest';
 import { AssetManager } from '../assets/AssetManager.ts';
 import type { ModelAsset } from '../assets/gltf.ts';
 import type { EngineContext } from '../core/Engine.ts';
+import { GroundHeight } from './groundHeight.ts';
 import { buildLights, environment, SKY_COLOR } from './environment.ts';
 
 function context(invalidate = vi.fn()): EngineContext {
   const assets = new AssetManager<ModelAsset>(() => {
     throw new Error('the environment loads no models');
   });
-  return { scene: new Scene(), camera: new PerspectiveCamera(), assets, invalidate };
+  return {
+    scene: new Scene(),
+    camera: new PerspectiveCamera(),
+    assets,
+    ground: new GroundHeight(),
+    invalidate,
+  };
 }
 
 describe('buildLights', () => {

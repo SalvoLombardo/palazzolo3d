@@ -1,4 +1,4 @@
-import { Group, type Object3D } from 'three';
+import { Group, Mesh, type Object3D } from 'three';
 
 import type { AssetHandle } from '../assets/AssetManager.ts';
 import { instantiateModel, type ModelAsset } from '../assets/gltf.ts';
@@ -12,7 +12,8 @@ import type { Subsystem } from '../core/Subsystem.ts';
  * coordinate di scena: X = Est, Y = quota rispetto all'origine, Z = Sud (ADR-0003). Il
  * motore non sposta né ruota nulla: un terreno al posto sbagliato sarebbe un errore della
  * pipeline, e lo coglierebbero i suoi test. Normali e materiale (opaco, color terra) sono
- * dentro i file.
+ * dentro i file. La superficie va anche nella quota del suolo (`context.ground`), che tiene
+ * la camera sopra i pendii (M2.4.2).
  *
  * Il motore non sa nulla di Palazzolo né del manifest: riceve l'elenco dei file da chi lo
  * usa (`src/app/`), già validato. Per ora carica tutte le zone all'avvio; lo streaming per
@@ -43,6 +44,8 @@ class TerrainLayerSubsystem implements Subsystem {
   /** Nodo che raccoglie tutte le zone: un solo `remove` per togliere il terreno. */
   private readonly root = new Group();
   private placed: PlacedTile[] = [];
+  /** Le mesh registrate nella quota del suolo, da togliere al `dispose()`. */
+  private groundKeys: Mesh[] = [];
   private disposed = false;
 
   constructor(context: EngineContext, options: TerrainLayerOptions) {
@@ -75,9 +78,40 @@ class TerrainLayerSubsystem implements Subsystem {
       const instance = instantiateModel(handle.asset);
       instance.name = `terrain-${this.tiles[index]?.id ?? String(index)}`;
       this.root.add(instance);
+      this.registerGround(instance);
       return { handle, instance };
     });
     this.context.invalidate();
+  }
+
+  /**
+   * Dà alla quota del suolo i triangoli della superficie di ogni mesh. La pipeline mette prima
+   * la superficie e poi le gonne, e scrive nelle `extras` del GLB (che GLTFLoader copia in
+   * `userData`) quanti sono i triangoli della superficie: le gonne, verticali, restano fuori.
+   */
+  private registerGround(instance: Object3D): void {
+    instance.updateMatrixWorld(true);
+    instance.traverse((child) => {
+      if (!(child instanceof Mesh)) return;
+      const mesh = child as Mesh;
+      const { index } = mesh.geometry;
+      if (index === null) return;
+      // Coordinate di scena: il GLB è già nel sistema del mondo, ma si applica comunque la
+      // matrice del nodo, così un'eventuale trasformazione non darebbe quote sbagliate.
+      const positions = mesh.geometry
+        .getAttribute('position')
+        .clone()
+        .applyMatrix4(mesh.matrixWorld);
+      const extras = mesh.userData as { surfaceTriangles?: unknown };
+      const triangleCount =
+        typeof extras.surfaceTriangles === 'number' ? extras.surfaceTriangles : index.count / 3;
+      this.context.ground.add(mesh, {
+        positions: positions.array,
+        indices: index.array,
+        triangleCount,
+      });
+      this.groundKeys.push(mesh);
+    });
   }
 
   /**
@@ -97,6 +131,8 @@ class TerrainLayerSubsystem implements Subsystem {
       handle.release();
     }
     this.placed = [];
+    for (const key of this.groundKeys) this.context.ground.remove(key);
+    this.groundKeys = [];
     this.root.removeFromParent();
   }
 }

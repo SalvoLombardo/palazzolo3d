@@ -14,6 +14,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AssetManager, type AssetLoader } from '../assets/AssetManager.ts';
 import type { ModelAsset } from '../assets/gltf.ts';
 import type { EngineContext } from '../core/Engine.ts';
+import { GroundHeight } from './groundHeight.ts';
 import { assertValidConstraints } from '../camera/cameraView.ts';
 import {
   buildTestScene,
@@ -114,7 +115,13 @@ describe('testScene subsystem', () => {
   }
 
   function context(invalidate = vi.fn(), assets = fakeModels().assets): EngineContext {
-    return { scene: new Scene(), camera: new PerspectiveCamera(), assets, invalidate };
+    return {
+      scene: new Scene(),
+      camera: new PerspectiveCamera(),
+      assets,
+      ground: new GroundHeight(),
+      invalidate,
+    };
   }
 
   it('adds the scene and requests a frame', async () => {

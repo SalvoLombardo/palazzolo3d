@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AssetManager, type AssetLoader } from '../assets/AssetManager.ts';
 import type { ModelAsset } from '../assets/gltf.ts';
 import type { EngineContext } from '../core/Engine.ts';
+import { GroundHeight } from './groundHeight.ts';
 import { terrainLayer } from './terrainLayer.ts';
 
 const TILES = [
@@ -40,7 +41,13 @@ function fakeTerrain() {
 }
 
 function context(assets: AssetManager<ModelAsset>, invalidate = vi.fn()): EngineContext {
-  return { scene: new Scene(), camera: new PerspectiveCamera(), assets, invalidate };
+  return {
+    scene: new Scene(),
+    camera: new PerspectiveCamera(),
+    assets,
+    ground: new GroundHeight(),
+    invalidate,
+  };
 }
 
 /** Avvia il layer e attende che abbia chiesto tutti i file. */
@@ -122,5 +129,21 @@ describe('terrainLayer', () => {
 
     expect(terrain.assets.size).toBe(0);
     expect(ctx.scene.children).toHaveLength(0);
+  });
+
+  it('gives the surface triangles to the ground height and takes them back on dispose', async () => {
+    const terrain = fakeTerrain();
+    const ctx = context(terrain.assets);
+    const { subsystem, init } = await start(terrain, ctx);
+    for (const tile of TILES) terrain.finish(tile.url);
+    await init;
+
+    // Il cubo finto (1 m, centrato nell'origine): la sua faccia più alta è a y = 0,5.
+    expect(ctx.ground.size).toBe(TILES.length);
+    expect(ctx.ground.heightAt(0.1, 0.2)).toBeCloseTo(0.5);
+
+    subsystem.dispose();
+    expect(ctx.ground.size).toBe(0);
+    expect(ctx.ground.heightAt(0.1, 0.2)).toBeUndefined();
   });
 });
