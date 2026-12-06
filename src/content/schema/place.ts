@@ -91,6 +91,12 @@ export const PlaceholderSpecSchema = z.discriminatedUnion('kind', [ChurchBaroque
 export const MonumentRefSchema = z
   .object({
     assetId: SlugSchema,
+    /**
+     * Edificio OSM che il monumento rappresenta. Il layer degli edifici estrusi lo contiene già
+     * come blocco: la pipeline lo toglierà, così segnaposto o modello non si sovrappongono a
+     * un doppione (M4.3).
+     */
+    osm: OsmElementSchema.optional(),
     /** Punto di ancoraggio: il centro della base della facciata. La quota la dà il terreno. */
     anchor: UtmPointSchema,
     /**

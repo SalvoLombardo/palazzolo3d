@@ -165,8 +165,16 @@ describe('checkContent', () => {
           .replace('"easting": 500010', '"easting": 499800'),
       );
       expect(check(files)).toEqual([
-        { file: PLACE, line: 5, message: 'location must lie inside zone "piazza"' },
-        { file: PLACE, line: 9, message: 'monument.anchor must lie inside zone "piazza"' },
+        {
+          file: PLACE,
+          line: lineIn(files, PLACE, '"location"'),
+          message: 'location must lie inside zone "piazza"',
+        },
+        {
+          file: PLACE,
+          line: lineIn(files, PLACE, '"anchor"'),
+          message: 'monument.anchor must lie inside zone "piazza"',
+        },
       ]);
     });
 
