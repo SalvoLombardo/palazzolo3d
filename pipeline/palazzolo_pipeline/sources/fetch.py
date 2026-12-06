@@ -11,8 +11,10 @@ from __future__ import annotations
 import hashlib
 import json
 import ssl
+import time
+import urllib.error
 import urllib.request
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -54,6 +56,44 @@ def http_download(url: str) -> Iterator[bytes]:
     ) as response:
         while chunk := response.read(CHUNK_SIZE):
             yield chunk
+
+
+#: Risposte HTTP che indicano un problema passeggero del server (troppe richieste, gateway).
+TRANSIENT_HTTP_CODES = frozenset({429, 502, 503, 504})
+
+
+def with_retries(
+    download: Downloader,
+    *,
+    attempts: int = 4,
+    wait_seconds: Callable[[int], float] = lambda attempt: 10.0 * attempt,
+    sleep: Callable[[float], None] = time.sleep,
+) -> Downloader:
+    """Ritenta un download che fallisce per un errore passeggero, con attese crescenti.
+
+    Serve ai servizi pubblici condivisi come Overpass, che sotto carico rispondono 429 o 502.
+    Si ritenta solo se l'errore arriva prima del primo blocco di dati: a download iniziato
+    non si può ripartire senza che chi legge riceva dati doppi.
+    """
+
+    def retrying(url: str) -> Iterator[bytes]:
+        for attempt in range(1, attempts + 1):
+            try:
+                # Anche la chiamata sta nel `try`: un downloader può fallire subito, non solo
+                # al primo blocco.
+                chunks = iter(download(url))
+                first = next(chunks, None)
+            except urllib.error.HTTPError as error:
+                if error.code not in TRANSIENT_HTTP_CODES or attempt == attempts:
+                    raise
+                sleep(wait_seconds(attempt))
+                continue
+            if first is not None:
+                yield first
+                yield from chunks
+            return
+
+    return retrying
 
 
 def read_lock(path: Path) -> dict[str, LockEntry]:
@@ -101,16 +141,42 @@ def fetch_source(
     update_lock: bool = False,
     today: date | None = None,
 ) -> tuple[Path, str]:
-    """Garantisce che `raw_dir/<file>` sia la versione fissata nel lock.
+    """Garantisce che `raw_dir/<file>` sia la versione fissata nel lock (vedi `fetch_file`)."""
+    return fetch_file(
+        source.id,
+        source.url,
+        raw_dir / source.filename,
+        lock,
+        download=download,
+        update_lock=update_lock,
+        today=today,
+    )
+
+
+def fetch_file(
+    source_id: str,
+    url: str,
+    target: Path,
+    lock: dict[str, LockEntry],
+    *,
+    download: Downloader = http_download,
+    update_lock: bool = False,
+    today: date | None = None,
+    normalize: Callable[[bytes], bytes] | None = None,
+) -> tuple[Path, str]:
+    """Garantisce che `target` sia la versione di `url` fissata nel lock.
 
     Restituisce il percorso e cosa è successo (`"up to date"`, `"downloaded"`, `"locked"`,
     `"lock updated"`). Aggiorna `lock` in memoria; scriverlo su disco spetta al chiamante.
+
+    `normalize` trasforma la risposta prima del checksum: serve alle fonti che aggiungono
+    dati variabili a ogni risposta (Overpass, `overpass.normalize_snapshot`). In quel caso
+    la risposta si tiene in memoria intera: va bene per pochi MB, non per un DEM.
     """
-    target = raw_dir / source.filename
-    entry = lock.get(source.id)
-    if entry is not None and entry.url != source.url and not update_lock:
+    entry = lock.get(source_id)
+    if entry is not None and entry.url != url and not update_lock:
         raise FetchError(
-            f"{source.id}: the configured URL differs from the lock "
+            f"{source_id}: the configured URL differs from the lock "
             f"({entry.url}); run `fetch --update-lock` to accept the new source"
         )
     if entry is not None and target.exists() and file_sha256(target) == entry.sha256:
@@ -118,33 +184,39 @@ def fetch_source(
 
     # Si scrive su un file temporaneo e lo si rinomina solo se il contenuto è quello giusto:
     # un download interrotto o diverso non lascia mai un file "valido" a metà.
-    raw_dir.mkdir(parents=True, exist_ok=True)
+    target.parent.mkdir(parents=True, exist_ok=True)
     partial = target.with_name(target.name + ".part")
     digest = hashlib.sha256()
     size = 0
     try:
+        chunks: Iterable[bytes] = download(url)
+        if normalize is not None:
+            chunks = [normalize(b"".join(chunks))]
         with partial.open("wb") as file:
-            for chunk in download(source.url):
+            for chunk in chunks:
                 digest.update(chunk)
                 size += len(chunk)
                 file.write(chunk)
     except OSError as error:
         partial.unlink(missing_ok=True)
-        raise FetchError(f"{source.id}: download failed: {error}") from error
+        raise FetchError(f"{source_id}: download failed: {error}") from error
+    except ValueError as error:
+        partial.unlink(missing_ok=True)
+        raise FetchError(f"{source_id}: invalid response: {error}") from error
 
     sha256 = digest.hexdigest()
     if entry is not None and sha256 != entry.sha256 and not update_lock:
         partial.unlink()
         raise FetchError(
-            f"{source.id}: checksum mismatch: expected {entry.sha256}, got {sha256}. "
+            f"{source_id}: checksum mismatch: expected {entry.sha256}, got {sha256}. "
             "The source has changed: check it, then run `fetch --update-lock`"
         )
     partial.replace(target)
 
-    if entry is not None and sha256 == entry.sha256 and entry.url == source.url:
+    if entry is not None and sha256 == entry.sha256 and entry.url == url:
         return target, "downloaded"
-    lock[source.id] = LockEntry(
-        url=source.url,
+    lock[source_id] = LockEntry(
+        url=url,
         sha256=sha256,
         size=size,
         retrieved=(today or date.today()).isoformat(),
