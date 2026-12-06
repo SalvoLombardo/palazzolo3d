@@ -15,7 +15,10 @@ requires-python = ">=3.14,<3.15"
 # - rasterio (BSD-3, GDAL incluso nel wheel) e numpy (BSD-3): lettura/scrittura dei GeoTIFF e
 #   calcoli sulle griglie di quote (M2.3.1).
 # - scipy (BSD-3): triangolazione di Delaunay (Qhull) per la TIN del terreno (M2.3.2, ADR-0010).
-# Le altre (shapely, trimesh) arriveranno con M2-M3.
+# - shapely (BSD-3, con GEOS incluso nel wheel, LGPL-2.1 a collegamento dinamico): validità e
+#   riparazione dei poligoni degli edifici, semplificazione, aree (M3.2.1). Riparare a mano
+#   auto-intersezioni e cortili sarebbe fragile; GEOS è la libreria di riferimento (PostGIS,
+#   QGIS). Strumento della pipeline: non finisce nel sito.
 dependencies = [
   "certifi==2026.11.20",
   "jsonschema==4.26.0",
@@ -23,6 +26,7 @@ dependencies = [
   "pyproj==3.8.0",
   "rasterio==1.5.2",
   "scipy==1.18.1",
+  "shapely==2.2.0",
 ]
 
 [project.scripts]
@@ -37,6 +41,7 @@ dev = [
   "ruff==0.17.6",
   "scipy-stubs==1.18.1.1",
   "types-jsonschema==4.26.0.20261006",
+  "types-shapely==2.2.0.20261204",
 ]
 
 [build-system]
