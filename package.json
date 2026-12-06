@@ -26,10 +26,11 @@
     "test:e2e": "astro build && playwright test --project=e2e-desktop --project=e2e-mobile",
     "test:visual": "bash scripts/test-visual.sh",
     "test:visual:update": "bash scripts/test-visual.sh --update-snapshots",
-    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run test:e2e && npm run check:budgets && npm run check:links",
+    "verify": "npm run format:check && npm run lint && npm run content:check && npm run typecheck && npm run test:coverage && npm run test:e2e && npm run check:budgets && npm run check:links",
     "check:budgets": "node scripts/check-budgets.ts",
     "schema:export": "node scripts/export-schemas.ts",
-    "check:links": "node scripts/check-links.ts"
+    "check:links": "node scripts/check-links.ts",
+    "content:check": "node scripts/content-check.ts"
   },
   "dependencies": {
     "astro": "7.4.14",
@@ -55,6 +56,7 @@
     "prettier-plugin-astro": "1.1.2",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
   }
 }
