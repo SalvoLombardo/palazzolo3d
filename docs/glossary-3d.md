@@ -9,7 +9,7 @@
 - Basi: [GPU, WebGL e WebGPU](#gpu-webgl-e-webgpu) · [Renderer](#renderer) · [Scene graph](#scene-graph) · [Trasformazioni](#trasformazioni) · [Sistema di coordinate](#sistema-di-coordinate) · [Render loop](#render-loop)
 - Oggetti: [Mesh, geometria, materiale](#mesh-geometria-materiale) · [Vertici, triangoli e indici](#vertici-triangoli-e-indici) · [Normali](#normali) · [UV mapping](#uv-mapping) · [Texture e mipmap](#texture-e-mipmap) · [Shader](#shader)
 - Luce e colore: [Luci](#luci) · [Materiali PBR](#materiali-pbr) · [Ombre e shadow map](#ombre-e-shadow-map) · [Spazio colore e tone mapping](#spazio-colore-e-tone-mapping)
-- Vista: [Camera](#camera) · [Coordinate sferiche](#coordinate-sferiche) · [Interpolazione ed easing](#interpolazione-ed-easing) · [Frustum e frustum culling](#frustum-e-frustum-culling) · [Depth buffer e z-fighting](#depth-buffer-e-z-fighting) · [Device pixel ratio](#device-pixel-ratio) · [Raycasting](#raycasting)
+- Vista: [Camera](#camera) · [Coordinate sferiche](#coordinate-sferiche) · [Interpolazione ed easing](#interpolazione-ed-easing) · [Frustum e frustum culling](#frustum-e-frustum-culling) · [Quota del suolo](#quota-del-suolo) · [Depth buffer e z-fighting](#depth-buffer-e-z-fighting) · [Device pixel ratio](#device-pixel-ratio) · [Raycasting](#raycasting)
 - Asset: [glTF e GLB](#gltf-e-glb) · [Compressione: meshopt e KTX2](#compressione-meshopt-e-ktx2)
 - Prestazioni: [Draw call](#draw-call) · [Instancing](#instancing) · [Merge e BatchedMesh](#merge-e-batchedmesh) · [LOD](#lod) · [Dispose](#dispose) · [Precisione float32](#precisione-float32)
 - Dati geografici: [DEM, DTM, DSM](#dem-dtm-dsm) · [TIN](#tin) · [Gonne (skirts)](#gonne-skirts) · [Proiezione UTM](#proiezione-utm)
@@ -129,6 +129,11 @@ Un modo di indicare un punto attorno a un centro con **tre numeri diversi da x, 
 
 Il **frustum** è il volume visibile dalla camera (una piramide tronca tra *near* e *far*). Il **frustum culling** scarta gli oggetti fuori da questo volume prima di disegnarli: Three.js lo fa automaticamente per ogni mesh usando la sua *bounding sphere*. Per questo unire *troppo* (un'unica mesh enorme) può peggiorare: non viene mai scartata.
 **Dove**: `src/engine/world/` (dimensione delle zone e dei blocchi uniti).
+
+### Quota del suolo
+
+"A che altezza è il terreno sotto questo punto?". Si risponde cercando il triangolo della superficie che contiene il punto, visto dall'alto, e interpolando le quote dei suoi tre vertici con le coordinate baricentriche (tre pesi che sommano a 1, come fa la GPU quando disegna). Per non provare tutti i triangoli a ogni domanda li si distribuisce in una **griglia uniforme** di celle: come un indice in un database, si consulta solo la cella del punto. Serve a tenere la camera sopra i pendii e, più avanti, a posare oggetti sul terreno.
+**Dove**: `src/engine/world/groundHeight.ts` (M2.4.2, celle da 20 m, gonne escluse), `src/engine/camera/CameraControlsSubsystem.ts` (`keepAboveGround`: la camera resta almeno 2 m sopra il suolo).
 
 ### Depth buffer e z-fighting
 

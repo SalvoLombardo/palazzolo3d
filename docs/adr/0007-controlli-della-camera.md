@@ -37,6 +37,10 @@ Vincoli del progetto: dipendenze minime e motivate, licenze compatibili, codice 
 
 Le **transizioni tra bookmark** sono un modulo nostro di funzioni pure (interpolazione di posizione e bersaglio con easing), con durata 0 quando `prefers-reduced-motion` è attivo o in modalità deterministica.
 
+## Attuazione: camera e terreno (M2.4.2)
+
+L'angolo polare massimo tiene la camera sopra il piano del bersaglio, ma sul terreno vero i pendii intorno possono essere più alti del bersaglio. Dopo ogni `controls.update()`, e prima del disegno, `CameraControlsSubsystem` chiede la quota del suolo sotto la camera (`GroundHeight`, alimentata dal layer del terreno) e, se serve, alza la camera in verticale fino a 2 m sopra il suolo, rivolgendola di nuovo al bersaglio. Il bersaglio non cambia: si continua a girare attorno allo stesso punto, solo un po' più dall'alto. Non si è usato il raycasting di Three.js perché a ogni frame proverebbe tutti i triangoli della scena; la griglia uniforme ne guarda solo pochi.
+
 ## Conseguenze
 
 - Positive:

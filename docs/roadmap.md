@@ -130,7 +130,7 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | M2.3.3 ✅ | Export GLB + manifest del mondo; esecuzione deterministica | Due esecuzioni → stesso hash | pytest: determinismo; validazione manifest con JSON Schema |
 | **M2.4** | **Terreno nel motore** | | |
 | M2.4.1 ✅ | Layer `terrain` caricato dal manifest; normali e materiale semplice | Il terreno di Palazzolo è visibile e orientato correttamente (Nord = −Z) | Test visivo: vista dall'alto confrontata con riferimento; unit: Nord → z < 0 |
-| M2.4.2 | Campionamento quota per vincolare la camera | La camera non entra nel terreno | Unit su campionatore; E2E: zoom estremo |
+| M2.4.2 ✅ | Campionamento quota per vincolare la camera | La camera non entra nel terreno | Unit su campionatore; E2E: zoom estremo |
 | **M2.5** | **Streaming delle zone** | | |
 | M2.5.1 | `ZoneManager` con raggi e isteresi | Zone caricate/scaricate al muoversi della camera | Unit: percorso simulato della camera → sequenza attesa di eventi |
 | M2.5.2 | Annullamento caricamenti e dispose | Nessun leak muovendosi avanti e indietro | E2E memoria |

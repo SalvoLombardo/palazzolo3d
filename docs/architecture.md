@@ -167,6 +167,7 @@ Il motore definisce **i propri tipi di input** (es. `EngineWorldDescriptor`); è
 | `world/ZoneManager` | Decide quali zone caricare/scaricare in base alla camera, con isteresi | [LOD](glossary-3d.md#lod) |
 | `world/environment` | Cielo e luci (emisferica + sole), comuni a ogni scena (M2.4.1) | [luci](glossary-3d.md#luci) |
 | `world/terrainLayer` | Terreno (M2.4.1): un GLB per zona, già in coordinate di scena, caricato tramite l'`AssetManager` e restituito alla cache al `dispose()`; riceve l'elenco dei file da `app/` | [glTF](glossary-3d.md#gltf-e-glb), [TIN](glossary-3d.md#tin) |
+| `world/groundHeight` | Quota del suolo sotto un punto (M2.4.2): i layer di terreno registrano i triangoli della superficie, la camera la usa per restare almeno 2 m sopra i pendii | [quota del suolo](glossary-3d.md#quota-del-suolo) |
 | `world/testScene` | Scena di prova (M1.3): piano, quattro solidi e un cono che indica il nord; dal M1.6 anche un modello GLB compresso (il pilastro di prova). Da M2.4.1 resta per gli e2e del motore (`?scene=test`) | [mesh](glossary-3d.md#mesh-geometria-materiale) |
 | `world/layers` | Terreno, edifici, strade, monumenti, arredi: ogni layer sa costruirsi da un descrittore e distruggersi | [mesh](glossary-3d.md#mesh-geometria-materiale), [instancing](glossary-3d.md#instancing) |
 | `procedural/` | Genera segnaposto low-poly da parametri (chiesa barocca, campanile, fontana) | [geometria](glossary-3d.md#mesh-geometria-materiale) |
