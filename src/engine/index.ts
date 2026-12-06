@@ -34,6 +34,8 @@ export {
   testScene,
   type TestSceneOptions,
 } from './world/testScene.ts';
+export { environment, SKY_COLOR } from './world/environment.ts';
+export { terrainLayer, type TerrainLayerOptions, type TerrainTile } from './world/terrainLayer.ts';
 export {
   azimuthToDirection,
   azimuthToYaw,
