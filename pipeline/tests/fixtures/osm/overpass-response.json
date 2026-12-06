@@ -1,213 +1,185 @@
 {
- "version": 0.6,
- "generator": "Overpass API 0.7.62.8 5c8ebc4b",
- "osm3s": {
-  "timestamp_osm_base": "2026-12-06T09:00:00Z",
-  "timestamp_areas_base": "2026-12-06T08:00:00Z",
-  "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
- },
- "elements": [
-  {
-   "type": "relation",
-   "id": 5001,
-   "members": [
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.8 5c8ebc4b",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-06T09:00:00Z",
+    "timestamp_areas_base": "2026-12-06T08:00:00Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
     {
-     "type": "way",
-     "ref": 1003,
-     "role": "outer"
+      "type": "relation",
+      "id": 5001,
+      "members": [
+        {
+          "type": "way",
+          "ref": 1003,
+          "role": "outer"
+        },
+        {
+          "type": "way",
+          "ref": 1004,
+          "role": "inner"
+        }
+      ],
+      "tags": {
+        "building": "yes",
+        "type": "multipolygon",
+        "building:levels": "3"
+      }
     },
     {
-     "type": "way",
-     "ref": 1004,
-     "role": "inner"
+      "type": "way",
+      "id": 1005,
+      "nodes": [401, 402, 403],
+      "tags": {
+        "highway": "residential",
+        "name": "Via di prova"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1004,
+      "nodes": [311, 312, 313, 314, 311]
+    },
+    {
+      "type": "way",
+      "id": 1003,
+      "nodes": [301, 302, 303, 304, 301]
+    },
+    {
+      "type": "way",
+      "id": 1002,
+      "nodes": [201, 202, 203, 204, 201],
+      "tags": {
+        "amenity": "place_of_worship",
+        "building": "church",
+        "height": "18",
+        "name": "Chiesa di prova"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1001,
+      "nodes": [101, 102, 103, 104, 101],
+      "tags": {
+        "building": "house",
+        "building:levels": "2"
+      }
+    },
+    {
+      "type": "node",
+      "id": 403,
+      "lat": 37.0615,
+      "lon": 14.9015
+    },
+    {
+      "type": "node",
+      "id": 402,
+      "lat": 37.0605,
+      "lon": 14.9005
+    },
+    {
+      "type": "node",
+      "id": 401,
+      "lat": 37.0599,
+      "lon": 14.8999
+    },
+    {
+      "type": "node",
+      "id": 314,
+      "lat": 37.0622,
+      "lon": 14.90215
+    },
+    {
+      "type": "node",
+      "id": 313,
+      "lat": 37.0622,
+      "lon": 14.90225
+    },
+    {
+      "type": "node",
+      "id": 312,
+      "lat": 37.0621,
+      "lon": 14.90225
+    },
+    {
+      "type": "node",
+      "id": 311,
+      "lat": 37.0621,
+      "lon": 14.90215
+    },
+    {
+      "type": "node",
+      "id": 304,
+      "lat": 37.0623,
+      "lon": 14.902
+    },
+    {
+      "type": "node",
+      "id": 303,
+      "lat": 37.0623,
+      "lon": 14.9024
+    },
+    {
+      "type": "node",
+      "id": 302,
+      "lat": 37.062,
+      "lon": 14.9024
+    },
+    {
+      "type": "node",
+      "id": 301,
+      "lat": 37.062,
+      "lon": 14.902
+    },
+    {
+      "type": "node",
+      "id": 204,
+      "lat": 37.0614,
+      "lon": 14.901
+    },
+    {
+      "type": "node",
+      "id": 203,
+      "lat": 37.0614,
+      "lon": 14.9013
+    },
+    {
+      "type": "node",
+      "id": 202,
+      "lat": 37.061,
+      "lon": 14.9013
+    },
+    {
+      "type": "node",
+      "id": 201,
+      "lat": 37.061,
+      "lon": 14.901
+    },
+    {
+      "type": "node",
+      "id": 104,
+      "lat": 37.06009,
+      "lon": 14.9
+    },
+    {
+      "type": "node",
+      "id": 103,
+      "lat": 37.06009,
+      "lon": 14.90011
+    },
+    {
+      "type": "node",
+      "id": 102,
+      "lat": 37.06,
+      "lon": 14.90011
+    },
+    {
+      "type": "node",
+      "id": 101,
+      "lat": 37.06,
+      "lon": 14.9
     }
-   ],
-   "tags": {
-    "building": "yes",
-    "type": "multipolygon",
-    "building:levels": "3"
-   }
-  },
-  {
-   "type": "way",
-   "id": 1005,
-   "nodes": [
-    401,
-    402,
-    403
-   ],
-   "tags": {
-    "highway": "residential",
-    "name": "Via di prova"
-   }
-  },
-  {
-   "type": "way",
-   "id": 1004,
-   "nodes": [
-    311,
-    312,
-    313,
-    314,
-    311
-   ]
-  },
-  {
-   "type": "way",
-   "id": 1003,
-   "nodes": [
-    301,
-    302,
-    303,
-    304,
-    301
-   ]
-  },
-  {
-   "type": "way",
-   "id": 1002,
-   "nodes": [
-    201,
-    202,
-    203,
-    204,
-    201
-   ],
-   "tags": {
-    "amenity": "place_of_worship",
-    "building": "church",
-    "height": "18",
-    "name": "Chiesa di prova"
-   }
-  },
-  {
-   "type": "way",
-   "id": 1001,
-   "nodes": [
-    101,
-    102,
-    103,
-    104,
-    101
-   ],
-   "tags": {
-    "building": "house",
-    "building:levels": "2"
-   }
-  },
-  {
-   "type": "node",
-   "id": 403,
-   "lat": 37.0615,
-   "lon": 14.9015
-  },
-  {
-   "type": "node",
-   "id": 402,
-   "lat": 37.0605,
-   "lon": 14.9005
-  },
-  {
-   "type": "node",
-   "id": 401,
-   "lat": 37.0599,
-   "lon": 14.8999
-  },
-  {
-   "type": "node",
-   "id": 314,
-   "lat": 37.0622,
-   "lon": 14.90215
-  },
-  {
-   "type": "node",
-   "id": 313,
-   "lat": 37.0622,
-   "lon": 14.90225
-  },
-  {
-   "type": "node",
-   "id": 312,
-   "lat": 37.0621,
-   "lon": 14.90225
-  },
-  {
-   "type": "node",
-   "id": 311,
-   "lat": 37.0621,
-   "lon": 14.90215
-  },
-  {
-   "type": "node",
-   "id": 304,
-   "lat": 37.0623,
-   "lon": 14.902
-  },
-  {
-   "type": "node",
-   "id": 303,
-   "lat": 37.0623,
-   "lon": 14.9024
-  },
-  {
-   "type": "node",
-   "id": 302,
-   "lat": 37.062,
-   "lon": 14.9024
-  },
-  {
-   "type": "node",
-   "id": 301,
-   "lat": 37.062,
-   "lon": 14.902
-  },
-  {
-   "type": "node",
-   "id": 204,
-   "lat": 37.0614,
-   "lon": 14.901
-  },
-  {
-   "type": "node",
-   "id": 203,
-   "lat": 37.0614,
-   "lon": 14.9013
-  },
-  {
-   "type": "node",
-   "id": 202,
-   "lat": 37.061,
-   "lon": 14.9013
-  },
-  {
-   "type": "node",
-   "id": 201,
-   "lat": 37.061,
-   "lon": 14.901
-  },
-  {
-   "type": "node",
-   "id": 104,
-   "lat": 37.06009,
-   "lon": 14.9
-  },
-  {
-   "type": "node",
-   "id": 103,
-   "lat": 37.06009,
-   "lon": 14.90011
-  },
-  {
-   "type": "node",
-   "id": 102,
-   "lat": 37.06,
-   "lon": 14.90011
-  },
-  {
-   "type": "node",
-   "id": 101,
-   "lat": 37.06,
-   "lon": 14.9
-  }
- ]
+  ]
 }
