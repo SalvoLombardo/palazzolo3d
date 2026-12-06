@@ -1,0 +1,64 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import {
+  ALL_ZONES,
+  FAR_EAST_VIEW,
+  failOnConsoleErrors,
+  goTo,
+  openExplore,
+  snapshot,
+} from './support/explore.ts';
+
+/**
+ * Streaming delle zone nella pagina Esplora (M2.5): le zone lontane dalla camera escono di
+ * scena e tornano quando ci si riavvicina; un caricamento che non serve più viene annullato.
+ * Il ciclo ripetuto con il controllo della memoria GPU è in `memory.spec.ts`.
+ */
+
+failOnConsoleErrors();
+
+const loadedZones = async (page: Page) => (await snapshot(page)).loadedZones;
+
+test('far zones leave the scene and come back when the camera returns', async ({ page }) => {
+  await openExplore(page, '?test');
+  expect(await loadedZones(page)).toEqual(ALL_ZONES);
+
+  await goTo(page, FAR_EAST_VIEW);
+  await expect.poll(() => loadedZones(page)).toEqual(['piazza-del-popolo']);
+  const far = await snapshot(page);
+  // Il motore si ferma a ciò che serve: un solo file in cache, una sola draw call.
+  expect(far.cachedModels).toBe(1);
+
+  await page.getByRole('button', { name: 'Vista d’insieme' }).click();
+  await expect.poll(() => loadedZones(page)).toEqual(ALL_ZONES);
+  expect((await snapshot(page)).cachedModels).toBe(ALL_ZONES.length);
+});
+
+test('a zone whose file is still downloading when the camera leaves is never shown (M2.5.2)', async ({
+  page,
+}) => {
+  await openExplore(page, '?test');
+  await goTo(page, FAR_EAST_VIEW);
+  await expect.poll(() => loadedZones(page)).toEqual(['piazza-del-popolo']);
+
+  // Il file del Corso resta "in viaggio" finché il test non lo lascia passare.
+  const requested = Promise.withResolvers<undefined>();
+  const release = Promise.withResolvers<undefined>();
+  await page.route('**/world/terrain/corso-vittorio-emanuele.glb*', async (route) => {
+    requested.resolve(undefined);
+    await release.promise;
+    await route.continue();
+  });
+
+  await page.getByRole('button', { name: 'Vista d’insieme' }).click();
+  await requested.promise;
+  await expect.poll(() => loadedZones(page)).toEqual(['piazza-del-popolo', 'piazza-san-paolo']);
+
+  // Ci si allontana di nuovo prima che il file arrivi; poi lo si lascia arrivare.
+  await goTo(page, FAR_EAST_VIEW);
+  release.resolve(undefined);
+
+  // Arrivato, il modello torna subito alla cache, che lo libera: resta solo Piazza del Popolo.
+  await expect.poll(async () => (await snapshot(page)).cachedModels).toBe(1);
+  expect(await loadedZones(page)).toEqual(['piazza-del-popolo']);
+});
