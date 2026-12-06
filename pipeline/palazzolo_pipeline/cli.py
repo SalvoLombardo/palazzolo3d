@@ -6,7 +6,8 @@ Comandi (docs/data-pipeline.md):
 - `validate`: verifica output e manifest contro gli schemi.
 
 Si usa `argparse` della libreria standard: per pochi comandi non serve una dipendenza.
-`fetch` è attivo da M2.2.2 (DEM); `build` e `validate` verranno riempiti in M2.3 e M3.
+`fetch` è attivo da M2.2.2 (DEM), `prepare` da M2.3.1 (raster di lavoro per zona);
+`build` e `validate` verranno riempiti in M2.3 e M3.
 """
 
 from __future__ import annotations
@@ -27,7 +28,8 @@ from palazzolo_pipeline.sources.fetch import (
     read_lock,
     write_lock,
 )
-from palazzolo_pipeline.world import REPO_ROOT, WorldError, load_world
+from palazzolo_pipeline.terrain.raster import RasterError, sample_dem, write_raster, zone_grid
+from palazzolo_pipeline.world import REPO_ROOT, WorldError, Zone, load_world
 
 DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "config" / "palazzolo.toml"
 DEFAULT_WORLD = REPO_ROOT / "content" / "world.json"
@@ -73,6 +75,16 @@ def build_parser() -> argparse.ArgumentParser:
         default=DATA_DIR,
         help="where to put raw files and the lock (default: pipeline/data)",
     )
+    prepare = commands.add_parser(
+        "prepare", help="reproject and clip the DEM into one working raster per zone"
+    )
+    prepare.add_argument("--zone", help="prepare only this zone (default: all zones)")
+    prepare.add_argument(
+        "--data-dir",
+        type=Path,
+        default=DATA_DIR,
+        help="where raw files are and working rasters go (default: pipeline/data)",
+    )
     build = commands.add_parser("build", help="generate terrain, buildings and roads")
     build.add_argument("--zone", help="build only this zone (default: all zones)")
     commands.add_parser("validate", help="validate outputs and manifest against the schemas")
@@ -89,7 +101,7 @@ def main(argv: Sequence[str] | None = None, *, download: Downloader = http_downl
     try:
         config = load_config(args.config)
         world = load_world(args.world)
-        if args.command == "build" and args.zone is not None:
+        if args.command in ("build", "prepare") and args.zone is not None:
             world.zone(args.zone)  # fallisce subito se la zona non esiste
     except (ConfigError, WorldError) as error:
         print(f"error: {error}", file=sys.stderr)
@@ -106,6 +118,10 @@ def main(argv: Sequence[str] | None = None, *, download: Downloader = http_downl
             )
             return EXIT_CONFIG_ERROR
         return _fetch(config.sources, args.data_dir, args.update_lock, download)
+
+    if args.command == "prepare":
+        zones = world.zones if args.zone is None else (world.zone(args.zone),)
+        return _prepare(config.sources, zones, args.data_dir)
 
     milestone = {"build": "M2.3", "validate": "M2.3"}[args.command]
     print(
@@ -132,6 +148,24 @@ def _fetch(
     finally:
         # Anche se una fonte fallisce, le voci già fissate dalle precedenti restano nel lock.
         write_lock(lock_path, lock)
+    return EXIT_OK
+
+
+def _prepare(sources: tuple[SourceConfig, ...], zones: tuple[Zone, ...], data_dir: Path) -> int:
+    dem_files = [data_dir / "raw" / source.filename for source in sources if source.kind == "dem"]
+    missing = [path.name for path in dem_files if not path.exists()]
+    if missing:
+        print(f"error: missing {', '.join(missing)}: run `fetch` first", file=sys.stderr)
+        return EXIT_CONFIG_ERROR
+    try:
+        for zone in zones:
+            grid = zone_grid(zone.bounds)
+            output = data_dir / "work" / "terrain" / f"{zone.id}.tif"
+            write_raster(output, sample_dem(dem_files, grid), grid)
+            print(f"{zone.id}: {grid.width}x{grid.height} nodes -> {output.name}")
+    except RasterError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return EXIT_CONFIG_ERROR
     return EXIT_OK
 
 

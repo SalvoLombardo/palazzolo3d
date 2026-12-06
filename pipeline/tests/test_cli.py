@@ -127,3 +127,29 @@ bounds = [0, 0, 1000, 1000]
     args = ["--config", str(config), "fetch", "--data-dir", str(tmp_path)]
     assert main(args, download=_fake_download) == EXIT_CONFIG_ERROR
     assert "do not cover the area of interest" in capsys.readouterr().err
+
+
+def test_prepare_requires_fetch_first(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["prepare", "--data-dir", str(tmp_path)]) == EXIT_CONFIG_ERROR
+    assert "run `fetch` first" in capsys.readouterr().err
+
+
+def test_prepare_writes_one_working_raster_per_zone(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import zipfile
+
+    from test_terrain_raster import write_synthetic_dem
+
+    # Un DEM sintetico con lo stesso nome del riquadro configurato.
+    tif = tmp_path / "dem.tif"
+    write_synthetic_dem(tif)
+    (tmp_path / "raw").mkdir()
+    with zipfile.ZipFile(tmp_path / "raw" / "w41010_s10.zip", "w") as archive:
+        archive.write(tif, "w41010_s10/w41010_s10.tif")
+
+    args = ["prepare", "--zone", "piazza-del-popolo", "--data-dir", str(tmp_path)]
+    assert main(args) == 0
+    assert "piazza-del-popolo: 24x25 nodes" in capsys.readouterr().out
+    assert (tmp_path / "work" / "terrain" / "piazza-del-popolo.tif").exists()
+    assert not (tmp_path / "work" / "terrain" / "piazza-san-paolo.tif").exists()
