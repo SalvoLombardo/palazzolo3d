@@ -12,17 +12,19 @@ import { expect, test, type Page } from '@playwright/test';
  * la scena non deve fallire per una modifica al testo intorno.
  */
 /**
- * I pulsanti delle inquadrature stanno sopra il canvas e uno screenshot dell'area li
- * includerebbe, con testi diversi per lingua. Prima dello scatto il test li nasconde
- * impostando `element.style` (CSSOM): l'opzione `style` di Playwright inietterebbe un
- * `<style>`, che la CSP della pagina (`style-src 'self'`) giustamente blocca. L'immagine
- * resta quella della sola scena, uguale in ogni lingua; i pulsanti li verificano gli e2e
- * (camera.spec.ts).
+ * I pulsanti delle inquadrature e l'attribuzione dei dati stanno sopra il canvas e uno
+ * screenshot dell'area li includerebbe, con testi diversi per lingua. Prima dello scatto il
+ * test li nasconde impostando `element.style` (CSSOM): l'opzione `style` di Playwright
+ * inietterebbe un `<style>`, che la CSP della pagina (`style-src 'self'`) giustamente
+ * blocca. L'immagine resta quella della sola scena, uguale in ogni lingua; i pulsanti e
+ * l'attribuzione li verificano gli e2e (camera.spec.ts, explore.spec.ts).
  */
-async function hideToolbar(page: Page): Promise<void> {
-  await page.locator('.viewer-toolbar').evaluate((toolbar: HTMLElement) => {
-    toolbar.style.visibility = 'hidden';
-  });
+async function hideOverlays(page: Page): Promise<void> {
+  for (const overlay of await page.locator('.viewer-toolbar, .viewer-attribution').all()) {
+    await overlay.evaluate((element: HTMLElement) => {
+      element.style.visibility = 'hidden';
+    });
+  }
 }
 
 for (const [locale, path] of [
@@ -35,7 +37,7 @@ for (const [locale, path] of [
     await expect(canvas).toHaveAttribute('data-ready', '');
 
     // Le due lingue mostrano la stessa scena: stessa immagine di riferimento.
-    await hideToolbar(page);
+    await hideOverlays(page);
     await expect(canvas).toHaveScreenshot('explore-test-scene.png');
   });
 }
@@ -51,7 +53,7 @@ test('explore test scene, north bookmark', async ({ page }) => {
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
-  await hideToolbar(page);
+  await hideOverlays(page);
   await expect(canvas).toHaveScreenshot('explore-test-scene-north.png');
 });
 
@@ -65,7 +67,7 @@ test('explore world, overview from above', async ({ page }) => {
   const canvas = page.locator('canvas[data-viewer-canvas]');
   await expect(canvas).toHaveAttribute('data-ready', '');
 
-  await hideToolbar(page);
+  await hideOverlays(page);
   await expect(canvas).toHaveScreenshot('explore-world-overview.png');
 });
 
@@ -78,6 +80,6 @@ test('explore world, north bookmark', async ({ page }) => {
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
-  await hideToolbar(page);
+  await hideOverlays(page);
   await expect(canvas).toHaveScreenshot('explore-world-north.png');
 });

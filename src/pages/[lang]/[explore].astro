@@ -132,20 +132,49 @@ const t = useTranslations(locale);
       </p>
     </noscript>
     {/*
-     * Pulsanti veri (focus, ruolo, nome) per saltare tra le inquadrature: funzionano anche
-     * da tastiera e con i lettori di schermo. Visibili solo a scena pronta (CSS su
-     * `data-state`); gli identificativi corrispondono ai bookmark della scena.
+     * Colonna sopra la scena, in alto a sinistra: i pulsanti delle inquadrature e, sotto,
+     * l'attribuzione dei dati. In alto perché il fondo della scena può restare sotto la
+     * piega della pagina (su un portatile da 720 px e su uno smartphone): lì l'attribuzione
+     * non sarebbe "visibile senza interazione".
      */}
-    <div class="viewer-toolbar" role="group" aria-label={t('explore.views')}>
-      <button type="button" data-bookmark="overview">
-        {t('explore.view.overview')}
-      </button>
-      <button type="button" data-bookmark="north">
-        {t('explore.view.north')}
-      </button>
-      <button type="button" aria-haspopup="dialog" data-help-open>
-        {t('explore.helpOpen')}
-      </button>
+    <div class="viewer-overlay">
+      {/*
+       * Pulsanti veri (focus, ruolo, nome) per saltare tra le inquadrature: funzionano anche
+       * da tastiera e con i lettori di schermo. Visibili solo a scena pronta (CSS su
+       * `data-state`); gli identificativi corrispondono ai bookmark della scena.
+       */}
+      <div class="viewer-toolbar" role="group" aria-label={t('explore.views')}>
+        <button type="button" data-bookmark="overview">
+          {t('explore.view.overview')}
+        </button>
+        <button type="button" data-bookmark="north">
+          {t('explore.view.north')}
+        </button>
+        <button type="button" aria-haspopup="dialog" data-help-open>
+          {t('explore.helpOpen')}
+        </button>
+      </div>
+      {/*
+       * Attribuzione dei dati (M3.6.2): la licenza ODbL di OpenStreetMap chiede
+       * "© OpenStreetMap contributors" con un link alla pagina del copyright, visibile senza
+       * interazione (docs/data-pipeline.md#licenze-e-attribuzioni). C'è fin dal caricamento:
+       * niente da aprire o da scorrere.
+       * Il testo OSM resta in inglese in entrambe le lingue, perché è la formula indicata da
+       * OSM; `lang="en"` fa sì che un lettore di schermo italiano lo pronunci bene (WCAG
+       * 3.1.2). Il terreno TINITALY (CC BY 4.0) chiede anch'esso un'attribuzione: la
+       * citazione completa andrà nella pagina dei crediti (M6.5), qui il nome e il DOI.
+       * Link semplici (niente `target="_blank"`): si apre la pagina nella stessa scheda e non
+       * si carica nessuna risorsa di terze parti. Gli spazi sono espliciti (`{' '}`): Astro
+       * elimina quelli tra un testo e un a capo seguito da un tag.
+       */}
+      <p class="viewer-attribution" data-viewer-attribution>
+        <a href="https://www.openstreetmap.org/copyright" lang={locale === 'en' ? undefined : 'en'}>
+          © OpenStreetMap contributors
+        </a>
+        {' · '}
+        {t('explore.creditsTerrain')}{' '}
+        <a href="https://doi.org/10.13127/tinitaly/1.1">TINITALY 1.1, INGV</a> (CC BY 4.0)
+      </p>
     </div>
   </div>
   <p class="viewer-help" id="explore-hint">

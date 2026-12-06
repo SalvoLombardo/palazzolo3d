@@ -62,6 +62,7 @@ export const en = {
   'explore.helpShiftArrows': 'Shift + arrow keys, or W A S D',
   'explore.helpPlusMinus': '+ and −',
   'explore.helpClose': 'Close',
+  'explore.creditsTerrain': 'Terrain:',
   'footer.license': 'Source code released under the EUPL-1.2 licence.',
   'footer.source': 'Source code',
 } as const satisfies Record<keyof typeof it, string>;

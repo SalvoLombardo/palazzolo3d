@@ -58,6 +58,7 @@ export const it = {
   'explore.helpShiftArrows': 'Maiusc + frecce, oppure W A S D',
   'explore.helpPlusMinus': '+ e −',
   'explore.helpClose': 'Chiudi',
+  'explore.creditsTerrain': 'Terreno:',
   'footer.license': 'Codice rilasciato con licenza EUPL-1.2.',
   'footer.source': 'Codice sorgente',
 } as const;
