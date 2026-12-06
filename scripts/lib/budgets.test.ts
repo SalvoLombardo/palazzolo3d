@@ -160,4 +160,62 @@ describe('checkBudgets', () => {
       'Referenced file not found in dist: /_astro/missing.js',
     ]);
   });
+
+  describe('world data', () => {
+    const world = { manifest: 'world/manifest.json', maxZoneMiB: 0.01, maxTotalMiB: 0.015 };
+    const sha256 = '0'.repeat(64);
+    const zone = (id: string) => ({
+      id,
+      bounds: { min: [0, 0, 0], max: [1, 1, 1] },
+      layers: { terrain: { file: `terrain/${id}.glb`, sha256, bytes: 1, triangles: 2 } },
+    });
+    const manifest = (...ids: string[]): Uint8Array =>
+      text(
+        JSON.stringify({
+          formatVersion: 1,
+          pipelineVersion: '0.1.0',
+          crs: 'EPSG:32633',
+          origin: { easting: 0, northing: 0, elevation: 0 },
+          zones: ids.map(zone),
+          sources: [{ id: 'dem', license: 'CC BY 4.0', attribution: 'x', sha256 }],
+        }),
+      );
+
+    it('measures the real files of each zone', () => {
+      const files = new Map([
+        ['world/manifest.json', manifest('a', 'b')],
+        ['world/terrain/a.glb', new Uint8Array(4 * 1024)],
+        ['world/terrain/b.glb', new Uint8Array(2 * 1024)],
+      ]);
+      const report = checkBudgets(files, { ...budgets, world });
+      expect(report.violations).toEqual([]);
+      expect(report.zones).toEqual([
+        { zone: 'a', mib: 4 / 1024 },
+        { zone: 'b', mib: 2 / 1024 },
+      ]);
+    });
+
+    it('flags heavy zones, a heavy world and missing files', () => {
+      const files = new Map([
+        ['world/manifest.json', manifest('a', 'b', 'c')],
+        ['world/terrain/a.glb', new Uint8Array(20 * 1024)],
+        ['world/terrain/b.glb', new Uint8Array(1024)],
+      ]);
+      expect(checkBudgets(files, { ...budgets, world }).violations).toEqual([
+        'World file not found in dist: world/terrain/c.glb',
+        'zone a: 0.02 MiB > 0.01 MiB',
+        'world total 0.02 MiB > 0.015 MiB',
+      ]);
+    });
+
+    it('fails when the manifest is missing or invalid', () => {
+      expect(checkBudgets(new Map(), { ...budgets, world }).violations).toEqual([
+        'World manifest not found in dist: world/manifest.json',
+      ]);
+      const broken = new Map([['world/manifest.json', text('{"zones": []}')]]);
+      expect(checkBudgets(broken, { ...budgets, world }).violations).toEqual([
+        'world/manifest.json does not match WorldManifestSchema',
+      ]);
+    });
+  });
 });

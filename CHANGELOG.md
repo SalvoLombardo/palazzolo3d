@@ -11,7 +11,15 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 - Sistema di coordinate (M2.1, ADR-0003): origine della scena in `content/world.json` (centro di Piazza del Popolo da OSM, UTM 33N arrotondato al metro, quota di riferimento 670 m); conversioni UTM ↔ scena e azimut → rotazione in TypeScript (`src/engine/geo/`) e in Python (`pipeline/palazzolo_pipeline/geo.py`, con WGS84 → UTM tramite pyproj), verificate con gli stessi vettori di test (`tests/fixtures/geo-vectors.json`) e con test di proprietà (hypothesis).
 - Area di interesse e zone (M2.2.1) in `content/world.json`: Piazza del Popolo, Corso Vittorio Emanuele, Piazza San Paolo, rettangoli UTM ricavati dai riquadri OSM; primo schema Zod (`src/content/schema/world.ts`, da `astro/zod`), `npm run schema:export` verso `schemas/world.schema.json`, usato dalla pipeline con jsonschema; regole tra più campi nei due linguaggi con casi di test condivisi.
 - Comando `palazzolo-pipeline fetch` (M2.2.2): scarica le fonti dichiarate in `pipeline/config/palazzolo.toml` (per ora il riquadro TINITALY 1.1 `w41010`, CC BY 4.0) con sha256 fissati in `pipeline/data/manifest.lock.json`; si ferma se una fonte cambia (`--update-lock` per accettarla), non lascia file parziali e verifica che le fonti coprano l'area di interesse.
-- Dipendenze della pipeline: `pyproj` 3.8.0 (MIT), `jsonschema` 4.26.0 (MIT), `certifi` (MPL-2.0) e, per i test, `hypothesis` 6.170.28 (MPL-2.0) e `types-jsonschema`.
+- Comando `palazzolo-pipeline prepare` (M2.3.1): per ogni zona campiona il DEM su una griglia UTM 33N a passo 10 m, allineata in modo che zone adiacenti condividano i nodi del confine, con bilineare puntuale esatto; scrive GeoTIFF di lavoro deterministici.
+- Mesh del terreno per zona (M2.3.2, ADR-0010): TIN adattiva con errore verticale massimo di 0,25 m rispetto al raster, tutti i nodi del bordo mantenuti (zone adiacenti senza fessure), normali dalla pendenza del raster, gonne di 2 m sul bordo; da 2 a 6 volte meno triangoli della griglia regolare.
+- Comandi `palazzolo-pipeline build` e `validate` (M2.3.3, ADR-0011):
+  - un GLB del terreno per zona in `public/world/terrain/`, scritto in proprio e deterministico (due esecuzioni, stessi byte);
+  - il manifest del mondo `public/world/manifest.json`, con schema Zod `WorldManifestSchema` esportato in `schemas/world-manifest.schema.json` e regole condivise tra TypeScript e Python;
+  - percorsi dei file solo relativi (niente URL esterni);
+  - `validate` controlla impronte, origine e file orfani.
+- Budget del mondo in `npm run check:budgets`: peso reale dei file di ogni zona (≤ 3 MiB) e totale (≤ 20 MiB), letti dal manifest in `dist/`.
+- Dipendenze della pipeline: `scipy` 1.18.1 (BSD-3-Clause), `rasterio` 1.5.2 (BSD-3-Clause, con GDAL), `numpy` 2.5.5 (BSD-3-Clause), `pyproj` 3.8.0 (MIT), `jsonschema` 4.26.0 (MIT), `certifi` (MPL-2.0) e, per test e tipi, `hypothesis` 6.170.28 (MPL-2.0), `types-jsonschema` e `scipy-stubs` (BSD-3-Clause).
 
 ## [0.2.0] - 2026-12-05
 

@@ -102,11 +102,27 @@ Verifica una tantum del job `security` (M0.4.3, 2026-12-04): in un progetto di p
 - **Proiezioni** (M2.1, `pipeline/tests/test_geo.py`): vettori noti condivisi con Vitest (`tests/fixtures/geo-vectors.json`, letti anche da `src/engine/geo/coordinates.test.ts`); test di proprietà con hypothesis (andata/ritorno UTM ↔ scena entro 1 µm su ±20 km, rotazione normalizzata che porta il Nord sull'azimut, simmetria UTM attorno al meridiano centrale); ordine longitudine/latitudine. `test_world.py` verifica che l'origine di `content/world.json` sia il punto OSM registrato, convertito e arrotondato al metro.
 - **Contratto del mondo** (M2.2.1): `content/world.json` è validato con il JSON Schema esportato da Zod; le regole tra più campi (zone dentro l'area, senza sovrapposizioni, id unici) usano gli stessi casi di Vitest (`tests/fixtures/world-rule-cases.json`). Lato TypeScript: `src/content/schema/world.test.ts` (file reale, schema, regole) e `scripts/lib/schemas.test.ts` (i JSON Schema versionati sono aggiornati).
 - **Download delle fonti** (M2.2.2, `test_fetch.py`, `test_coverage.py`, `test_cli.py`): download finti (nessuna rete) per primo download con scrittura del lock, file già aggiornato, file locale corrotto, fonte cambiata (la pipeline si ferma e non lascia file), `--update-lock`, URL cambiato, download interrotto senza file parziali; copertura dell'area di interesse da parte del riquadro configurato.
-- **Terreno**: DEM sintetici (piano orizzontale, piano inclinato, gradino) → quote attese, errore massimo della TIN, gonne presenti, nessuna fessura tra zone.
+- **Mesh del terreno** (M2.3.2, `test_terrain_mesh.py`): quote da funzioni analitiche campionate sulle griglie vere delle zone. Si verifica con un calcolo baricentrico indipendente da scipy che l'errore in ogni nodo stia sotto la soglia (anche su terreni casuali, con hypothesis) e che ogni nodo sia coperto. I triangoli devono coprire il rettangolo della zona senza buchi né sovrapposizioni (somma delle aree) e guardare in alto. Un piano richiede solo i nodi del bordo e ha la normale esatta. Le gonne devono essere verticali, guardare verso l'esterno e chiudere ogni spigolo di bordo. Piazza del Popolo e Corso Vittorio Emanuele, adiacenti nel mondo reale, devono avere byte per byte gli stessi spigoli e le stesse normali sul lato in comune. Stesso input, stessa mesh.
+- **Raster di lavoro** (M2.3.1, `test_terrain_raster.py`): un DEM sintetico a piano inclinato in UTM 32N, campionato sulla griglia UTM 33N, deve dare in ogni nodo la quota esatta del piano (il bilineare di una funzione lineare è esatto); griglia allineata con nodi condivisi tra zone adiacenti; lettura dentro lo zip; buchi nel DEM segnalati; GeoTIFF identici byte per byte in due scritture.
+- **GLB** (M2.3.3, `test_gltf.py`): ogni file è riletto con un lettore scritto nel test secondo la specifica, controllando:
+  - intestazione, blocchi e allineamenti a 4 byte;
+  - accessor con min/max esatti;
+  - dati identici all'ingresso, materiale ed `extras`;
+  - passaggio agli indici a 32 bit oltre 65 535 vertici;
+  - stessi byte a ogni scrittura.
+
+  I GLB reali sono stati verificati anche con GLTFLoader di Three.js; il test automatico con il loader arriverà con il layer del terreno (M2.4.1).
+- **Manifest e `build`** (M2.3.3, `test_manifest.py`, `test_cli.py`):
+  - il manifest versionato è valido e corrisponde ai suoi file (lo stesso controllo di `validate`, quindi in CI);
+  - regole condivise con Vitest (`tests/fixtures/world-manifest-rule-cases.json`); percorsi che escono dalla cartella rifiutati;
+  - file modificati, mancanti o orfani e origine diversa vengono segnalati;
+  - con un DEM sintetico, `prepare` + `build` eseguiti due volte danno gli stessi byte in tutti i file;
+  - `build --zone` lascia invariate le altre zone.
+
+  Lato TypeScript: `src/content/schema/worldManifest.test.ts` (stesso manifest, stesse regole) e `scripts/lib/budgets.test.ts` (peso per zona).
 - **Edifici**: fixture OSM minime con casi limite (cortile interno, auto-intersezione, nodi duplicati, edificio senza tag di altezza, `building:levels` non numerico) → geometrie valide, altezze e fonte attese, base sotto il terreno, mesh chiusa.
 - **Strade**: buffer della larghezza attesa, quota sopra il terreno di un offset costante.
-- **Determinismo**: stessa esecuzione due volte → stessi hash.
-- **Manifest**: validazione con il JSON Schema esportato da Zod.
+- **Determinismo**: stessa esecuzione due volte → stessi hash (per il terreno: `test_cli.py`, M2.3.3).
 - I test **non** scaricano dati dalla rete: le fonti esterne sono sostituite da fixture; un test "di fumo" opzionale (`-m network`) verifica che le fonti rispondano, eseguito manualmente o in un job pianificato.
 
 ## 6. Test manuali su dispositivi

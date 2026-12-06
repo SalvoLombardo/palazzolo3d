@@ -100,7 +100,7 @@ palazzolo3d/
 │   └── places/<slug>/       # place.json + it.md + en.md + immagini
 ├── public/                  # file serviti così come sono
 │   ├── models/              # GLB ottimizzati (monumenti)
-│   ├── world/               # GLB generati (terreno, edifici, strade) + manifest
+│   ├── world/               # generati dalla pipeline: manifest.json + terrain/<zona>.glb (poi edifici, strade)
 │   └── _headers             # header HTTP di sicurezza
 ├── schemas/                 # JSON Schema esportati da Zod (letti dalla pipeline Python)
 ├── assets-src/              # sorgenti degli asset (.blend, texture originali) — Git LFS
@@ -266,7 +266,9 @@ stateDiagram-v2
 
 Il raggio di scaricamento è **maggiore** del raggio di caricamento (isteresi): chi si muove avanti e indietro al confine non provoca carica/scarica continui. Nel prototipo (3 zone piccole) tutte le zone potrebbero stare in memoria insieme; lo streaming esiste comunque, perché il prodotto completo ne avrà bisogno e va testato da subito.
 
-Il **manifest del mondo** (`public/world/manifest.json`, generato dalla pipeline e validato da `WorldManifestSchema`) elenca zone, bounding box in coordinate di scena, file per layer con hash e dimensioni, fonti dei dati e versione della pipeline.
+Il **manifest del mondo** (`public/world/manifest.json`) elenca zone, bounding box in coordinate di scena, file per layer con hash e dimensioni, fonti dei dati e versione della pipeline. Lo genera la pipeline (`palazzolo-pipeline build`, M2.3.3) ed è validato da `WorldManifestSchema` (`src/content/schema/worldManifest.ts`) sia in Python sia in TypeScript ([ADR-0011](adr/0011-output-della-pipeline.md)).
+
+I percorsi dei file sono sempre relativi al manifest e non possono contenere URL, percorsi assoluti o `..`: il motore li risolve accanto al manifest e non può essere indotto a caricare risorse di terzi.
 
 ## Modello dei contenuti
 

@@ -1,5 +1,7 @@
 import { gzipSync } from 'node:zlib';
 
+import { WorldManifestSchema } from '../../src/content/schema/worldManifest.ts';
+
 /**
  * Verifica dei budget di peso sulla build (docs/performance.md).
  *
@@ -19,6 +21,10 @@ import { gzipSync } from 'node:zlib';
  *   chunk, caricato su richiesta, e mai nel motore scaricato da tutti. Anche qui un marcatore
  *   testuale; se il marcatore non compare in nessun file la regola fallisce, perché vorrebbe
  *   dire che il controllo non sta più controllando nulla;
+ * - il peso dei dati del mondo: per ogni zona del manifest (`world/manifest.json`), la somma
+ *   dei suoi file, e il totale di tutte le zone. Si misurano i file veri in dist/ e non i
+ *   pesi dichiarati, senza compressione: i GLB sono già binari compatti e il CDN potrebbe
+ *   non comprimerli, quindi è la stima prudente di ciò che si scarica;
  * - il peso totale della build;
  * - nessuno script o stile inline: la CSP (`script-src 'self'`, `style-src 'self'`)
  *   li bloccherebbe, quindi trovarli in build significa una pagina rotta in produzione.
@@ -44,8 +50,17 @@ export interface IsolatedModule {
   onlyIn: string;
 }
 
+export interface WorldBudget {
+  /** Percorso del manifest in dist/; i file delle zone sono relativi alla sua cartella. */
+  manifest: string;
+  maxZoneMiB: number;
+  maxTotalMiB: number;
+}
+
 export interface Budgets {
   pages: { default: PageBudget; overrides: ({ pathPrefix: string } & PageBudget)[] };
+  /** Facoltativo solo per i test della logica; in budgets.json c'è sempre. */
+  world?: WorldBudget;
   maxLazyChunkGzipKiB: number;
   forbiddenInitialJs: ForbiddenInitialJs[];
   isolatedModules: IsolatedModule[];
@@ -68,8 +83,15 @@ export interface ChunkReport {
   gzipKiB: number;
 }
 
+export interface ZoneReport {
+  zone: string;
+  mib: number;
+}
+
 export interface BudgetReport {
   pages: PageReport[];
+  /** Peso dei file di ogni zona del mondo, nell'ordine del manifest. */
+  zones: ZoneReport[];
   /** Tutti i file JavaScript della build, dal più pesante. */
   chunks: ChunkReport[];
   totalDistMiB: number;
@@ -77,6 +99,7 @@ export interface BudgetReport {
 }
 
 const KIB = 1024;
+const MIB = KIB * KIB;
 
 function gzipKiB(bytes: Uint8Array): number {
   return gzipSync(bytes, { level: 9 }).byteLength / KIB;
@@ -200,13 +223,57 @@ export function checkBudgets(files: DistFiles, budgets: Budgets): BudgetReport {
     }
   }
 
+  const zones = budgets.world ? checkWorld(files, budgets.world, violations) : [];
+
   const totalBytes = [...files.values()].reduce((sum, bytes) => sum + bytes.byteLength, 0);
-  const totalDistMiB = totalBytes / (KIB * KIB);
+  const totalDistMiB = totalBytes / MIB;
   if (totalDistMiB > budgets.maxTotalDistMiB) {
     violations.push(`dist/ total ${totalDistMiB.toFixed(2)} MiB > ${budgets.maxTotalDistMiB} MiB`);
   }
 
   pages.sort((a, b) => a.page.localeCompare(b.page));
   chunks.sort((a, b) => b.gzipKiB - a.gzipKiB);
-  return { pages, chunks, totalDistMiB, violations };
+  return { pages, zones, chunks, totalDistMiB, violations };
+}
+
+function checkWorld(files: DistFiles, budget: WorldBudget, violations: string[]): ZoneReport[] {
+  const bytes = files.get(budget.manifest);
+  if (bytes === undefined) {
+    // Come per i moduli isolati: se il manifest sparisce, il controllo non controlla più nulla.
+    violations.push(`World manifest not found in dist: ${budget.manifest}`);
+    return [];
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    raw = undefined;
+  }
+  const parsed = WorldManifestSchema.safeParse(raw);
+  if (!parsed.success) {
+    violations.push(`${budget.manifest} does not match WorldManifestSchema`);
+    return [];
+  }
+
+  const folder = budget.manifest.replace(/[^/]*$/, '');
+  const zones = parsed.data.zones.map((zone) => {
+    let zoneBytes = 0;
+    for (const layer of Object.values(zone.layers)) {
+      const file = files.get(folder + layer.file);
+      if (file === undefined)
+        violations.push(`World file not found in dist: ${folder}${layer.file}`);
+      zoneBytes += file?.byteLength ?? 0;
+    }
+    return { zone: zone.id, mib: zoneBytes / MIB };
+  });
+  for (const { zone, mib } of zones) {
+    if (mib > budget.maxZoneMiB) {
+      violations.push(`zone ${zone}: ${mib.toFixed(2)} MiB > ${budget.maxZoneMiB} MiB`);
+    }
+  }
+  const total = zones.reduce((sum, zone) => sum + zone.mib, 0);
+  if (total > budget.maxTotalMiB) {
+    violations.push(`world total ${total.toFixed(2)} MiB > ${budget.maxTotalMiB} MiB`);
+  }
+  return zones;
 }

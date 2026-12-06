@@ -9,6 +9,7 @@
   "isolatedModules": [
     { "marker": "Continuous rendering", "name": "the debug panel", "onlyIn": "_astro/DebugPanel." }
   ],
+  "world": { "manifest": "world/manifest.json", "maxZoneMiB": 3, "maxTotalMiB": 20 },
   "maxTotalDistMiB": 25,
   "forbidInlineScripts": true,
   "forbidInlineStyles": true

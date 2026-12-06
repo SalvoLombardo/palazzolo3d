@@ -125,9 +125,9 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | M2.2.2 ✅ | Download TINITALY 1.1 con checksum; registro attribuzioni | `pipeline/data/manifest.lock.json` con sha256 | pytest: verifica checksum (con file finto) |
 | M2.2.3 ⏸️ | Verifica licenza DTM SITR 2 m; se CC BY 4.0, download via WCS (licenza non confermata: **rimandato** per decisione del proprietario del 2026-12-05, il prototipo usa solo TINITALY) | Licenza documentata con fonte; se dubbia → richiesta scritta al SITR | — |
 | **M2.3** | **Elaborazione terreno** | | |
-| M2.3.1 | Riproiezione EPSG:32633, ritaglio, ricampionamento | Raster di lavoro per zona | pytest con DEM sintetico (piano inclinato noto) |
-| M2.3.2 | Mesh TIN adattiva per zona con "gonne" sui bordi | Errore verticale max ≤ soglia (es. 0,5 m in centro) | pytest: errore massimo rispetto al raster; nessuna fessura tra zone adiacenti |
-| M2.3.3 | Export GLB + manifest del mondo; esecuzione deterministica | Due esecuzioni → stesso hash | pytest: determinismo; validazione manifest con JSON Schema |
+| M2.3.1 ✅ | Riproiezione EPSG:32633, ritaglio, ricampionamento | Raster di lavoro per zona | pytest con DEM sintetico (piano inclinato noto) |
+| M2.3.2 ✅ | Mesh TIN adattiva per zona con "gonne" sui bordi | Errore verticale max ≤ soglia (es. 0,5 m in centro) | pytest: errore massimo rispetto al raster; nessuna fessura tra zone adiacenti |
+| M2.3.3 ✅ | Export GLB + manifest del mondo; esecuzione deterministica | Due esecuzioni → stesso hash | pytest: determinismo; validazione manifest con JSON Schema |
 | **M2.4** | **Terreno nel motore** | | |
 | M2.4.1 | Layer `terrain` caricato dal manifest; normali e materiale semplice | Il terreno di Palazzolo è visibile e orientato correttamente (Nord = −Z) | Test visivo: vista dall'alto confrontata con riferimento; unit: Nord → z < 0 |
 | M2.4.2 | Campionamento quota per vincolare la camera | La camera non entra nel terreno | Unit su campionatore; E2E: zoom estremo |

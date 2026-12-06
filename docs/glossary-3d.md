@@ -12,7 +12,7 @@
 - Vista: [Camera](#camera) · [Coordinate sferiche](#coordinate-sferiche) · [Interpolazione ed easing](#interpolazione-ed-easing) · [Frustum e frustum culling](#frustum-e-frustum-culling) · [Depth buffer e z-fighting](#depth-buffer-e-z-fighting) · [Device pixel ratio](#device-pixel-ratio) · [Raycasting](#raycasting)
 - Asset: [glTF e GLB](#gltf-e-glb) · [Compressione: meshopt e KTX2](#compressione-meshopt-e-ktx2)
 - Prestazioni: [Draw call](#draw-call) · [Instancing](#instancing) · [Merge e BatchedMesh](#merge-e-batchedmesh) · [LOD](#lod) · [Dispose](#dispose) · [Precisione float32](#precisione-float32)
-- Dati geografici: [DEM, DTM, DSM](#dem-dtm-dsm) · [TIN](#tin) · [Proiezione UTM](#proiezione-utm)
+- Dati geografici: [DEM, DTM, DSM](#dem-dtm-dsm) · [TIN](#tin) · [Gonne (skirts)](#gonne-skirts) · [Proiezione UTM](#proiezione-utm)
 
 ---
 
@@ -62,12 +62,12 @@ Una **mesh** = **geometria** (la forma: vertici e triangoli) + **materiale** (co
 ### Vertici, triangoli e indici
 
 La GPU disegna solo **triangoli**. Ogni triangolo ha 3 **vertici**; ogni vertice ha attributi (posizione, normale, UV, colore). Per non ripetere i vertici condivisi tra triangoli adiacenti si usa un **index buffer** (lista di indici che compongono i triangoli): come una tabella normalizzata con chiavi esterne invece di righe duplicate. In Three.js: `BufferGeometry` con `BufferAttribute` (array tipizzati, es. `Float32Array`).
-**Dove**: `scripts/lib/test-model.ts` (pilastro di prova: 24 vertici, 36 indici), `src/engine/procedural/`, pipeline (`buildings.py`, `terrain.py`).
+**Dove**: `scripts/lib/test-model.ts` (pilastro di prova: 24 vertici, 36 indici), `src/engine/procedural/`, `pipeline/palazzolo_pipeline/terrain/mesh.py` (mesh indicizzata del terreno: prima i vertici della superficie, poi quelli delle gonne), pipeline (`buildings.py`).
 
 ### Normali
 
 Un vettore perpendicolare alla superficie in ogni vertice; serve a calcolare quanta luce riceve. Normali sbagliate (invertite) = facce nere o invisibili. Spigoli vivi richiedono vertici duplicati con normali diverse; superfici morbide condividono le normali (*smooth shading*).
-**Dove**: `scripts/lib/test-model.ts` (spigoli vivi: 4 vertici propri per faccia; senso antiorario dei triangoli visti da fuori), generazione del terreno e degli edifici (pipeline), segnaposto procedurali.
+**Dove**: `scripts/lib/test-model.ts` (spigoli vivi: 4 vertici propri per faccia; senso antiorario dei triangoli visti da fuori), `pipeline/palazzolo_pipeline/terrain/mesh.py` (normali del terreno calcolate dalla pendenza del raster e non dai triangoli, uguali tra zone vicine), generazione degli edifici (pipeline), segnaposto procedurali.
 
 ### UV mapping
 
@@ -150,7 +150,7 @@ Lanciare un raggio (dalla camera attraverso il punto toccato sullo schermo) e tr
 ### glTF e GLB
 
 **glTF 2.0** è lo standard Khronos per trasmettere scene 3D: JSON per la struttura + buffer binari per geometrie/texture. **GLB** è la versione in un unico file binario. È "il JPEG del 3D": Blender lo esporta, Three.js lo carica con `GLTFLoader`. Supporta estensioni (compressione, materiali avanzati).
-**Dove**: `src/engine/assets/gltf.ts` (caricamento, una scena per file, copie con `instantiateModel`), `scripts/build-test-model.ts` (scrittura con glTF Transform), `public/models/test-pillar.glb`, poi `public/world/`.
+**Dove**: `src/engine/assets/gltf.ts` (caricamento, una scena per file, copie con `instantiateModel`), `scripts/build-test-model.ts` (scrittura con glTF Transform), `public/models/test-pillar.glb`, `pipeline/palazzolo_pipeline/gltf.py` (scrittura in Python, byte per byte: intestazione, blocco JSON, blocco BIN; buffer, bufferView e accessor spiegati nel commento iniziale, [ADR-0011](adr/0011-output-della-pipeline.md)), `public/world/terrain/` (terreno delle zone).
 
 ### Compressione: meshopt e KTX2
 
@@ -194,12 +194,17 @@ La GPU usa numeri `float32` (~7 cifre significative). Coordinate grandi come que
 ### DEM, DTM, DSM
 
 **DEM** (*Digital Elevation Model*): griglia di quote, termine generico. **DTM** (*Terrain*): quota del suolo nudo, senza edifici né alberi — quello che ci serve. **DSM** (*Surface*): include edifici e vegetazione (Copernicus GLO-30 è un DSM). La **risoluzione** (10 m, 2 m) è la distanza tra due punti della griglia.
-**Dove**: [data-pipeline.md](data-pipeline.md), `pipeline/palazzolo_pipeline/terrain.py`.
+**Dove**: [data-pipeline.md](data-pipeline.md), `pipeline/palazzolo_pipeline/terrain/raster.py` (campionamento del DEM sui nodi di una griglia UTM 33N per zona, M2.3.1).
 
 ### TIN
 
-*Triangulated Irregular Network*: superficie fatta di triangoli di dimensione variabile, più fitti dove il terreno cambia e più radi dove è piatto. Rispetto a una griglia regolare usa molti meno triangoli a parità di errore.
-**Dove**: `pipeline/palazzolo_pipeline/terrain.py`.
+*Triangulated Irregular Network*: superficie fatta di triangoli di dimensione variabile, più fitti dove il terreno cambia e più radi dove è piatto. Rispetto a una griglia regolare usa molti meno triangoli a parità di errore. Si costruisce per **inserimento greedy**: si triangola un primo insieme di punti, si misura dove la superficie si discosta di più dai dati, si aggiunge lì un punto e si ripete. La **triangolazione di Delaunay** sceglie, per un insieme di punti, i triangoli più "regolari" possibili (nessun punto cade dentro il cerchio passante per i vertici di un triangolo), evitando triangoli lunghi e sottili.
+**Dove**: `pipeline/palazzolo_pipeline/terrain/mesh.py` (M2.3.2, [ADR-0010](adr/0010-mesh-del-terreno.md): soglia 0,25 m, tutti i nodi del bordo mantenuti perché zone vicine combacino).
+
+### Gonne (skirts)
+
+Una striscia di triangoli verticali che scende dal bordo di una mesh di terreno. Se tra due pezzi di terreno resta una fessura (bordi con vertici diversi, arrotondamenti, livelli di dettaglio diversi), attraverso la fessura si vede la gonna, del colore del terreno, invece del cielo. I vertici della gonna hanno la stessa normale del bordo da cui scendono, così la luce non li distingue.
+**Dove**: `pipeline/palazzolo_pipeline/terrain/mesh.py` (`_skirts`, profondità 2 m).
 
 ### Proiezione UTM
 

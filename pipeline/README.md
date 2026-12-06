@@ -16,8 +16,9 @@ uv sync                                   # crea .venv e installa le dipendenze 
 uv run palazzolo-pipeline --help
 uv run palazzolo-pipeline fetch           # scarica le fonti in data/raw/ e verifica i checksum del lock
 uv run palazzolo-pipeline fetch --update-lock  # accetta una fonte cambiata (da fare in una PR)
-uv run palazzolo-pipeline build [--zone ID]  # (M2.3) genera terreno, edifici e strade
-uv run palazzolo-pipeline validate        # (M2.3) valida output e manifest
+uv run palazzolo-pipeline prepare [--zone ID]  # raster di lavoro per zona in data/work/terrain/
+uv run palazzolo-pipeline build [--zone ID]  # GLB del terreno + manifest in public/world/
+uv run palazzolo-pipeline validate        # manifest contro lo schema e impronte dei file
 
 uv run pytest                             # test
 uv run ruff check . && uv run ruff format --check .   # lint e formattazione
@@ -35,6 +36,12 @@ pipeline/
 │   ├── config.py              # lettura e convalida della configurazione
 │   ├── geo.py                 # WGS84 → UTM 33N (pyproj) → scena (ADR-0003)
 │   ├── world.py               # lettura di content/world.json: JSON Schema + regole tra campi
+│   ├── terrain/
+│   │   ├── raster.py          # DEM → griglia UTM 33N per zona (bilineare puntuale)
+│   │   ├── mesh.py            # griglia → TIN adattiva con gonne (ADR-0010)
+│   │   └── build.py           # raster → mesh → GLB della zona
+│   ├── gltf.py                # scrittura GLB deterministica (ADR-0011)
+│   ├── manifest.py            # manifest del mondo: schema, regole, file
 │   └── sources/
 │       ├── fetch.py           # download con sha256 fissati in data/manifest.lock.json
 │       └── coverage.py        # le fonti coprono l'area di interesse?

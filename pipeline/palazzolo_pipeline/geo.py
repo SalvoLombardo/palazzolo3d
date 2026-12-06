@@ -21,6 +21,8 @@ import math
 from dataclasses import dataclass
 from functools import cache
 
+import numpy as np
+import numpy.typing as npt
 from pyproj import Transformer
 
 WGS84 = "EPSG:4326"
@@ -95,3 +97,11 @@ def transform_point(source_crs: str, target_crs: str, x: float, y: float) -> tup
     """Converte un punto (x = Est/longitudine, y = Nord/latitudine) tra due sistemi EPSG."""
     tx, ty = _transformer(source_crs, target_crs).transform(x, y, errcheck=True)
     return (float(tx), float(ty))
+
+
+def transform_points(
+    source_crs: str, target_crs: str, xs: npt.NDArray[np.float64], ys: npt.NDArray[np.float64]
+) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
+    """Come `transform_point`, ma per array numpy interi (molto più veloce di un ciclo)."""
+    tx, ty = _transformer(source_crs, target_crs).transform(xs, ys, errcheck=True)
+    return (np.asarray(tx, dtype=np.float64), np.asarray(ty, dtype=np.float64))

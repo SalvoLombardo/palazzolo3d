@@ -1,0 +1,161 @@
+{
+  "description": "Cross-field rules of the world manifest, shared by src/content/schema/worldManifest.test.ts and pipeline/tests/test_manifest.py. Each override replaces top-level keys of public/world/manifest.json.",
+  "cases": [
+    {
+      "name": "duplicate zone id",
+      "override": {
+        "zones": [
+          {
+            "id": "piazza-del-popolo",
+            "bounds": {
+              "min": [0, 0, 0],
+              "max": [10, 5, 10]
+            },
+            "layers": {
+              "terrain": {
+                "file": "terrain/piazza-del-popolo.glb",
+                "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+                "bytes": 100,
+                "triangles": 2
+              }
+            }
+          },
+          {
+            "id": "piazza-del-popolo",
+            "bounds": {
+              "min": [0, 0, 0],
+              "max": [10, 5, 10]
+            },
+            "layers": {
+              "terrain": {
+                "file": "terrain/piazza-del-popolo.glb",
+                "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+                "bytes": 100,
+                "triangles": 2
+              }
+            }
+          }
+        ]
+      },
+      "error": "zones[1]: duplicate id \"piazza-del-popolo\""
+    },
+    {
+      "name": "inverted bounds",
+      "override": {
+        "zones": [
+          {
+            "id": "piazza-del-popolo",
+            "bounds": {
+              "min": [0, 6, 0],
+              "max": [10, 5, 10]
+            },
+            "layers": {
+              "terrain": {
+                "file": "terrain/piazza-del-popolo.glb",
+                "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+                "bytes": 100,
+                "triangles": 2
+              }
+            }
+          }
+        ]
+      },
+      "error": "zones[0] \"piazza-del-popolo\": bounds min must not exceed max"
+    },
+    {
+      "name": "duplicate source id",
+      "override": {
+        "sources": [
+          {
+            "id": "tinitaly-w41010",
+            "license": "CC BY 4.0",
+            "attribution": "INGV",
+            "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+          },
+          {
+            "id": "tinitaly-w41010",
+            "license": "CC BY 4.0",
+            "attribution": "INGV",
+            "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+          }
+        ]
+      },
+      "error": "sources[1]: duplicate id \"tinitaly-w41010\""
+    }
+  ],
+  "valid": [
+    {
+      "name": "flat bounds",
+      "override": {
+        "zones": [
+          {
+            "id": "piazza-del-popolo",
+            "bounds": {
+              "min": [0, 5, 0],
+              "max": [10, 5, 10]
+            },
+            "layers": {
+              "terrain": {
+                "file": "terrain/piazza-del-popolo.glb",
+                "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+                "bytes": 100,
+                "triangles": 2
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "two zones and sources",
+      "override": {
+        "zones": [
+          {
+            "id": "piazza-del-popolo",
+            "bounds": {
+              "min": [0, 0, 0],
+              "max": [10, 5, 10]
+            },
+            "layers": {
+              "terrain": {
+                "file": "terrain/piazza-del-popolo.glb",
+                "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+                "bytes": 100,
+                "triangles": 2
+              }
+            }
+          },
+          {
+            "id": "piazza-san-paolo",
+            "bounds": {
+              "min": [0, 0, 0],
+              "max": [10, 5, 10]
+            },
+            "layers": {
+              "terrain": {
+                "file": "terrain/piazza-san-paolo.glb",
+                "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+                "bytes": 100,
+                "triangles": 2
+              }
+            }
+          }
+        ],
+        "sources": [
+          {
+            "id": "tinitaly-w41010",
+            "license": "CC BY 4.0",
+            "attribution": "INGV",
+            "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+          },
+          {
+            "id": "sitr-dtm",
+            "license": "CC BY 4.0",
+            "attribution": "INGV",
+            "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+          }
+        ]
+      }
+    }
+  ]
+}
