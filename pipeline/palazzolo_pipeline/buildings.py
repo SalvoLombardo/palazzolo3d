@@ -72,7 +72,7 @@ class BuildingHeight:
     source: str
 
 
-def _number(value: str | None) -> float | None:
+def parse_positive_number(value: str | None) -> float | None:
     """Un numero positivo da un tag OSM: accetta `12`, `12.5`, `12,5` e `12 m`."""
     if value is None:
         return None
@@ -85,13 +85,13 @@ def _number(value: str | None) -> float | None:
 
 def building_height(tags: dict[str, str]) -> BuildingHeight:
     """Altezza dell'edificio e da dove viene (vedi docstring del modulo)."""
-    height = _number(tags.get("height"))
+    height = parse_positive_number(tags.get("height"))
     if height is not None and height <= MAX_HEIGHT_M:
         return BuildingHeight(height, "height")
 
-    levels = _number(tags.get("building:levels"))
+    levels = parse_positive_number(tags.get("building:levels"))
     if levels is not None and levels <= MAX_LEVELS:
-        roof_levels = _number(tags.get("roof:levels")) or 0.0
+        roof_levels = parse_positive_number(tags.get("roof:levels")) or 0.0
         if roof_levels <= MAX_LEVELS:
             return BuildingHeight(
                 round((levels + roof_levels) * LEVEL_HEIGHT_M, 2), "building:levels"
