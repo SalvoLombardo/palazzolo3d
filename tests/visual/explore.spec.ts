@@ -26,8 +26,8 @@ async function hideToolbar(page: Page): Promise<void> {
 }
 
 for (const [locale, path] of [
-  ['it', '/it/esplora/?test'],
-  ['en', '/en/explore/?test'],
+  ['it', '/it/esplora/?test&scene=test'],
+  ['en', '/en/explore/?test&scene=test'],
 ] as const) {
   test(`explore test scene (${locale})`, async ({ page }) => {
     await page.goto(path);
@@ -41,7 +41,7 @@ for (const [locale, path] of [
 }
 
 test('explore test scene, north bookmark', async ({ page }) => {
-  await page.goto('/it/esplora/?test');
+  await page.goto('/it/esplora/?test&scene=test');
   const canvas = page.locator('canvas[data-viewer-canvas]');
   await expect(canvas).toHaveAttribute('data-ready', '');
 
@@ -53,4 +53,31 @@ test('explore test scene, north bookmark', async ({ page }) => {
   );
   await hideToolbar(page);
   await expect(canvas).toHaveScreenshot('explore-test-scene-north.png');
+});
+
+/**
+ * Il terreno di Palazzolo (M2.4.1). La vista d'insieme guarda le tre zone dall'alto: un
+ * terreno ruotato, specchiato o fuori posto cambierebbe l'immagine. Nella vista verso il
+ * nord Piazza San Paolo deve stare al centro, lontana, oltre Piazza del Popolo.
+ */
+test('explore world, overview from above', async ({ page }) => {
+  await page.goto('/it/esplora/?test');
+  const canvas = page.locator('canvas[data-viewer-canvas]');
+  await expect(canvas).toHaveAttribute('data-ready', '');
+
+  await hideToolbar(page);
+  await expect(canvas).toHaveScreenshot('explore-world-overview.png');
+});
+
+test('explore world, north bookmark', async ({ page }) => {
+  await page.goto('/it/esplora/?test');
+  const canvas = page.locator('canvas[data-viewer-canvas]');
+  await expect(canvas).toHaveAttribute('data-ready', '');
+
+  await page.getByRole('button', { name: 'Verso il nord' }).click();
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+  await hideToolbar(page);
+  await expect(canvas).toHaveScreenshot('explore-world-north.png');
 });
