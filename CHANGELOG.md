@@ -6,6 +6,10 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 
 ## [Unreleased]
 
+### Aggiunto
+
+- Snapshot OpenStreetMap riproducibile (M3.1.1): `palazzolo-pipeline fetch` interroga Overpass con data fissa (`[osm]` in `config/palazzolo.toml`) per edifici e strade dell'area di interesse; la risposta, normalizzata (solo gli elementi, ordinati), è fissata con sha256 nel lock; nuovi tentativi con attese crescenti per gli errori passeggeri del servizio.
+
 ## [0.3.0] - 2026-12-06
 
 Milestone M2 — Terreno: sistema di coordinate, pipeline del terreno da TINITALY a GLB deterministici con il manifest del mondo, terreno di Palazzolo nella pagina Esplora con quota del suolo e streaming delle zone.
