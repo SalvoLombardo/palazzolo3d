@@ -2,7 +2,11 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { WorldManifestSchema, worldManifestRuleViolations } from './worldManifest.ts';
+import {
+  parseWorldManifest,
+  WorldManifestSchema,
+  worldManifestRuleViolations,
+} from './worldManifest.ts';
 
 const readJson = (path: string): unknown =>
   JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
@@ -89,5 +93,24 @@ describe('worldManifestRuleViolations', () => {
   it.each(ruleCases.valid)('accepts $name', ({ override }) => {
     const parsed = WorldManifestSchema.parse({ ...manifest, ...override });
     expect(worldManifestRuleViolations(parsed)).toEqual([]);
+  });
+});
+
+describe('parseWorldManifest', () => {
+  it('returns the typed manifest', () => {
+    expect(parseWorldManifest(manifest).zones.length).toBeGreaterThan(0);
+  });
+
+  it('explains what is wrong with the shape', () => {
+    expect(() => parseWorldManifest({ ...manifest, crs: 'EPSG:4326' })).toThrow(
+      /Invalid world manifest:.*crs/s,
+    );
+  });
+
+  it('reports broken cross-field rules', () => {
+    const [firstCase] = ruleCases.cases;
+    expect(() => parseWorldManifest({ ...manifest, ...firstCase?.override })).toThrow(
+      `Inconsistent world manifest: ${firstCase?.error ?? ''}`,
+    );
   });
 });

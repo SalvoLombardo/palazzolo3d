@@ -106,3 +106,20 @@ export function worldManifestRuleViolations(manifest: WorldManifest): string[] {
   });
   return problems;
 }
+
+/**
+ * Forma e regole insieme: restituisce il manifest tipizzato o lancia un errore che dice cosa
+ * non va. La usa la pagina Esplora durante la build: un manifest rotto ferma la build invece
+ * di arrivare al browser.
+ */
+export function parseWorldManifest(raw: unknown): WorldManifest {
+  const result = WorldManifestSchema.safeParse(raw);
+  if (!result.success) {
+    throw new Error(`Invalid world manifest: ${z.prettifyError(result.error)}`);
+  }
+  const problems = worldManifestRuleViolations(result.data);
+  if (problems.length > 0) {
+    throw new Error(`Inconsistent world manifest: ${problems.join('; ')}`);
+  }
+  return result.data;
+}
