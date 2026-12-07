@@ -9,7 +9,7 @@ Questa guida fissa come deve apparire la scena 3D: colori, materiali, luce, live
 - dare un criterio a ogni scelta visiva di M5 (luce, ombre, materiali, arredi, vegetazione) e ai modelli Blender, così che il risultato sia coerente e non dipenda dal gusto del momento;
 - rendere le scelte verificabili: ogni colore ha un valore, un ruolo e un punto del codice in cui si usa.
 
-I valori segnati come **provvisori** vengono da conoscenze generali sul barocco del Val di Noto e dai colori già in scena; vanno confermati o corretti sulle foto del luogo (vedi [Riferimenti fotografici](#riferimenti-fotografici)).
+I valori segnati come **provvisori** vengono da conoscenze generali sul barocco del Val di Noto e dai colori già in scena; vanno confermati o corretti sulle foto del luogo (vedi [Riferimenti fotografici](#6-riferimenti-fotografici)).
 
 ## 1. Principi
 
