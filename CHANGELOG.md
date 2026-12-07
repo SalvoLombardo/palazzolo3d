@@ -6,6 +6,10 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-07
+
+Milestone M4 — Luoghi e punti di interesse: contenuti dei luoghi validati con `content:check`, i tre luoghi del centro storico, segnaposto procedurali delle chiese sostituibili da modelli GLB ottimizzati con `assets:build`, punti di interesse selezionabili nella scena e dall'elenco del percorso di visita.
+
 ### Aggiunto
 
 - Schemi dei contenuti dei luoghi (M4.1, [ADR-0017](docs/adr/0017-modello-dei-contenuti-dei-luoghi.md)):
@@ -181,7 +185,8 @@ Milestone M0 — Fondamenta: documentazione, progetto web e pipeline, qualità e
 - Impostazioni di sicurezza del repository GitHub: secret scanning con push protection, Dependabot alerts e security updates, segnalazione privata delle vulnerabilità, token dei workflow in sola lettura, pinning obbligatorio delle Actions, ruleset su `main` (PR e CI verde obbligatorie) versionato in `.github/rulesets/main.json`.
 - `README.md`, `CLAUDE.md`, configurazione minima del repository (`.gitignore`, `.editorconfig`, `.gitattributes`).
 
-[Unreleased]: https://github.com/SalvoLombardo/palazzolo3d/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/SalvoLombardo/palazzolo3d/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/SalvoLombardo/palazzolo3d/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/SalvoLombardo/palazzolo3d/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/SalvoLombardo/palazzolo3d/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/SalvoLombardo/palazzolo3d/compare/v0.1.0...v0.2.0
