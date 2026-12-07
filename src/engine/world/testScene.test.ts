@@ -15,6 +15,7 @@ import { AssetManager, type AssetLoader } from '../assets/AssetManager.ts';
 import type { ModelAsset } from '../assets/gltf.ts';
 import type { EngineContext } from '../core/Engine.ts';
 import { GroundHeight } from './groundHeight.ts';
+import { describeMonuments } from './monumentLayer.ts';
 import { assertValidConstraints } from '../camera/cameraView.ts';
 import {
   buildTestScene,
@@ -22,6 +23,7 @@ import {
   TEST_SCENE_CAMERA,
   testScene,
   type TestScene,
+  TEST_SCENE_MONUMENTS,
 } from './testScene.ts';
 
 function meshesOf(scene: TestScene): Mesh[] {
@@ -147,21 +149,37 @@ describe('testScene subsystem', () => {
     expect(ctx.scene.children).toHaveLength(0);
   });
 
-  it('places a copy of the model on the ground before declaring itself ready', async () => {
+  const [PILLAR, CHAPEL] = TEST_SCENE_MONUMENTS;
+  const MONUMENTS = [{ ...PILLAR, modelUrl: 'pillar.glb' }, CHAPEL];
+
+  it('swaps the model of a monument in before declaring itself ready (M4.4)', async () => {
     const models = fakeModels();
     const invalidate = vi.fn();
     const ctx = context(invalidate, models.assets);
-    const init = testScene({ modelUrl: 'pillar.glb' })(ctx).init?.();
+    let ready = false;
+    const init = Promise.resolve(testScene({ monuments: MONUMENTS })(ctx).init?.()).then(() => {
+      ready = true;
+    });
 
     await vi.waitFor(() => {
       expect(models.assets.size).toBe(1);
     });
-    expect(ctx.scene.getObjectByName('model-mesh')).toBeUndefined();
+    expect(ready).toBe(false);
+    expect(describeMonuments(ctx.scene)).toEqual([
+      { id: 'test-chapel', showing: 'placeholder' },
+      { id: 'test-pillar', showing: 'placeholder' },
+    ]);
     models.finish();
     await init;
 
-    const placed = ctx.scene.getObjectByName('model-mesh');
-    expect(placed?.parent?.position.y).toBe(0);
+    // Il pilastro al posto del suo segnaposto, a terra; la cappella senza modello resta così.
+    expect(describeMonuments(ctx.scene)).toEqual([
+      { id: 'test-chapel', showing: 'placeholder' },
+      { id: 'test-pillar', showing: 'model' },
+    ]);
+    expect(ctx.scene.getObjectByName('monument-test-pillar')?.position.toArray()).toEqual([
+      -4, 0, 16,
+    ]);
     expect(models.assets.refCount('pillar.glb')).toBe(1);
     expect(invalidate).toHaveBeenCalledTimes(2);
   });
@@ -169,7 +187,7 @@ describe('testScene subsystem', () => {
   it('on dispose releases the model to the cache instead of destroying shared resources', async () => {
     const models = fakeModels();
     const ctx = context(vi.fn(), models.assets);
-    const subsystem = testScene({ modelUrl: 'pillar.glb' })(ctx);
+    const subsystem = testScene({ monuments: MONUMENTS })(ctx);
     const init = subsystem.init?.();
     await vi.waitFor(() => {
       expect(models.assets.size).toBe(1);
@@ -188,7 +206,7 @@ describe('testScene subsystem', () => {
   it('releases a model that arrives after dispose', async () => {
     const models = fakeModels();
     const ctx = context(vi.fn(), models.assets);
-    const subsystem = testScene({ modelUrl: 'pillar.glb' })(ctx);
+    const subsystem = testScene({ monuments: MONUMENTS })(ctx);
     const init = subsystem.init?.();
     await vi.waitFor(() => {
       expect(models.assets.size).toBe(1);
