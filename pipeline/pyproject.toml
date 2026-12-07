@@ -79,6 +79,9 @@ select = [
 strict = true
 python_version = "3.14"
 warn_unreachable = true
+# Gli script Blender (M4.4.3) non fanno parte del pacchetto: i test importano le loro regole
+# pure da qui, e la CI li controlla con `mypy … ../blender/scripts`.
+mypy_path = "../blender/scripts"
 
 
 # rasterio non distribuisce i tipi (né esistono stub mantenuti): le sue funzioni sono viste
@@ -87,9 +90,18 @@ warn_unreachable = true
 module = ["rasterio", "rasterio.*"]
 ignore_missing_imports = true
 
+# Le API di Blender (`bpy`, `mathutils`) esistono solo dentro Blender: per mypy sono `Any`.
+# Il loro uso è confinato a check_scene.py ed export_monument.py, che convertono subito i
+# valori in tipi di monument_rules.py.
+[[tool.mypy.overrides]]
+module = ["bpy", "bpy.*", "mathutils"]
+ignore_missing_imports = true
+
 # --- Test ------------------------------------------------------------------------------
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Le regole pure degli script Blender (blender/scripts/monument_rules.py), testate senza Blender.
+pythonpath = ["../blender/scripts"]
 addopts = ["--strict-markers", "--strict-config", "-ra", "-m", "not network"]
 markers = [
   "network: test che accedono a servizi esterni (esclusi di default, vedi docs/testing.md)",
