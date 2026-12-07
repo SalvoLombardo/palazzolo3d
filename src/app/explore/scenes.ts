@@ -2,6 +2,7 @@ import {
   environment,
   TEST_SCENE_BOOKMARKS,
   TEST_SCENE_CAMERA,
+  TEST_SCENE_MONUMENTS,
   testScene,
   zoneManager,
   type CameraSetup,
@@ -19,6 +20,9 @@ import {
 // lo mette nel chunk del viewer (2 KB): niente richiesta in più, e soprattutto nessun JSON da
 // convalidare nel browser. La convalida con Zod avviene in build (pagina Esplora) e nei test.
 import worldManifest from '../../../public/world/manifest.json';
+// I modelli 3D di `public/models/`, elencati dalla build (plugin `assetManifestPlugin`,
+// ADR-0019): il viewer sa quali esistono senza chiederlo al server.
+import assetManifest from 'virtual:palazzolo/asset-manifest';
 import type { Place } from '../../content/schema/place.ts';
 import type { SceneId } from './options.ts';
 import { PLACES } from './places.ts';
@@ -112,6 +116,24 @@ const LAYER_KINDS = [
   ZoneLayerKind,
 ])[];
 
+/** La parte del manifest dei modelli che serve al viewer (`AssetManifest` in scripts/lib). */
+export interface ModelsManifest {
+  readonly models: Readonly<Record<string, { readonly file: string; readonly sha256: string }>>;
+}
+
+/**
+ * L'indirizzo del modello di un monumento, se il GLB esiste; altrimenti `undefined` e il
+ * motore mostra il segnaposto. Come per i file del mondo, l'impronta entra nell'URL.
+ */
+export function modelUrl(
+  assetId: string,
+  models: ModelsManifest,
+  baseUrl: string,
+): string | undefined {
+  const model = models.models[assetId];
+  return model && `${baseUrl}${model.file}?v=${model.sha256.slice(0, 16)}`;
+}
+
 /**
  * Le zone del manifest come zone del motore. I file stanno accanto al manifest (`world/`);
  * l'impronta del contenuto entra nell'URL (`?v=…`): quando la pipeline rigenera un GLB
@@ -119,12 +141,14 @@ const LAYER_KINDS = [
  *
  * I monumenti dei luoghi (M4.3) vanno nella zona del loro luogo, con l'ancoraggio convertito
  * da UTM a coordinate di scena con l'origine del manifest: la stessa con cui la pipeline ha
- * generato terreno ed edifici.
+ * generato terreno ed edifici. Un monumento con il suo GLB in `public/models/` riceve
+ * l'indirizzo del modello (M4.4).
  */
 export function worldZones(
   manifest: ZonesManifest,
   baseUrl: string,
   places: readonly Place[] = [],
+  models: ModelsManifest = { models: {} },
 ): WorldZone[] {
   const known = new Set(manifest.zones.map((zone) => zone.id));
   for (const place of places) {
@@ -144,7 +168,12 @@ export function worldZones(
     }),
     monuments: places.flatMap((place) =>
       place.zone === id && place.monument !== undefined
-        ? [worldMonument(place.monument, manifest.origin)]
+        ? [
+            {
+              ...worldMonument(place.monument, manifest.origin),
+              modelUrl: modelUrl(place.monument.assetId, models, baseUrl),
+            },
+          ]
         : [],
     ),
   }));
@@ -191,8 +220,17 @@ export function exploreScene(
     return {
       camera: TEST_SCENE_CAMERA,
       bookmarks: TEST_SCENE_BOOKMARKS,
-      // Il pilastro di prova (M1.6), generato da `scripts/build-test-model.ts`.
-      subsystems: [environment(), testScene({ modelUrl: `${baseUrl}models/test-pillar.glb` })],
+      // Il pilastro di prova (M1.6, generato da `scripts/build-test-model.ts`) è il modello del
+      // monumento `test-pillar`: lo stesso percorso dei modelli veri (M4.4).
+      subsystems: [
+        environment(),
+        testScene({
+          monuments: TEST_SCENE_MONUMENTS.map((monument) => ({
+            ...monument,
+            modelUrl: modelUrl(monument.id, assetManifest, baseUrl),
+          })),
+        }),
+      ],
     };
   }
   return {
@@ -201,7 +239,7 @@ export function exploreScene(
     subsystems: [
       environment(),
       zoneManager({
-        zones: worldZones(worldManifest, baseUrl, PLACES),
+        zones: worldZones(worldManifest, baseUrl, PLACES, assetManifest),
         radii: WORLD_STREAMING,
         onEvent: onZoneEvent,
       }),

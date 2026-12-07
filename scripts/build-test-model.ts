@@ -9,12 +9,9 @@
  *
  * Il file generato è versionato: la CI non ha bisogno di Docker per i test. Va rigenerato solo
  * se cambia questo script: `node scripts/build-test-model.ts` (richiede Docker).
- * La pipeline completa degli asset (validazione, budget, Blender) arriverà in M4.4.3.
+ * I modelli veri passano invece da `npm run assets:build` (M4.4.3), che usa lo stesso encoder.
  */
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { writeFileSync } from 'node:fs';
 
 import { Document, NodeIO } from '@gltf-transform/core';
 import {
@@ -24,56 +21,17 @@ import {
 } from '@gltf-transform/extensions';
 import { MeshoptEncoder } from 'meshoptimizer';
 
+import { dockerTextureEncoder } from './lib/ktx.ts';
 import { encodePng } from './lib/png.ts';
 import { ashlarTexture, boxGeometry } from './lib/test-model.ts';
 
 const OUTPUT = 'public/models/test-pillar.glb';
-const KTX_IMAGE = 'palazzolo3d-ktx';
 /** Dimensioni del pilastro in metri (larghezza X, altezza Y, profondità Z). */
 const PILLAR_SIZE = [3, 5, 3] as const;
 /** La texture copre 2,5 m: filari alti circa 60 cm, come i conci delle murature locali. */
 const METERS_PER_TILE = 2.5;
 
-function encodeKtx2(png: Buffer): Buffer {
-  const workDir = mkdtempSync(join(tmpdir(), 'palazzolo3d-ktx-'));
-  try {
-    writeFileSync(join(workDir, 'texture.png'), png);
-    execFileSync('docker', ['build', '--quiet', '--tag', KTX_IMAGE, 'tools/ktx'], {
-      stdio: ['ignore', 'ignore', 'inherit'],
-    });
-    // ETC1S (`basis-lz`): la variante di Basis per il colore base, molto compatta;
-    // UASTC (più fedele) sarà usata per normal map e ORM (asset-pipeline.md, passo 4).
-    execFileSync(
-      'docker',
-      [
-        'run',
-        '--rm',
-        '--volume',
-        `${workDir}:/data`,
-        KTX_IMAGE,
-        'ktx',
-        'create',
-        '--format',
-        'R8G8B8_SRGB',
-        '--encode',
-        'basis-lz',
-        // Il PNG non dichiara lo spazio colore: lo si dichiara qui. Il colore base è sRGB
-        // (docs/glossary-3d.md#spazio-colore-e-tone-mapping), la GPU lo linearizza leggendolo.
-        '--assign-tf',
-        'srgb',
-        '--generate-mipmap',
-        '/data/texture.png',
-        '/data/texture.ktx2',
-      ],
-      { stdio: 'inherit' },
-    );
-    return readFileSync(join(workDir, 'texture.ktx2'));
-  } finally {
-    rmSync(workDir, { recursive: true, force: true });
-  }
-}
-
-async function buildDocument(ktx2: Buffer): Promise<Document> {
+async function buildDocument(ktx2: Uint8Array): Promise<Document> {
   const document = new Document();
   document.getRoot().getAsset().generator = 'palazzolo3d scripts/build-test-model.ts';
   const buffer = document.createBuffer();
@@ -96,7 +54,7 @@ async function buildDocument(ktx2: Buffer): Promise<Document> {
   const texture = document
     .createTexture('limestone-ashlar')
     .setMimeType('image/ktx2')
-    .setImage(new Uint8Array(ktx2));
+    .setImage(ktx2);
   const material = document
     .createMaterial('limestone')
     .setBaseColorTexture(texture)
@@ -118,7 +76,8 @@ async function buildDocument(ktx2: Buffer): Promise<Document> {
   return document;
 }
 
-const ktx2 = encodeKtx2(encodePng(ashlarTexture()));
+// ETC1S (`basis-lz`, uso `color`): la variante di Basis per il colore base, molto compatta.
+const ktx2 = await dockerTextureEncoder()(encodePng(ashlarTexture()), 'color');
 const document = await buildDocument(ktx2);
 const io = new NodeIO()
   .registerExtensions([EXTMeshoptCompression, KHRMeshQuantization, KHRTextureBasisu])

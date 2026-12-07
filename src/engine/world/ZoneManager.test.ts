@@ -6,6 +6,7 @@ import type { ModelAsset } from '../assets/gltf.ts';
 import type { EngineContext } from '../core/Engine.ts';
 import type { Subsystem } from '../core/Subsystem.ts';
 import { GroundHeight } from './groundHeight.ts';
+import { describeMonuments } from './monumentLayer.ts';
 import { zoneManager, type WorldZone, type ZoneEvent } from './ZoneManager.ts';
 
 /**
@@ -385,7 +386,7 @@ describe('zoneManager', () => {
       const init = subsystem.init?.();
       await world.finish('west.glb');
       await init;
-      const monument = context.scene.getObjectByName('monument-chiesa') as Mesh;
+      const monument = context.scene.getObjectByName('placeholder') as Mesh;
       let freed = false;
       monument.geometry.addEventListener('dispose', () => {
         freed = true;
@@ -394,6 +395,55 @@ describe('zoneManager', () => {
       moveTo(200);
       expect(freed).toBe(true);
       expect(context.scene.getObjectByName('monument-chiesa')).toBeUndefined();
+    });
+
+    describe('with a model (M4.4)', () => {
+      const withModel = (zones: readonly WorldZone[]): readonly WorldZone[] =>
+        zones.map((zone) => ({
+          ...zone,
+          monuments: zone.monuments?.map((monument) => ({ ...monument, modelUrl: 'chiesa.glb' })),
+        }));
+
+      it('declares itself ready only when the models of the first zones are in place', async () => {
+        const { world, context, subsystem } = setup(-100, withModel(WITH_MONUMENT));
+        let ready = false;
+        const init = Promise.resolve(subsystem.init?.()).then(() => {
+          ready = true;
+        });
+        await world.finish('west.glb');
+        // La zona è in scena con il segnaposto; il modello si scarica dopo il terreno.
+        expect(world.loads).toEqual(['west.glb', 'chiesa.glb']);
+        expect(ready).toBe(false);
+
+        await world.finish('chiesa.glb');
+        await init;
+        expect(ready).toBe(true);
+        expect(describeMonuments(context.scene)).toEqual([{ id: 'chiesa', showing: 'model' }]);
+      });
+
+      it('reports a model that does not load, keeps the placeholder and starts anyway', async () => {
+        const { world, events, context, subsystem } = setup(-100, withModel(WITH_MONUMENT));
+        const init = subsystem.init?.();
+        await world.finish('west.glb');
+        await world.fail('chiesa.glb');
+        await init;
+
+        expect(events).toEqual(['loading west', 'loaded west', 'model-failed west']);
+        expect(describeMonuments(context.scene)).toEqual([
+          { id: 'chiesa', showing: 'placeholder' },
+        ]);
+      });
+
+      it('returns the model to the cache when the zone is unloaded', async () => {
+        const { world, subsystem, moveTo } = setup(-100, withModel(WITH_MONUMENT));
+        const init = subsystem.init?.();
+        await world.finish('west.glb');
+        await world.finish('chiesa.glb');
+        await init;
+
+        moveTo(200);
+        expect(world.freed.sort()).toEqual(['chiesa.glb', 'west.glb']);
+      });
     });
   });
 

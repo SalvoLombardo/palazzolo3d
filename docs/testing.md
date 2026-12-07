@@ -24,8 +24,19 @@ flowchart TB
 - `EventBus`, `RenderLoop` (con `requestAnimationFrame` finto), ordine di `init`/`dispose`;
 - `AssetManager` con loader finti (cache, reference counting, chiamate a `dispose`);
 - generatori procedurali dei segnaposto (M4.3, `src/engine/procedural/*.test.ts`): ogni pezzo chiuso verso l'esterno, riquadro uguale alle misure, determinismo, una geometria senza gruppi, parametri rifiutati; posa sul terreno piano e inclinato e `dispose` (`src/engine/world/monumentLayer.test.ts`);
+- sostituzione con i modelli GLB (M4.4, loader finti in `monumentLayer.test.ts`, `ZoneManager.test.ts`, `testScene.test.ts`): segnaposto subito, modello al suo arrivo e segnaposto liberato; modello arrivato dopo lo scarico restituito alla cache; errore → segnaposto ed evento `model-failed`; prontezza che aspetta i modelli;
 - `ZoneManager` (percorso simulato della camera → sequenza di eventi attesa);
-- script Node (budget, manifest degli asset, export degli schemi).
+- script Node (budget, manifest degli asset, export degli schemi);
+- `assets:build` (M4.4.3, `scripts/lib/optimize-model.test.ts`). Modelli costruiti nel test con glTF Transform, e un encoder KTX2 finto, quindi niente Docker. Casi coperti:
+  - unione delle parti con lo stesso materiale, quantizzazione e meshopt;
+  - texture di colore e di dati codificate come tali;
+  - file finale accettato da glTF-Validator e riletto da glTF Transform;
+  - determinismo;
+  - errore del validatore sul sorgente, con il puntatore al colpevole;
+  - budget di triangoli, draw call (contate dopo l'unione) e peso;
+  - texture non potenza di 2 o fuori budget, troppi materiali, immagine usata come colore e come dato.
+
+  `ktx.test.ts` verifica gli argomenti di `ktx create` e la lettura dei canali dei PNG.
 
 **Come**: file `*.test.ts` accanto al codice o in `tests/unit/`. Le dipendenze dal browser (`requestAnimationFrame`, visibilità della pagina) sono iniettate come interfacce: i test usano versioni finte in file `*.fixture.ts` (es. `src/engine/core/frameFakes.fixture.ts`), esclusi dalla copertura e mai importati dal codice di produzione. Gli oggetti Three.js "matematici" (`Vector3`, `Matrix4`, `BufferGeometry`) funzionano in Node senza GPU e si testano normalmente.
 
@@ -57,7 +68,10 @@ flowchart TB
 - caricamento degli asset compressi (`tests/e2e/assets.spec.ts`, M1.6): il modello di prova arriva come GLB meshopt + KTX2, il `.wasm` del decoder è servito dal nostro dominio, i worker nascono solo da `/_astro/basis-worker.<hash>.js` (mai da `blob:`), che ha la propria CSP ristretta; la pagina non ammette né `'unsafe-eval'` né `blob:` ([ADR-0008](adr/0008-caricamento-degli-asset.md));
 - test di **memoria** (`tests/e2e/memory.spec.ts`, M1.6): dieci cicli carica → disegna → togli → rilascia dello stesso modello; a ogni ciclo i contatori del renderer (`renderer.info.memory`: geometrie e texture) salgono di uno e tornano esattamente ai valori iniziali. Controprova eseguita: senza `texture.dispose()` il test fallisce. Da M2.5 anche dieci andate e ritorno fra zone vicine e lontane; da M3.6 i contatori attesi sono quelli di tutti i layer delle zone lontane (`FAR_GEOMETRIES`);
 - **WebKit** (progetto `e2e-webkit`, solo nel container Docker e quindi in CI): asset e memoria girano anche sul motore di Safari, che è il motore di tutti i browser su iPhone e iPad, perché la gestione della CSP dei worker dipende dal browser. Firefox è stato verificato a mano (Firefox 159, 2026-12-04): nel container non ha WebGL2;
-- **draw call**: alle inquadrature di riferimento `renderer.info.render.calls` ≤ budget (da M3.6, in `world.spec.ts`).
+- **draw call**: alle inquadrature di riferimento `renderer.info.render.calls` ≤ budget (da M3.6, in `world.spec.ts`);
+- **modelli e segnaposto** (M4.4, `monuments.spec.ts`):
+  - nella scena di prova si scarica solo il GLB che esiste, con l'impronta nell'URL; `test-pillar` mostra il modello e `test-chapel` il segnaposto;
+  - nel mondo vero, finché non ci sono modelli, nessuna richiesta a `/models/` e solo segnaposto.
 
 **Accessibilità automatica**: `@axe-core/playwright` su ogni pagina, **zero violazioni** dei criteri WCAG 2.0/2.1/2.2 A e AA rilevabili automaticamente (`tests/e2e/accessibility.spec.ts`). axe copre solo una parte dei criteri WCAG: il resto è nella checklist manuale di [accessibility.md](accessibility.md).
 
@@ -99,7 +113,7 @@ Obiettivo: accorgersi automaticamente se una modifica cambia l'aspetto della sce
 | Job | Runner | Cosa verifica |
 |---|---|---|
 | `web` | ubuntu-24.04 | Prettier, ESLint, `content:check`, typecheck, Vitest con copertura, build, budget, link |
-| `pipeline` | ubuntu-24.04 | ruff (lint e formattazione), mypy strict, pytest (con Node e `npm ci`, per la compressione meshopt di `build`) |
+| `pipeline` | ubuntu-24.04 | ruff (lint e formattazione), mypy strict, pytest (con Node e `npm ci`, per la compressione meshopt di `build`); ruff e mypy anche sugli script Blender (`blender/`) |
 | `e2e` | **ubuntu-24.04-arm**, container Playwright fissato per digest | e2e desktop e mobile, axe, header, **regressione visiva** |
 | `lighthouse` | ubuntu-24.04 | Lighthouse CI sulle pagine statiche |
 | `security` | ubuntu-24.04 | `npm audit --audit-level=high`, `pip-audit`, zizmor sui workflow |
@@ -112,6 +126,17 @@ Verifica una tantum del job `security` (M0.4.3, 2026-12-04): in un progetto di p
 
 ## 5. Pipeline Python (pytest)
 
+- **Regole degli script Blender** (M4.4.3, `pipeline/tests/test_blender_rules.py`): `blender/scripts/monument_rules.py` non dipende da Blender e pytest lo trova con `pythonpath`. Casi coperti:
+  - una scena conforme non ha problemi;
+  - limiti letti da `budgets.json`;
+  - nome del file, unità, rotazione e scala non applicate;
+  - avvisi per nomi, materiali fuori libreria, camere e luci;
+  - scena senza mesh;
+  - origine: troppa geometria sotto il suolo, modello sospeso, fuori asse, rivolto al contrario;
+  - budget di triangoli e materiali;
+  - immagini non PNG, non potenza di 2, fuori budget, nello spazio colore sbagliato.
+
+  Gli script `bpy` non hanno test automatici: richiederebbero Blender.
 - **Proiezioni** (M2.1, `pipeline/tests/test_geo.py`): vettori noti condivisi con Vitest (`tests/fixtures/geo-vectors.json`, letti anche da `src/engine/geo/coordinates.test.ts`); test di proprietà con hypothesis (andata/ritorno UTM ↔ scena entro 1 µm su ±20 km, rotazione normalizzata che porta il Nord sull'azimut, simmetria UTM attorno al meridiano centrale); ordine longitudine/latitudine. `test_world.py` verifica che l'origine di `content/world.json` sia il punto OSM registrato, convertito e arrotondato al metro.
 - **Terreno nel motore** (M2.4.1, Vitest):
   - `src/engine/world/terrainLayer.test.ts`: la copia del modello va in scena senza trasformazioni; la superficie entra nella quota del suolo (gonne escluse, mesh senza indice ignorate) e ne esce al `dispose()`, senza distruggere geometrie condivise;
@@ -226,5 +251,6 @@ A ogni milestone, protocollo di [performance.md](performance.md#protocollo-di-mi
 | `npm run check:budgets` | Script di budget sulla build (`dist/` deve esistere) |
 | `npm run check:links` | Link relativi nella documentazione Markdown |
 | `npm run content:check` | Validazione dei contenuti (da M4.1) |
+| `npm run assets:build` | Ottimizza e valida gli export di Blender in `public/models/` (da M4.4; Docker se ci sono texture) |
 | `uv run pytest` (in `pipeline/`) | Test della pipeline |
 | `npm run verify` | Tutto ciò che fa la CI, in locale (prima di aprire una PR) |

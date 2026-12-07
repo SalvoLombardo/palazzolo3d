@@ -1,12 +1,15 @@
-import { Group, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
-import { describe, expect, it } from 'vitest';
+import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
+import { describe, expect, it, vi } from 'vitest';
 
+import { AssetManager, type AssetLoader } from '../assets/AssetManager.ts';
+import type { ModelAsset } from '../assets/gltf.ts';
 import { modelYaw } from '../geo/coordinates.ts';
 import { GroundHeight } from './groundHeight.ts';
 import {
   FOUNDATION_MARGIN_M,
   localToScene,
   lowestGroundUnder,
+  describeMonuments,
   placeMonument,
   type WorldMonument,
 } from './monumentLayer.ts';
@@ -35,15 +38,6 @@ const CHURCH: WorldMonument = {
   headingDeg: 90,
   placeholder: { kind: 'church-baroque', width: 20, depth: 40, facadeHeight: 24, orders: 2 },
 };
-
-/** La mesh del monumento e il suo materiale, controllandone il tipo. */
-function meshOf(object: Object3D): { mesh: Mesh; material: MeshStandardMaterial } {
-  if (!(object instanceof Mesh)) throw new Error('The monument is not a mesh');
-  const mesh = object as Mesh;
-  const { material } = mesh;
-  if (!(material instanceof MeshStandardMaterial)) throw new Error('Unexpected material');
-  return { mesh, material };
-}
 
 describe('localToScene', () => {
   it('does what Three.js does with rotation.y and position', () => {
@@ -77,58 +71,95 @@ describe('lowestGroundUnder', () => {
   });
 });
 
-describe('placeMonument', () => {
-  it('puts the facade base on the ground at the anchor, turned to the heading', () => {
-    const placed = placeMonument(
-      CHURCH,
-      plane(() => 7),
-    );
-    const { mesh, material } = meshOf(placed.object);
+/**
+ * Servizi finti: la cache dei modelli ha un loader che consegna un cubo quando il test lo
+ * decide (o fallisce), e conta i file restituiti.
+ */
+function services(ground: GroundHeight = plane(() => 0)) {
+  const pending = new Map<string, PromiseWithResolvers<ModelAsset>>();
+  const freed: string[] = [];
+  const loader: AssetLoader<ModelAsset> = {
+    load: (url) => {
+      const deferred = Promise.withResolvers<ModelAsset>();
+      pending.set(url, deferred);
+      return deferred.promise;
+    },
+    free: (asset) => {
+      freed.push(asset.url);
+    },
+    dispose: () => undefined,
+  };
+  const invalidate = vi.fn();
+  const assets = new AssetManager(() => loader);
+  return {
+    services: { ground, assets, invalidate },
+    assets,
+    invalidate,
+    freed,
+    arrive: (url: string) => {
+      const template = new Group().add(new Mesh(new BoxGeometry(3, 5, 3)));
+      pending.get(url)?.resolve({ url, template });
+    },
+    fail: (url: string) => pending.get(url)?.reject(new Error(`404 ${url}`)),
+  };
+}
 
-    expect(mesh.name).toBe('monument-chiesa-madre');
-    expect(mesh.position.toArray()).toEqual([100, 7, -50]);
-    expect(mesh.rotation.y).toBeCloseTo(modelYaw(90));
+/** Il segnaposto del monumento (figlio `placeholder`) e il suo materiale. */
+function placeholderOf(object: Object3D): { mesh: Mesh; material: MeshStandardMaterial } {
+  const child = object.getObjectByName('placeholder');
+  if (!(child instanceof Mesh)) throw new Error('The monument has no placeholder mesh');
+  const mesh = child as Mesh;
+  const { material } = mesh;
+  if (!(material instanceof MeshStandardMaterial)) throw new Error('Unexpected material');
+  return { mesh, material };
+}
+
+describe('placeMonument', () => {
+  it('puts the facade base on the ground at the anchor, turned to the heading', async () => {
+    const placed = placeMonument(CHURCH, services(plane(() => 7)).services);
+    const node = placed.object;
+    const { mesh, material } = placeholderOf(node);
+
+    expect(node.name).toBe('monument-chiesa-madre');
+    expect(node.position.toArray()).toEqual([100, 7, -50]);
+    expect(node.rotation.y).toBeCloseTo(modelYaw(90));
     // Il monumento non si muove: la matrice è già calcolata e non si ricalcola a ogni frame.
-    expect(mesh.matrixAutoUpdate).toBe(false);
-    expect(mesh.matrix.elements[13]).toBe(7);
+    expect(node.matrixAutoUpdate).toBe(false);
+    expect(node.matrix.elements[13]).toBe(7);
+    // Il segnaposto non ha trasformazioni proprie: usa lo spazio locale del monumento.
+    expect(mesh.position.toArray()).toEqual([0, 0, 0]);
     // Terreno piano: solo il margine di fondazione.
     expect(mesh.geometry.boundingBox?.min.y).toBeCloseTo(-FOUNDATION_MARGIN_M);
     expect(material.roughness).toBeGreaterThan(0.5);
+    // Senza modello è già definitivo.
+    await expect(placed.settled).resolves.toEqual({ status: 'none' });
   });
 
   it('lengthens the foundation down to the lowest ground under the church', () => {
     // Quota 10 all'ancoraggio (x = 100), 6 al fondo (x = 60): 4 m di dislivello.
-    const placed = placeMonument(
-      CHURCH,
-      plane((x) => 0.1 * x),
+    const placed = placeMonument(CHURCH, services(plane((x) => 0.1 * x)).services);
+    expect(placed.object.position.y).toBeCloseTo(10);
+    expect(placeholderOf(placed.object).mesh.geometry.boundingBox?.min.y).toBeCloseTo(
+      -4 - FOUNDATION_MARGIN_M,
     );
-    const { mesh } = meshOf(placed.object);
-    expect(mesh.position.y).toBeCloseTo(10);
-    expect(mesh.geometry.boundingBox?.min.y).toBeCloseTo(-4 - FOUNDATION_MARGIN_M);
   });
 
   it('keeps only the margin where the ground rises behind the facade', () => {
-    const placed = placeMonument(
-      CHURCH,
-      plane((x) => -0.1 * x),
-    );
-    expect(meshOf(placed.object).mesh.geometry.boundingBox?.min.y).toBeCloseTo(
+    const placed = placeMonument(CHURCH, services(plane((x) => -0.1 * x)).services);
+    expect(placeholderOf(placed.object).mesh.geometry.boundingBox?.min.y).toBeCloseTo(
       -FOUNDATION_MARGIN_M,
     );
   });
 
   it('falls back to height 0 when there is no ground at the anchor', () => {
-    const placed = placeMonument(CHURCH, new GroundHeight());
+    const placed = placeMonument(CHURCH, services(new GroundHeight()).services);
     expect(placed.object.position.y).toBe(0);
   });
 
-  it('owns its geometry and material: dispose frees them once and removes the mesh', () => {
-    const placed = placeMonument(
-      CHURCH,
-      plane(() => 0),
-    );
+  it('owns its placeholder: dispose frees geometry and material once and removes the node', () => {
+    const placed = placeMonument(CHURCH, services().services);
     const parent = new Group().add(placed.object);
-    const { mesh, material } = meshOf(placed.object);
+    const { mesh, material } = placeholderOf(placed.object);
     const freed: string[] = [];
     mesh.geometry.addEventListener('dispose', () => freed.push('geometry'));
     material.addEventListener('dispose', () => freed.push('material'));
@@ -138,5 +169,77 @@ describe('placeMonument', () => {
 
     expect(parent.children).toEqual([]);
     expect(freed).toEqual(['geometry', 'material']);
+  });
+
+  describe('with a model (M4.4)', () => {
+    const WITH_MODEL = { ...CHURCH, modelUrl: 'chiesa-madre.glb' };
+
+    it('shows the placeholder, then swaps in the model and frees the placeholder', async () => {
+      const world = services();
+      const placed = placeMonument(WITH_MODEL, world.services);
+      const { mesh } = placeholderOf(placed.object);
+      let freed = false;
+      mesh.geometry.addEventListener('dispose', () => {
+        freed = true;
+      });
+      expect(describeMonuments(placed.object)).toEqual([
+        { id: 'chiesa-madre', showing: 'placeholder' },
+      ]);
+
+      world.arrive('chiesa-madre.glb');
+      await expect(placed.settled).resolves.toEqual({ status: 'model' });
+
+      expect(placed.object.children.map((child) => child.name)).toEqual(['model']);
+      expect(freed).toBe(true);
+      expect(world.invalidate).toHaveBeenCalled();
+      expect(describeMonuments(placed.object)).toEqual([{ id: 'chiesa-madre', showing: 'model' }]);
+      // Il modello appartiene alla cache: al `dispose()` torna lì, non viene distrutto qui.
+      placed.dispose();
+      expect(world.freed).toEqual(['chiesa-madre.glb']);
+      expect(world.assets.size).toBe(0);
+    });
+
+    it('keeps the placeholder when the model does not load', async () => {
+      const world = services();
+      const placed = placeMonument(WITH_MODEL, world.services);
+      world.fail('chiesa-madre.glb');
+      const outcome = await placed.settled;
+      expect(outcome.status).toBe('failed');
+      expect(describeMonuments(placed.object)).toEqual([
+        { id: 'chiesa-madre', showing: 'placeholder' },
+      ]);
+    });
+
+    it('returns the model to the cache when it arrives after the monument left the scene', async () => {
+      const world = services();
+      const placed = placeMonument(WITH_MODEL, world.services);
+      placed.dispose();
+      world.arrive('chiesa-madre.glb');
+      await expect(placed.settled).resolves.toEqual({ status: 'cancelled' });
+      expect(placed.object.children).toEqual([]);
+      expect(world.freed).toEqual(['chiesa-madre.glb']);
+    });
+
+    it('reports a failure after leaving the scene as cancelled', async () => {
+      const world = services();
+      const placed = placeMonument(WITH_MODEL, world.services);
+      placed.dispose();
+      world.fail('chiesa-madre.glb');
+      await expect(placed.settled).resolves.toEqual({ status: 'cancelled' });
+    });
+  });
+});
+
+describe('describeMonuments', () => {
+  it('lists the monuments under a node, in alphabetical order', () => {
+    const root = new Group();
+    for (const id of ['san-paolo', 'san-sebastiano']) {
+      root.add(placeMonument({ ...CHURCH, id }, services().services).object);
+    }
+    root.add(new Group());
+    expect(describeMonuments(root).map((monument) => monument.id)).toEqual([
+      'san-paolo',
+      'san-sebastiano',
+    ]);
   });
 });

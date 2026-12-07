@@ -265,4 +265,47 @@ describe('checkBudgets', () => {
       ]);
     });
   });
+
+  describe('3D models (M4.4)', () => {
+    const models = {
+      folder: 'models/',
+      maxModelMiB: 0.01,
+      maxModelDrawCalls: 2,
+      maxModelTriangles: 1000,
+      maxMaterials: 8,
+      maxColorTextureSize: 2048,
+      maxDataTextureSize: 1024,
+    };
+    const glb = (kib: number, ...triangles: number[]): Uint8Array =>
+      fakeGlb({ bytes: kib * 1024, primitives: triangles.map((count) => ({ triangles: count })) });
+
+    it('measures every GLB in the models folder, in alphabetical order', () => {
+      const files = new Map([
+        ['models/torre.glb', glb(2, 100)],
+        ['models/chiesa.glb', glb(4, 300, 200)],
+        ['models/README.txt', text('non un modello')],
+        ['world/terrain/a.glb', glb(1, 5000)],
+      ]);
+      const report = checkBudgets(files, { ...budgets, models });
+      expect(report.models).toEqual([
+        { file: 'models/chiesa.glb', mib: 4 / 1024, drawCalls: 2, triangles: 500 },
+        { file: 'models/torre.glb', mib: 2 / 1024, drawCalls: 1, triangles: 100 },
+      ]);
+      expect(report.violations).toEqual([]);
+    });
+
+    it('flags heavy models, too many draw calls or triangles, and unreadable files', () => {
+      const files = new Map([
+        ['models/pesante.glb', glb(20, 10)],
+        ['models/dettagliato.glb', glb(1, 900, 900, 10)],
+        ['models/rotto.glb', new Uint8Array(64)],
+      ]);
+      expect(checkBudgets(files, { ...budgets, models }).violations).toEqual([
+        'models/pesante.glb: 0.02 MiB > 0.01 MiB',
+        'models/dettagliato.glb: 3 draw calls > 2',
+        'models/dettagliato.glb: 1810 triangles > 1000',
+        'models/rotto.glb is not a readable GLB',
+      ]);
+    });
+  });
 });

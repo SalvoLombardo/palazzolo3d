@@ -65,9 +65,11 @@ jobs:
         working-directory: .
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --frozen
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - run: uv run mypy palazzolo_pipeline tests
+      # `../blender`: gli script Blender (M4.4.3), con le stesse regole (blender/ruff.toml);
+      # le loro regole pure sono testate da pytest (tests/test_blender_rules.py).
+      - run: uv run ruff check . ../blender
+      - run: uv run ruff format --check . ../blender
+      - run: uv run mypy palazzolo_pipeline tests ../blender/scripts
       - run: uv run pytest
 
   e2e:

@@ -10,8 +10,11 @@ import { WorldSchema } from '../../content/schema/world.ts';
 import { parseWorldManifest, type ManifestZone } from '../../content/schema/worldManifest.ts';
 import { distanceToBox, type CameraSetup } from '../../engine';
 import { PLACES } from './places.ts';
+import assetManifest from 'virtual:palazzolo/asset-manifest';
+
 import {
   exploreScene,
+  modelUrl,
   WORLD_BOOKMARKS,
   WORLD_CAMERA,
   WORLD_STREAMING,
@@ -129,6 +132,19 @@ describe('worldZones', () => {
     expect(monuments('piazza-san-paolo').map((m) => m.id)).toEqual(['san-paolo']);
   });
 
+  it('gives a monument its model only when the GLB exists (M4.4)', () => {
+    const sha256 = 'ab'.repeat(32);
+    const models = { models: { 'san-paolo': { file: 'models/san-paolo.glb', sha256 } } };
+    const monuments = worldZones(manifest, '/', PLACES, models).flatMap((z) => z.monuments ?? []);
+    expect(monuments.map((m) => [m.id, m.modelUrl])).toEqual([
+      ['san-sebastiano', undefined],
+      ['san-paolo', `/models/san-paolo.glb?v=${sha256.slice(0, 16)}`],
+    ]);
+    // Senza manifest dei modelli: solo segnaposto.
+    const plain = worldZones(manifest, '/', PLACES).flatMap((z) => z.monuments ?? []);
+    expect(plain.every((m) => m.modelUrl === undefined)).toBe(true);
+  });
+
   it('rejects a place in a zone the manifest does not have', () => {
     const [first] = PLACES;
     if (first === undefined) throw new Error('No places');
@@ -141,6 +157,17 @@ describe('worldZones', () => {
     expect(worldZones(manifest, '/preview/')[0]?.layers[0]?.url).toMatch(
       /^\/preview\/world\/terrain\//,
     );
+  });
+});
+
+describe('the model manifest of the build (M4.4)', () => {
+  it('lists the test pillar, the only model so far, with its address', () => {
+    expect(Object.keys(assetManifest.models)).toEqual(['test-pillar']);
+    const sha256 = assetManifest.models['test-pillar']?.sha256 ?? '';
+    expect(modelUrl('test-pillar', assetManifest, '/preview/')).toBe(
+      `/preview/models/test-pillar.glb?v=${sha256.slice(0, 16)}`,
+    );
+    expect(modelUrl('san-sebastiano', assetManifest, '/')).toBeUndefined();
   });
 });
 

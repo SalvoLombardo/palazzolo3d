@@ -8,15 +8,13 @@ import {
   PlaneGeometry,
   SphereGeometry,
   type BufferGeometry,
-  type Object3D,
 } from 'three';
 
-import type { AssetHandle } from '../assets/AssetManager.ts';
 import { disposeObjectTree } from '../assets/disposeObject.ts';
-import { instantiateModel, type ModelAsset } from '../assets/gltf.ts';
 import type { CameraSetup, CameraView } from '../camera/cameraView.ts';
 import type { EngineContext, SubsystemFactory } from '../core/Engine.ts';
 import type { Subsystem } from '../core/Subsystem.ts';
+import { placeMonument, type PlacedMonument, type WorldMonument } from './monumentLayer.ts';
 
 /**
  * Scena di prova del motore (M1.3): un piano e alcuni solidi semplici. Le luci e il cielo
@@ -123,15 +121,45 @@ export function buildTestScene(): TestScene {
   };
 }
 
-/** Dove sta il modello di prova: a sud del centro, ben visibile nell'inquadratura d'insieme. */
-const TEST_MODEL_POSITION = [-4, 0, 16] as const;
+/**
+ * I monumenti della scena di prova (M4.4), per collaudare entrambi i casi con lo stesso
+ * codice del mondo vero:
+ *
+ * - `test-pillar` ha un modello (il pilastro di prova, M1.6): chi usa il motore gli dà
+ *   l'indirizzo del GLB, e il segnaposto viene sostituito. A sud del centro, guarda a sud
+ *   (verso +Z, come il modello: nessuna rotazione), ben visibile nella vista d'insieme;
+ * - `test-chapel` non ha un modello: resta il segnaposto procedurale, una cappella con il
+ *   campanile alla sua destra, a nord-ovest. Sta quasi sull'asse della vista d'insieme, con la
+ *   facciata rivolta alla camera: si vede anche nello schermo stretto di un telefono.
+ */
+export const TEST_SCENE_MONUMENTS = [
+  {
+    id: 'test-pillar',
+    anchor: [-4, 16],
+    headingDeg: 180,
+    placeholder: { kind: 'church-baroque', width: 3, depth: 3, facadeHeight: 5, orders: 1 },
+  },
+  {
+    id: 'test-chapel',
+    anchor: [-24, -34],
+    headingDeg: 145,
+    placeholder: {
+      kind: 'church-baroque',
+      width: 8,
+      depth: 12,
+      facadeHeight: 9,
+      orders: 2,
+      bellTower: { height: 14, position: 'right' },
+    },
+  },
+] as const satisfies readonly WorldMonument[];
 
 export interface TestSceneOptions {
   /**
-   * URL di un modello GLB da mettere in scena (il pilastro di prova, M1.6). Lo decide chi
-   * usa il motore: il motore non conosce gli indirizzi del sito.
+   * I monumenti da mettere in scena, di solito `TEST_SCENE_MONUMENTS` con l'indirizzo dei
+   * modelli che esistono: lo decide chi usa il motore, che conosce gli indirizzi del sito.
    */
-  readonly modelUrl?: string;
+  readonly monuments?: readonly WorldMonument[];
 }
 
 /**
@@ -144,8 +172,8 @@ class TestSceneSubsystem implements Subsystem {
   private readonly context: EngineContext;
   private readonly options: TestSceneOptions;
   private testScene: TestScene | undefined;
-  private model:
-    { readonly handle: AssetHandle<ModelAsset>; readonly instance: Object3D } | undefined;
+  /** Fuori dal sottoalbero della scena: i modelli sono della cache, `disposeObjectTree` no. */
+  private monuments: PlacedMonument[] = [];
   private disposed = false;
 
   constructor(context: EngineContext, options: TestSceneOptions) {
@@ -154,34 +182,32 @@ class TestSceneSubsystem implements Subsystem {
   }
 
   async init(): Promise<void> {
-    const { scene } = this.context;
+    if (this.disposed) return;
+    const { scene, ground, assets } = this.context;
     this.testScene = buildTestScene();
     scene.add(this.testScene.root);
+    const services = {
+      ground,
+      assets,
+      invalidate: () => {
+        this.context.invalidate();
+      },
+    };
+    this.monuments = (this.options.monuments ?? []).map((monument) =>
+      placeMonument(monument, services),
+    );
+    for (const monument of this.monuments) scene.add(monument.object);
     this.context.invalidate();
-
-    if (this.options.modelUrl === undefined) return;
-    // L'avvio aspetta il modello: la scena è "pronta" solo quando è completa (i test visivi
+    // L'avvio aspetta i modelli: la scena è "pronta" solo quando è completa (i test visivi
     // e, da M1.8, la schermata di caricamento contano su questo).
-    const handle = await this.context.assets.acquire(this.options.modelUrl);
-    if (this.disposed) {
-      handle.release();
-      return;
-    }
-    // Una copia del modello in cache: nodi propri, geometrie e texture condivise.
-    const instance = instantiateModel(handle.asset);
-    instance.position.set(...TEST_MODEL_POSITION);
-    this.testScene.root.add(instance);
-    this.model = { handle, instance };
-    this.context.invalidate();
+    await Promise.all(this.monuments.map((monument) => monument.settled));
   }
 
   dispose(): void {
     this.disposed = true;
-    // Prima il modello: le sue risorse sono condivise con la cache e le libera l'AssetManager.
-    // Se restasse nel sottoalbero, `disposeObjectTree` le distruggerebbe per tutti.
-    this.model?.instance.removeFromParent();
-    this.model?.handle.release();
-    this.model = undefined;
+    // Prima i monumenti: restituiscono i modelli alla cache e liberano i segnaposto.
+    for (const monument of this.monuments) monument.dispose();
+    this.monuments = [];
     this.testScene?.dispose();
     this.testScene = undefined;
   }

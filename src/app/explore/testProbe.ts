@@ -4,6 +4,7 @@ import {
   type Engine,
   type RenderStats,
   type Viewport,
+  describeMonuments,
 } from '../../engine';
 
 /**
@@ -31,6 +32,8 @@ export interface ExploreTestSnapshot {
   readonly groundBelowCamera: number | undefined;
   /** Zone del mondo in scena (M2.5), in ordine alfabetico. */
   readonly loadedZones: readonly string[];
+  /** Monumenti in scena e che cosa mostrano, modello o segnaposto (M4.4). */
+  readonly monuments: readonly { readonly id: string; readonly showing: 'model' | 'placeholder' }[];
 }
 
 export interface ModelCycleResult {
@@ -71,6 +74,7 @@ export function installTestProbe(
       cachedModels: engine.assets.size,
       groundBelowCamera: engine.groundHeightAt(engine.camera.position.x, engine.camera.position.z),
       loadedZones: [...loadedZones()].sort(),
+      monuments: describeMonuments(engine.scene),
     }),
     goTo: async (view) => {
       engine.goTo(view);

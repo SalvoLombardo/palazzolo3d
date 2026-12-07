@@ -269,6 +269,8 @@ Registro unico (fonte di verità), da cui verrà generata la pagina dei crediti 
 | types-shapely (solo sviluppo) | Apache-2.0 | Nessuna (solo controllo dei tipi) | Tipi di shapely per mypy | In uso (M3.2.1) |
 | jsonschema | MIT | Nessuna nel sito (strumento della pipeline, non distribuito) | Validazione di `content/world.json` con lo schema esportato da Zod | In uso (M2.2.1) |
 | yaml (Eemeli Aro) | ISC | Nessuna (strumento di sviluppo, non distribuito) | Frontmatter dei testi e righe degli errori in `npm run content:check` (M4.1, ADR-0017) | In uso (M4.1) |
+| gltfpack (meshoptimizer, Arseny Kapoulkine) | MIT | Nessuna (strumento di sviluppo, non distribuito) | Unione, pulizia e quantizzazione dei modelli in `npm run assets:build` (M4.4.3, ADR-0019) | In uso (M4.4) |
+| glTF-Validator (Khronos Group) | Apache-2.0 | Nessuna (strumento di sviluppo, non distribuito) | Validazione dei modelli in `npm run assets:build` (M4.4.3, ADR-0019) | In uso (M4.4) |
 
 **ODbL e share-alike.** Le nostre geometrie degli edifici sono costruite direttamente da dati OSM: potrebbero essere considerate un *Derivative Database*. Per essere conformi in ogni interpretazione:
 

@@ -22,8 +22,8 @@ uv run palazzolo-pipeline build [--zone ID]  # GLB del terreno + manifest in pub
 uv run palazzolo-pipeline validate        # manifest contro lo schema e impronte dei file
 
 uv run pytest                             # test
-uv run ruff check . && uv run ruff format --check .   # lint e formattazione
-uv run mypy palazzolo_pipeline tests      # tipi (modalità strict)
+uv run ruff check . ../blender && uv run ruff format --check . ../blender   # lint e formattazione
+uv run mypy palazzolo_pipeline tests ../blender/scripts   # tipi (modalità strict)
 uv run pip-audit --skip-editable          # vulnerabilità note nelle dipendenze
 ```
 

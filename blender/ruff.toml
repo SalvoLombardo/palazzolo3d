@@ -1,0 +1,4 @@
+# Stesse regole della pipeline, ma per il Python incluso in Blender (3.11): ruff non deve
+# proporre sintassi più recente che Blender non saprebbe eseguire.
+extend = "../pipeline/pyproject.toml"
+target-version = "py311"

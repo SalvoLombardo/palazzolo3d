@@ -60,7 +60,7 @@ Infine serve un **modello di prova** compresso esattamente come lo saranno quell
   - la CSP della pagina resta senza `'unsafe-eval'` e senza `blob:`; l'eval esiste solo in un worker senza rete;
   - il meccanismo è verificato in automatico su **Chromium e WebKit** (il motore di tutti i browser su iPhone e iPad, progetto `e2e-webkit` in CI) e a mano su **Firefox 159** (2026-12-04);
   - il test di memoria (10 cicli carica/scarica) dimostra che geometrie e texture tornano al valore iniziale; con una texture non liberata fallisce (controprova eseguita);
-  - la stessa catena (KTX-Software in Docker, glTF Transform) sarà la base di `assets:build` (M4.4.3).
+  - la stessa catena (KTX-Software in Docker, glTF Transform) è la base di `assets:build` (M4.4.3), con gltfpack e glTF-Validator: [ADR-0019](0019-sostituzione-dei-segnaposto-con-modelli-glb.md).
 - Negative / costi accettati:
   - il chunk del motore cresce di circa 54 KiB compressi (loader glTF, KTX2, decoder meshopt): 190 KiB su 250 di budget;
   - circa 15 KiB compressi di `basis_transcoder.js` scaricati e non usati (vedi sopra);

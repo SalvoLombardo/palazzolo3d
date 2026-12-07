@@ -5,7 +5,7 @@ import type { ModelAsset } from '../assets/gltf.ts';
 import type { EngineContext, SubsystemFactory } from '../core/Engine.ts';
 import type { Subsystem } from '../core/Subsystem.ts';
 import { placeDraped, placeSolid } from './modelLayers.ts';
-import { placeMonument, type WorldMonument } from './monumentLayer.ts';
+import { placeMonument, type MonumentServices, type WorldMonument } from './monumentLayer.ts';
 import { placeTerrain, type PlacedLayer } from './terrainLayer.ts';
 import { ZoneStreamer, type StreamingRadii, type ZoneBounds } from './zoneStreaming.ts';
 
@@ -52,8 +52,9 @@ export interface WorldZone {
   /** I layer della zona; la zona è in scena quando sono arrivati tutti. */
   readonly layers: readonly ZoneLayerSource[];
   /**
-   * I monumenti della zona (M4.3): segnaposto generati in memoria, senza file da scaricare.
-   * Vanno in scena con la zona, dopo i layer, perché si posano sul terreno.
+   * I monumenti della zona (M4.3, M4.4): il segnaposto, generato in memoria, e se esiste il
+   * modello GLB che lo sostituisce. Vanno in scena con la zona, dopo i layer, perché si
+   * posano sul terreno.
    */
   readonly monuments?: readonly WorldMonument[] | undefined;
 }
@@ -61,7 +62,14 @@ export interface WorldZone {
 /** Cosa succede alle zone: per l'interfaccia (annunci, pannello di debug) e per i test. */
 export type ZoneEvent =
   | { readonly type: 'loading' | 'loaded' | 'cancelled' | 'unloaded'; readonly zoneId: string }
-  | { readonly type: 'failed'; readonly zoneId: string; readonly error: unknown };
+  | { readonly type: 'failed'; readonly zoneId: string; readonly error: unknown }
+  /** Il modello di un monumento non si è caricato: resta il segnaposto, la zona è in scena. */
+  | {
+      readonly type: 'model-failed';
+      readonly zoneId: string;
+      readonly monumentId: string;
+      readonly error: unknown;
+    };
 
 export interface ZoneManagerOptions {
   readonly zones: readonly WorldZone[];
@@ -85,6 +93,8 @@ interface ZoneSlot {
   handles: AssetHandle<ModelAsset>[];
   /** L'ultimo errore di caricamento, per far fallire l'avvio se la zona era fra le iniziali. */
   error: unknown;
+  /** Con la zona in scena: si risolve quando i modelli dei monumenti sono arrivati (o no). */
+  monumentsSettled: Promise<void> | undefined;
 }
 
 class ZoneManagerSubsystem implements Subsystem {
@@ -114,6 +124,7 @@ class ZoneManagerSubsystem implements Subsystem {
           layers: [],
           handles: [],
           error: undefined,
+          monumentsSettled: undefined,
         },
       ]),
     );
@@ -123,8 +134,11 @@ class ZoneManagerSubsystem implements Subsystem {
 
   /**
    * Carica le zone vicine alla posizione iniziale della camera (già impostata dai controlli,
-   * che si inizializzano prima) e si dichiara pronto solo quando sono in scena: il primo
-   * frame mostra già il terreno. Se una di queste zone non si carica, l'avvio fallisce.
+   * che si inizializzano prima) e si dichiara pronto solo quando sono in scena, con i modelli
+   * dei loro monumenti (M4.4): il primo frame mostra già il mondo completo, senza un
+   * segnaposto che poco dopo cambia (e i test visivi vedono sempre la stessa scena). Se una di
+   * queste zone non si carica, l'avvio fallisce; un modello che non si carica no, resta il
+   * segnaposto. Le zone caricate dopo mostrano subito il segnaposto e poi il modello.
    */
   async init(): Promise<void> {
     if (this.isDisposed()) return;
@@ -135,6 +149,7 @@ class ZoneManagerSubsystem implements Subsystem {
     await Promise.all(initial.flatMap((slot) => slot.pending ?? []));
     const failed = initial.find((slot) => slot.status === 'failed');
     if (failed !== undefined && !this.isDisposed()) throw failed.error;
+    await Promise.all(initial.flatMap((slot) => slot.monumentsSettled ?? []));
   }
 
   /**
@@ -238,9 +253,28 @@ class ZoneManagerSubsystem implements Subsystem {
       if (handle === undefined) return [];
       return [this.place(layer, handle.asset)];
     });
-    for (const monument of slot.zone.monuments ?? []) {
-      placed.push(placeMonument(monument, this.context.ground));
-    }
+    const services: MonumentServices = {
+      ground: this.context.ground,
+      assets: this.context.assets,
+      invalidate: () => {
+        this.context.invalidate();
+      },
+    };
+    const monuments = (slot.zone.monuments ?? []).map((monument) => {
+      const placedMonument = placeMonument(monument, services);
+      placed.push(placedMonument);
+      return placedMonument.settled.then((outcome) => {
+        if (outcome.status === 'failed' && !this.isDisposed()) {
+          this.emit({
+            type: 'model-failed',
+            zoneId: slot.zone.id,
+            monumentId: monument.id,
+            error: outcome.error,
+          });
+        }
+      });
+    });
+    slot.monumentsSettled = Promise.all(monuments).then(() => undefined);
     for (const layer of placed) node.add(layer.object);
     this.root.add(node);
     slot.node = node;
@@ -267,6 +301,7 @@ class ZoneManagerSubsystem implements Subsystem {
     slot.node = undefined;
     slot.layers = [];
     slot.handles = [];
+    slot.monumentsSettled = undefined;
   }
 
   private emit(event: ZoneEvent): void {

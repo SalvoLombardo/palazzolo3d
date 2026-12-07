@@ -23,7 +23,7 @@
 | Tempo alla prima scena utilizzabile (4G, mobile medio) | ≤ 8 s | Misura su dispositivo |
 | Singola zona aggiuntiva | ≤ 3 MB | Script di budget sul manifest (`budgets.json` → `world.maxZoneMiB`, file veri in `dist/world/`, da M2.3.3) |
 | Totale prototipo (tutte le zone) | ≤ 20 MB | Script di budget sul manifest (`world.maxTotalMiB`) |
-| Monumento principale | ≤ 3 MB (vedi [asset-pipeline.md](asset-pipeline.md#budget-per-asset)) | `assets:build` |
+| Monumento principale | ≤ 3 MiB, ≤ 16 draw call, ≤ 60 000 triangoli (LOD compresi) | `budgets.json` → `models`: `check:budgets` su ogni GLB di `dist/models/`, `assets:build` sugli export (anche materiali ≤ 8 e texture ≤ 2048 px colore, ≤ 1024 px dati), da M4.4. Motivazioni in [asset-pipeline.md](asset-pipeline.md#budget-per-asset) |
 
 ### Misure attuali (caricamento)
 
@@ -92,7 +92,8 @@ Scelta iniziale in base a segnali semplici (dimensione dello schermo, `navigator
 
 ### In CI (deterministico)
 
-- `npm run check:budgets`: pesi dei bundle e degli asset, triangoli e texture dei GLB.
+- `npm run check:budgets`: pesi dei bundle e degli asset, draw call e triangoli dei GLB delle zone e dei modelli.
+- `npm run assets:build` (in locale, all'arrivo di un modello): stessi limiti, più materiali e texture, sugli export di Blender.
 - E2E: byte trasferiti per la prima scena, draw call e triangoli alle inquadrature di riferimento.
 - Lighthouse CI: metriche delle pagine statiche e del guscio di Esplora.
 

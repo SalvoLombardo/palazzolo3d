@@ -31,6 +31,7 @@ export { cameraActionForKey, type KeyInput } from './input/keyboard.ts';
 export {
   TEST_SCENE_BOOKMARKS,
   TEST_SCENE_CAMERA,
+  TEST_SCENE_MONUMENTS,
   testScene,
   type TestSceneOptions,
 } from './world/testScene.ts';
@@ -44,7 +45,7 @@ export {
   type ZoneLayerSource,
   type ZoneManagerOptions,
 } from './world/ZoneManager.ts';
-export type { WorldMonument } from './world/monumentLayer.ts';
+export { describeMonuments, type WorldMonument } from './world/monumentLayer.ts';
 export type { BellTowerParams, ChurchBaroqueParams } from './procedural/churchBaroque.ts';
 export type { PlaceholderParams } from './procedural/placeholder.ts';
 export {

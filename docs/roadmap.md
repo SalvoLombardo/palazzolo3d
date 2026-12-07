@@ -178,9 +178,9 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | M4.3.1 ✅ | Generatore `church-baroque` (facciata a ordini, timpano, campanile opzionale; anche cupola e torre centrale) | Segnaposto riconoscibile e proporzionato | Unit: bounding box = parametri; test visivo |
 | M4.3.2 ✅ | Ancoraggio e azimut dai contenuti (con fondazione sul terreno; la pipeline toglie l'edificio OSM che il monumento sostituisce) | Facciata orientata verso la piazza | Unit: azimut → rotazione; test visivo |
 | **M4.4** | **Sostituzione con GLB** | | |
-| M4.4.1 | `asset-manifest.json` generato in build | Elenco modelli con hash, peso, triangoli | Unit dello script |
-| M4.4.2 | Motore: GLB se presente, altrimenti segnaposto; swap con dispose | Mettendo un GLB nella cartella, appare senza modifiche al codice | E2E con GLB fixture presente/assente |
-| M4.4.3 | `assets:build` (glTF Transform: meshopt, KTX2, validazione, budget) + script Blender di export | GLB ottimizzati e validati | Test: GLB fuori budget → errore; glTF-Validator senza errori |
+| M4.4.1 ✅ | `asset-manifest.json` generato in build | Elenco modelli con hash, peso, triangoli | Unit dello script |
+| M4.4.2 ✅ | Motore: GLB se presente, altrimenti segnaposto; swap con dispose | Mettendo un GLB nella cartella, appare senza modifiche al codice | E2E con GLB fixture presente/assente |
+| M4.4.3 ✅ | `assets:build` (glTF Transform: meshopt, KTX2, validazione, budget) + script Blender di export | GLB ottimizzati e validati | Test: GLB fuori budget → errore; glTF-Validator senza errori |
 | **M4.5** | **POI e selezione** | | |
 | M4.5.1 | Picking con raycasting; evento `poi:selected` | Clic/tap su POI lo seleziona | E2E clic su coordinate note |
 | M4.5.2 | DOM parallelo: elenco POI come pulsanti; sincronizzazione con la scena | Tab tra i POI, Invio sposta la camera | E2E tastiera + axe |
