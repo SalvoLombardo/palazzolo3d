@@ -83,3 +83,16 @@ export function azimuthToDirection(azimuthDeg: number): Vector3Tuple {
   const radians = azimuthDeg * DEGREES_TO_RADIANS;
   return [Math.sin(radians), 0, -Math.cos(radians)];
 }
+
+/**
+ * Vettore unitario verso un punto del cielo dato come azimut (gradi da nord, in senso orario) ed
+ * elevazione (gradi sopra l'orizzonte): è il modo in cui gli astronomi danno la posizione del
+ * sole. Elevazione 0 = sull'orizzonte, come `azimuthToDirection`; 90 = allo zenit (+Y).
+ * docs/glossary-3d.md#sistema-di-coordinate.
+ */
+export function skyDirection(azimuthDeg: number, elevationDeg: number): Vector3Tuple {
+  const [x, , z] = azimuthToDirection(azimuthDeg);
+  const elevation = elevationDeg * DEGREES_TO_RADIANS;
+  const horizontal = Math.cos(elevation);
+  return [x * horizontal, Math.sin(elevation), z * horizontal];
+}
