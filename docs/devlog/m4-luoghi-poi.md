@@ -120,4 +120,4 @@ Il parser YAML dei testi lavora solo in build: nel bundle del browser non c'è (
 - Da fare con il proprietario:
   - misure e azimut delle chiese;
   - un primo modello da Blender, che collauda gli script;
-  - prova su un telefono reale.
+  - prova su un telefono reale (*fatta il 2026-12-07*: tutto funziona).

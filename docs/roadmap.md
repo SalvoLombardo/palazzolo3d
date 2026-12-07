@@ -94,7 +94,7 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | M1.3.3 ✅ | Modalità test deterministica (`?test`: tempo congelato, DPR 1, `data-ready`) | Screenshot identici in esecuzioni ripetute | Test visivo ripetuto 3 volte senza differenze |
 | **M1.4** ✅ | **Camera e controlli** | | |
 | M1.4.1 ✅ | ADR-0007: libreria dei controlli (OrbitControls/MapControls vs camera-controls) | ADR accettato ([ADR-0007](adr/0007-controlli-della-camera.md)) | — |
-| M1.4.2 ✅ | Controlli orbita desktop e touch con vincoli (distanza, angolo, niente sotto il suolo) | Navigazione fluida su desktop e su telefono (emulato ✅; reale: verifica manuale del proprietario, vedi devlog M1) | E2E con emulazione mobile: gesti → camera cambia entro i vincoli |
+| M1.4.2 ✅ | Controlli orbita desktop e touch con vincoli (distanza, angolo, niente sotto il suolo) | Navigazione fluida su desktop e su telefono (emulato ✅; reale ✅ 2026-12-07, verifica manuale del proprietario) | E2E con emulazione mobile: gesti → camera cambia entro i vincoli |
 | M1.4.3 ✅ | Bookmark della camera e transizioni; `prefers-reduced-motion` → taglio netto | Salto animato tra due bookmark | Unit: interpolazione; E2E: con reduced motion niente animazione |
 | **M1.5** ✅ | **Input e tastiera** | | |
 | M1.5.1 ✅ | Normalizzazione input in azioni; scorciatoie da tastiera | Scena utilizzabile solo da tastiera | E2E: frecce/`+`/`-` muovono la camera |
@@ -194,7 +194,7 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 
 | # | Sottotappa | Completamento verificabile | Test |
 |---|---|---|---|
-| M5.1 | Guida di stile visiva (palette, materiali condivisi, riferimenti fotografici) in `docs/art-direction.md` | Documento approvato | Revisione |
+| M5.1 ⏳ | Guida di stile visiva (palette, materiali condivisi, riferimenti fotografici) in [`docs/art-direction.md`](art-direction.md) | Documento approvato (🔴 bozza in attesa di approvazione; riferimenti fotografici da raccogliere) | Revisione |
 | M5.2 | Illuminazione: luce emisferica + sole direzionale, nebbia/cielo a gradiente, tone mapping | Luce mediterranea coerente | Test visivi aggiornati con revisione esplicita |
 | M5.3 | Ombre per tier di qualità (shadow map limitata o ombre precalcolate) | Ombre leggibili, FPS nel budget | Test visivo; misura su dispositivo (protocollo M7) |
 | M5.4 | Materiali degli edifici (variazioni di pietra via colore per vertice), tetti a falde in coppi per edifici semplici | Centro storico "caldo" e coerente | pytest (tetti); test visivi |

@@ -6,6 +6,10 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 
 ## [Unreleased]
 
+### Aggiunto
+
+- Guida di stile visiva in bozza (M5.1, `docs/art-direction.md`): principi, ora del giorno compatibile con la geografia di Palazzolo, palette con stato e punto d'uso di ogni colore, contrasto dei marcatori sui colori della scena, materiali condivisi, livello di dettaglio, foto di riferimento da raccogliere.
+
 ## [0.5.0] - 2026-12-07
 
 Milestone M4 — Luoghi e punti di interesse: contenuti dei luoghi validati con `content:check`, i tre luoghi del centro storico, segnaposto procedurali delle chiese sostituibili da modelli GLB ottimizzati con `assets:build`, punti di interesse selezionabili nella scena e dall'elenco del percorso di visita.

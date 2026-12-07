@@ -67,6 +67,7 @@ La CI (GitHub Actions) esegue gli stessi controlli più regressione visiva, Ligh
 | [Ricerca](docs/research/best-practices.md) | Best practice e fonti |
 | [Pipeline dati](docs/data-pipeline.md) | OSM, DEM, riproducibilità, licenze |
 | [Pipeline asset](docs/asset-pipeline.md) | Blender → GLB, segnaposto, budget |
+| [Guida di stile](docs/art-direction.md) | Luce, palette, materiali e dettaglio della scena 3D |
 | [Test](docs/testing.md) | Strategia e strumenti |
 | [Sicurezza](docs/security.md) | Threat model, header, supply chain, privacy |
 | [Prestazioni](docs/performance.md) | Budget e misure |
