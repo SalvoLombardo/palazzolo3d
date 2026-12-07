@@ -135,7 +135,7 @@ Il motore 3D prende forma: prima il nucleo che orchestra i sottosistemi, poi ren
 - **Risultato**: una scena di prova navigabile da mouse, touch e tastiera, con un modello compresso (meshopt + KTX2) caricato sotto una CSP rigorosa, rendering on demand, pannello di debug, caricamento accessibile e versione testuale. Tutto verificato in CI su Chromium e WebKit, con regressione visiva a zero pixel di tolleranza.
 - **Numeri**: JavaScript iniziale di Esplora 1,8 KiB; motore 190,5 KiB compressi (budget 250); 313 test unitari, 89 e2e, 7 test visivi.
 - **Tag**: `v0.2.0` sul merge di chiusura. Contestualmente `v0.1.0` è stato apposto a posteriori sull'ultimo merge di M0: M0.5 (anteprime su Cloudflare) resta rimandato in attesa dell'account.
-- **Resta da fare a mano**: verifica dei gesti su un telefono vero (M1.4.2, istruzioni sopra). L'immagine qui sotto è l'emulazione di un Pixel 7 in Chromium.
+- **Resta da fare a mano**: verifica dei gesti su un telefono vero (M1.4.2, istruzioni sopra). *Aggiornamento 2026-12-07*: fatta dal proprietario su un telefono reale, sulla build di fine M4 (gesti, punti di interesse, percorso di visita): tutto funziona. L'immagine qui sotto è l'emulazione di un Pixel 7 in Chromium.
 
 ![Pagina Esplora su telefono (emulazione Pixel 7)](img/m1/explore-phone.png)
 
