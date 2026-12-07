@@ -379,8 +379,8 @@ Obiettivo: quando un modello Blender è pronto, lo si mette nella cartella giust
 ```mermaid
 flowchart LR
   BLEND["assets-src/monuments/san-sebastiano.blend"] -->|blender/scripts/export_monument.py| RAW["GLB grezzo"]
-  RAW -->|scripts/optimize-assets.ts<br/>meshopt + KTX2 + validazione budget| OPT["public/models/san-sebastiano.glb"]
-  OPT --> MAN["asset-manifest.json<br/>(generato in build)"]
+  RAW -->|npm run assets:build<br/>validazione + gltfpack + KTX2 + meshopt + budget| OPT["public/models/san-sebastiano.glb"]
+  OPT --> MAN["manifest degli asset<br/>(modulo virtuale, generato in build)"]
   MAN --> APP["app/ → descrittore del mondo"]
   APP --> ENG{"Engine: assetId<br/>presente nel manifest?"}
   ENG -->|sì| GLB["carica GLB"]
@@ -398,6 +398,17 @@ flowchart LR
   - la geometria nasce nello spazio locale del modello: facciata verso +Z come un glTF, origine al centro della base della facciata;
   - `modelYaw` la gira verso l'azimut, e la quota del suolo dà l'altezza dell'ancoraggio e la fondazione.
 - La pipeline toglie dal layer `buildings` l'edificio OSM indicato in `monument.osm`, perché non resti un doppione sotto il monumento.
+
+**Stato (M4.4, [ADR-0019](adr/0019-sostituzione-dei-segnaposto-con-modelli-glb.md))**: esiste anche il ramo "modello".
+
+- Il manifest è il modulo virtuale `virtual:palazzolo/asset-manifest`. Lo genera il plugin Vite in `scripts/lib/asset-manifest.ts` dai file di `public/models/`; in `npm run dev` la cartella è osservata.
+- L'app dà a ogni monumento con un GLB il suo `modelUrl`, con l'impronta come parametro di versione (`?v=`).
+- Nel motore, il nodo `monument-<id>` porta posizione e azimut:
+  - contiene subito il segnaposto, poi il modello caricato con `AssetManager`, e solo allora il segnaposto viene liberato;
+  - se il modello fallisce resta il segnaposto, e il `ZoneManager` emette `model-failed`;
+  - la prontezza iniziale aspetta i modelli delle zone iniziali.
+- La scena di prova copre i due rami: `test-pillar` ha un GLB, `test-chapel` no. `describeMonuments` dice cosa mostra ciascuno.
+- `npm run assets:build` porta gli export di Blender (`assets-src/exports/`) in `public/models/`: [asset-pipeline.md](asset-pipeline.md#ottimizzazione-automatica).
 
 ## 9. Navigazione e input
 
@@ -473,7 +484,7 @@ Dettagli in [testing.md](testing.md), [security.md](security.md) e [contributing
 1. Se il luogo è in un'area non coperta, aggiungere la **zona** in `content/world.json` (bounding box) e rieseguire la pipeline dati (`uv run palazzolo-pipeline build --zone <id>`).
 2. Creare `content/places/<slug>/` con `place.json` (posizione, segnaposto, bookmark, POI), `it.md`, `en.md`, immagini con testo alternativo.
 3. `npm run content:check` — validazione schema, traduzioni, riferimenti.
-4. (Facoltativo, anche dopo) aggiungere il modello Blender in `assets-src/monuments/<asset-id>.blend` ed eseguire `npm run assets:build`.
+4. (Facoltativo, anche dopo) modellare il monumento in `assets-src/monuments/<asset-id>.blend`, esportarlo con `blender/scripts/export_monument.py` ed eseguire `npm run assets:build`: il GLB finisce in `public/models/` e sostituisce il segnaposto.
 5. Aggiungere un'inquadratura di test visivo per il luogo (un bookmark marcato `"visualTest": true`) e generare il riferimento con `npm run test:visual:update`.
 
 Nessun passaggio richiede di modificare `src/engine/`.

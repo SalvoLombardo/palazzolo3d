@@ -26,11 +26,27 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
   - i monumenti dei luoghi vanno in scena con la loro zona, sul terreno all'ancoraggio, girati verso l'azimut della facciata, con una fondazione fino al punto più basso sotto l'impronta;
   - `modelYaw`: rotazione per i modelli che guardano verso +Z, come i glTF;
   - test visivi generati dalle inquadrature `visualTest` dei luoghi.
+- Sostituzione dei segnaposto con modelli GLB (M4.4, [ADR-0019](docs/adr/0019-sostituzione-dei-segnaposto-con-modelli-glb.md)):
+  - manifest dei modelli generato in build da `public/models/` (modulo virtuale `virtual:palazzolo/asset-manifest`, osservato anche in `npm run dev`), con l'impronta sha256 nell'URL;
+  - il motore mostra il segnaposto, carica il GLB se esiste, li scambia e libera il segnaposto; se il modello fallisce resta il segnaposto (evento `model-failed`); la prontezza iniziale aspetta i modelli;
+  - scena di prova con un monumento con modello (`test-pillar`) e uno senza (`test-chapel`), verificati da `tests/e2e/monuments.spec.ts`;
+  - budget dei modelli in `budgets.json` (`models`): 3 MiB, 16 draw call, 60 000 triangoli, verificati da `check:budgets` su ogni GLB di `dist/models/`.
+- `npm run assets:build` (M4.4.3): dagli export di Blender (`assets-src/exports/`) a `public/models/`:
+  - validazione con glTF-Validator;
+  - regole su texture e materiali;
+  - gltfpack (unione, quantizzazione);
+  - KTX2 (ETC1S per i colori, UASTC per i dati);
+  - meshopt;
+  - budget.
+- Script Blender `blender/scripts/check_scene.py` ed `export_monument.py`, con le regole di modellazione in `monument_rules.py`, testate da pytest senza Blender.
+- Dipendenze di sviluppo `gltfpack` 1.3.0 (MIT) e `gltf-validator` 2.0.0-dev.3.10 (Apache-2.0), senza dipendenze transitive.
 
 ### Modificato
 
 - La pipeline (`build`) toglie dal layer degli edifici quelli che un monumento sostituisce (`monument.osm`); mondo rigenerato.
 - Lo schema dei luoghi richiede che un campanile al centro sia più alto della facciata.
+- L'encoder KTX2 del modello di prova è condiviso con `assets:build` (`scripts/lib/ktx.ts`); il modello resta identico byte per byte.
+- La CI controlla con ruff e mypy anche gli script Blender.
 
 ## [0.4.0] - 2026-12-06
 

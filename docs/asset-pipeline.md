@@ -1,6 +1,6 @@
 # Pipeline degli asset 3D
 
-> Stato: **progetto** (implementazione in M1.6 e M4.4). Ricerca di riferimento: [best-practices §4](research/best-practices.md#4-pipeline-degli-asset-3d).
+> Stato: **in uso** (M1.6 modello di prova, M4.4 sostituzione e `assets:build`, [ADR-0019](adr/0019-sostituzione-dei-segnaposto-con-modelli-glb.md)). Ricerca di riferimento: [best-practices §4](research/best-practices.md#4-pipeline-degli-asset-3d).
 
 ## Obiettivo
 
@@ -15,7 +15,7 @@ flowchart LR
   C -->|ok| D["Ottimizzazione<br/>glTF Transform:<br/>dedup · weld · resize ·<br/>meshopt · KTX2"]
   C -->|errore| X["Report:<br/>cosa correggere in Blender"]
   D --> E["public/models/&lt;id&gt;.glb"]
-  E --> F["asset-manifest.json<br/>(hash, peso, triangoli)"]
+  E --> F["manifest degli asset<br/>(generato in build: hash, peso, triangoli)"]
   F --> G["Il motore usa il GLB<br/>al posto del segnaposto"]
 ```
 
@@ -37,7 +37,7 @@ Ogni monumento citato nei contenuti ha un `assetId` e una `PlaceholderSpec` (ved
 
 - `kind` sceglie un generatore in `src/engine/procedural/` (es. `church-baroque`, `bell-tower`, `fountain`, `box`).
 - I segnaposto sono low-poly, con un materiale riconoscibile ma coerente con lo stile, e **deterministici** (stessi parametri → stessa geometria, utile per i test visivi).
-- Quando `public/models/san-sebastiano.glb` esiste, il manifest lo segnala e il motore carica il GLB.
+- Quando `public/models/san-sebastiano.glb` esiste, il manifest (generato in build, anche in `npm run dev`) lo segnala e il motore carica il GLB. Il segnaposto resta in scena finché il modello non è pronto, e anche se il caricamento fallisce.
 
 ## Convenzioni di modellazione in Blender
 
@@ -47,7 +47,7 @@ Ogni monumento citato nei contenuti ha un `assetId` e una `PlaceholderSpec` (ved
 | **Assi** | Lavorare normalmente in Blender (Z in alto); l'esportatore glTF converte in Y-up (opzione "+Y Up" attiva) | Three.js e glTF sono Y-up |
 | **Orientamento** | La facciata principale guarda verso **−Y di Blender** (cioè verso l'osservatore nella vista frontale, tasto `1` del tastierino) | Convenzione unica: nel glTF esportato la facciata guarda verso **+Z**, il "davanti" della specifica; il motore ruota il modello con `modelYaw` e l'azimut dai contenuti. Il segnaposto procedurale usa lo stesso riferimento (ADR-0018) |
 | **Origine** | Al centro della base della facciata principale, a quota del sagrato (punto di ancoraggio) | Coincide con `anchor` nei contenuti |
-| **Trasformazioni** | Applicate prima dell'export (Ctrl+A → All Transforms) | Evita scale/rotazioni nascoste |
+| **Trasformazioni** | Rotazione e scala applicate prima dell'export (Ctrl+A → Rotation & Scale) | Evita scale e rotazioni nascoste, che falsano normali e misure (la posizione degli oggetti può restare) |
 | **Normali** | Rivolte verso l'esterno; "Shade Auto Smooth" con angolo ~30° | Illuminazione corretta |
 | **Geometria** | Niente facce interne non visibili, niente n-gon complessi sulle superfici curve; la parte sotto il suolo va limitata (1 m) | Triangoli sprecati |
 | **Materiali** | Principled BSDF; nomi dalla libreria condivisa (sotto) | L'esportatore glTF li traduce in `MeshStandardMaterial` |
@@ -77,19 +77,30 @@ Ogni monumento citato nei contenuti ha un `assetId` e una `PlaceholderSpec` (ved
 | Arredo urbano (istanziato) | 1 000 | 200 | atlante condiviso 1024² | 150 KB | 1 |
 | Albero | 1 500 | 300 | atlante condiviso | 200 KB | 1–2 |
 
-I budget sono verificati da `npm run assets:build` (fallisce se superati) e possono essere rivisti in [performance.md](performance.md) con un'annotazione motivata.
+I limiti del monumento principale stanno in `budgets.json` (`models`), unica fonte per Blender (`check_scene.py`), `npm run assets:build` e `npm run check:budgets`: peso 3 MiB, 16 draw call, 60 000 triangoli (LOD compresi), 8 materiali, texture di colore fino a 2048 px e di dati fino a 1024 px. Si possono rivedere in [performance.md](performance.md) con un'annotazione motivata. Le altre righe della tabella sono indicative, finché non esisteranno quei tipi di asset.
 
 ## Ottimizzazione automatica
 
-Script `scripts/optimize-assets.ts` (API Node di glTF Transform). Passi:
+`npm run assets:build` (`scripts/build-assets.ts`, logica in `scripts/lib/optimize-model.ts`, [ADR-0019](adr/0019-sostituzione-dei-segnaposto-con-modelli-glb.md)) legge ogni `<assetId>.glb` di `assets-src/exports/` e lo scrive in `public/models/`. Se un passo fallisce non scrive nulla, ed elenca cosa correggere in Blender. Passi:
 
-1. `dedup`, `prune`: elimina dati duplicati o non usati.
-2. `weld`: unisce i vertici coincidenti (meno vertici, normali più pulite).
-3. `resize`: limita le texture al budget.
-4. **KTX2**: ETC1S per `baseColorTexture` ed `emissiveTexture`; UASTC per `normalTexture`, `occlusionTexture`, `metallicRoughnessTexture`. Lo strumento è `ktx create` di KTX-Software, eseguito nell'immagine Docker `tools/ktx/Dockerfile` (versione fissata, pacchetto verificato con SHA-256): niente da installare sul Mac, stesso encoder in locale e in CI. Controllo visivo obbligatorio al primo export di ogni asset.
-5. **meshopt**: compressione di geometria (`EXT_meshopt_compression`) e quantizzazione (`KHR_mesh_quantization`).
-6. Validazione finale con **glTF-Validator** (zero errori ammessi) e misura di triangoli, materiali, dimensioni texture.
-7. Scrittura in `public/models/` e aggiornamento di `asset-manifest.json`.
+1. **glTF-Validator** di Khronos sul sorgente: zero errori. Gli avvisi si stampano ma non bloccano.
+2. **Regole del progetto**:
+   - texture PNG a 8 bit, lato potenza di 2, entro il budget per uso;
+   - un'immagine non può essere insieme colore e dato;
+   - numero di materiali.
+
+   Le texture non vengono ridimensionate in automatico: una texture fuori budget è un errore da correggere in Blender.
+3. **gltfpack** (meshoptimizer, WebAssembly):
+   - elimina i dati inutilizzati, unisce i materiali identici e le mesh con lo stesso materiale (meno draw call);
+   - riordina i vertici per la cache della GPU e li **quantizza** (`KHR_mesh_quantization`: posizioni a 14 bit, UV a 12 tramite `KHR_texture_transform`, normali a 8).
+
+   Il risultato si valida di nuovo, perché è l'ultimo momento in cui il validatore può leggere i vertici.
+4. **Budget** di draw call e triangoli.
+5. **KTX2**: ETC1S in sRGB per colore base ed emissivo; UASTC lineare (con zstd) per normal, occlusione, metallicità/rugosità; mipmap per tutte. Lo strumento è `ktx create` di KTX-Software, eseguito nell'immagine Docker `tools/ktx/Dockerfile` (versione fissata, pacchetto verificato con SHA-256): niente da installare sul Mac, stesso encoder in locale e in CI (`scripts/lib/ktx.ts`). Docker serve solo se il modello ha texture. Controllo visivo obbligatorio al primo export di ogni asset.
+6. **meshopt** (`EXT_meshopt_compression`), senza perdita sui dati già quantizzati, come per gli edifici ([ADR-0014](adr/0014-compressione-dei-glb-del-mondo.md)).
+7. Validazione finale (zero errori: meshopt e KTX2 risultano solo come estensioni che il validatore non conosce) e budget di peso. Nessun manifest da aggiornare: lo genera la build.
+
+`npm run check:budgets` riverifica peso, draw call e triangoli di ogni GLB in `dist/models/`, anche di uno copiato a mano senza `assets:build`.
 
 I decoder (meshopt, Basis Universal per KTX2) sono **serviti dal nostro dominio**, non da CDN di terzi: privacy e CSP. Il decoder meshopt è WebAssembly incluso nel JavaScript del motore; il `.wasm` di Basis e il suo worker sono copiati da Vite in `/_astro/` con l'hash nel nome (cache immutabile). Il worker è un file generato da `scripts/build-basis-worker.ts` e ha una CSP propria: motivazioni in [ADR-0008](adr/0008-caricamento-degli-asset.md).
 
@@ -101,13 +112,13 @@ I decoder (meshopt, Basis Universal per KTX2) sono **serviti dal nostro dominio*
 
 | Script | Cosa fa | Fase |
 |---|---|---|
-| `export_monument.py` | Export glTF con le impostazioni standard; controlla unità, trasformazioni applicate, nomi dei materiali, origine; eseguibile da terminale senza interfaccia (`blender -b file.blend -P …`) | M4.4 |
-| `check_scene.py` | Solo verifiche (report di problemi) senza esportare | M4.4 |
+| `export_monument.py` | Verifica la scena e, senza errori, esporta `assets-src/exports/<assetId>.glb` con impostazioni fisse (Y in alto, modificatori applicati, tangenti per le normal map, niente camere, luci, Draco); eseguibile da terminale senza interfaccia (`blender -b file.blend -P …`) | ✅ M4.4 |
+| `check_scene.py` | Solo verifiche, senza esportare: nome del file, unità, rotazione e scala applicate, origine (al massimo 1 m sotto il suolo, centrata sulla facciata, edificio verso +Y), materiali della libreria, triangoli e materiali nel budget, immagini PNG potenza di 2 nello spazio colore giusto. Esce con codice 1 se ci sono errori; si può lanciare anche dall'interfaccia (Scripting → Run Script) | ✅ M4.4 |
 | `facade_grid.py` | Genera una griglia di aperture (finestre, balconi, lesene) su una facciata da parametri: piani, interassi, tipo di cornice | M5 / su richiesta |
 | `array_along_curve.py` | Distribuisce elementi ripetuti (balaustre, mensole, statue) lungo un percorso | Su richiesta |
 | `bake_ao.py` | Precalcola l'occlusione ambientale in una texture per i monumenti | M5 |
 
-Gli script sono codice del progetto: stesse regole di qualità (tipi dove possibile, commenti sul perché, test delle funzioni pure che non dipendono da `bpy`).
+Gli script sono codice del progetto: stesse regole di qualità (tipi dove possibile, commenti sul perché, test delle funzioni pure che non dipendono da `bpy`). Le regole stanno in `monument_rules.py`: solo libreria standard, compatibile con il Python 3.11 di Blender, testato da `pipeline/tests/test_blender_rules.py` e controllato da ruff e mypy in CI. Gli script `bpy` non sono ancora stati eseguiti in Blender (non installato): il primo export vero li collauderà ([ADR-0019](adr/0019-sostituzione-dei-segnaposto-con-modelli-glb.md)).
 
 ## Sorgenti degli asset e Git LFS
 
