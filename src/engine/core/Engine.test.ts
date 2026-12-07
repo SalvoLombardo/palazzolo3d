@@ -329,6 +329,11 @@ describe('Engine', () => {
       expect(engine.describePois()).toEqual([
         { id: 'square/fountain', position: [0, 0, 0], selected: true },
       ]);
+      // Il bersaglio della camera appare al centro del canvas; dietro la camera, da nessuna parte.
+      const [x = 0, y = 0] = engine.screenPosition([0, 0, 0]) ?? [];
+      expect(x).toBeCloseTo(400);
+      expect(y).toBeCloseTo(300);
+      expect(engine.screenPosition([0, 60, 80])).toBeUndefined();
 
       // La selezione dall'interfaccia evidenzia ma non riannuncia.
       engine.selectPoi(undefined);

@@ -1,4 +1,4 @@
-import { Raycaster, Scene, Vector2, type PerspectiveCamera } from 'three';
+import { Raycaster, Scene, Vector2, Vector3, type PerspectiveCamera } from 'three';
 
 import { AssetManager, type AssetLoader } from '../assets/AssetManager.ts';
 import { createGltfLoader, type ModelAsset } from '../assets/gltf.ts';
@@ -365,6 +365,22 @@ export class Engine {
   /** Posizione di un punto di interesse in scena, o `undefined` se la sua zona non c'è. */
   poiPosition(id: string): Vec3Tuple | undefined {
     return this.poiMarkers.positionOf(id)?.toArray();
+  }
+
+  /**
+   * Dove appare un punto della scena sul canvas, in pixel CSS dall'angolo in alto a sinistra,
+   * o `undefined` se è dietro la camera o il canvas non ha dimensioni. È il percorso inverso
+   * del picking: proiezione con la camera (docs/glossary-3d.md#camera), poi da coordinate
+   * normalizzate a pixel.
+   */
+  screenPosition(point: Vec3Tuple): [x: number, y: number] | undefined {
+    const viewport = this.viewport;
+    if (viewport === undefined) return undefined;
+    this.camera.updateMatrixWorld();
+    const ndc = new Vector3(...point).project(this.camera);
+    // Oltre il piano lontano o dietro la camera la proiezione non corrisponde a un pixel.
+    if (ndc.z > 1 || ndc.z < -1) return undefined;
+    return [((ndc.x + 1) / 2) * viewport.width, ((1 - ndc.y) / 2) * viewport.height];
   }
 
   /** I punti di interesse in scena: per la sonda dei test e il debug. */
