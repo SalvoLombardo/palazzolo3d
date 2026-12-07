@@ -103,6 +103,8 @@ test.describe('without WebGL2', () => {
     expect((await viewer(page).boundingBox())?.height).toBeLessThan(200);
     // Senza scena le istruzioni per muoversi non servono; i due link restano separati.
     await expect(page.locator('#explore-hint')).toBeHidden();
+    // Né il percorso di visita (M4.5): i suoi pulsanti muovono una scena che non c'è.
+    await expect(page.locator('[data-tour]')).toBeHidden();
     await expect(message).toContainText('Leggi la versione testuale · Torna alla home');
 
     await message.getByRole('link', { name: 'Leggi la versione testuale' }).click();
@@ -141,6 +143,7 @@ test.describe('without JavaScript', () => {
       .locator('noscript')
       .getByRole('link', { name: 'Leggi la versione testuale' });
     await expect(noscriptLink).toBeVisible();
+    await expect(page.locator('[data-tour]')).toBeHidden();
     await noscriptLink.click();
     await expect(page.getByRole('heading', { name: 'Versione testuale' })).toBeInViewport();
     await expect(page.locator('#explore-text')).toContainText('Piazza San Paolo');

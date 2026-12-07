@@ -53,7 +53,14 @@ function boot(): void {
           ...container.querySelectorAll<HTMLButtonElement>('button[data-bookmark]'),
         ];
         return createViewer(
-          { canvas, bookmarkButtons, keyboardTarget, debugContainer: container },
+          {
+            canvas,
+            bookmarkButtons,
+            keyboardTarget,
+            debugContainer: container,
+            tourRoot: document.querySelector<HTMLElement>('[data-tour]') ?? undefined,
+            status: container.querySelector<HTMLElement>('[data-viewer-status]'),
+          },
           options,
         );
       },

@@ -34,6 +34,15 @@ export interface ExploreTestSnapshot {
   readonly loadedZones: readonly string[];
   /** Monumenti in scena e che cosa mostrano, modello o segnaposto (M4.4). */
   readonly monuments: readonly { readonly id: string; readonly showing: 'model' | 'placeholder' }[];
+  /**
+   * Punti di interesse in scena (M4.5): se sono selezionati e dove appaiono sul canvas, in
+   * pixel CSS (`undefined` se dietro la camera). Gli e2e cliccano lì.
+   */
+  readonly pois: readonly {
+    readonly id: string;
+    readonly selected: boolean;
+    readonly screen: readonly [x: number, y: number] | undefined;
+  }[];
 }
 
 export interface ModelCycleResult {
@@ -75,6 +84,11 @@ export function installTestProbe(
       groundBelowCamera: engine.groundHeightAt(engine.camera.position.x, engine.camera.position.z),
       loadedZones: [...loadedZones()].sort(),
       monuments: describeMonuments(engine.scene),
+      pois: engine.describePois().map(({ id, selected, position }) => ({
+        id,
+        selected,
+        screen: engine.screenPosition([...position]),
+      })),
     }),
     goTo: async (view) => {
       engine.goTo(view);

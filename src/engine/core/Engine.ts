@@ -1,12 +1,14 @@
-import { Scene, type PerspectiveCamera } from 'three';
+import { Raycaster, Scene, Vector2, Vector3, type PerspectiveCamera } from 'three';
 
 import { AssetManager, type AssetLoader } from '../assets/AssetManager.ts';
 import { createGltfLoader, type ModelAsset } from '../assets/gltf.ts';
-import type { CameraSetup, CameraView } from '../camera/cameraView.ts';
+import type { CameraSetup, CameraView, Vec3Tuple } from '../camera/cameraView.ts';
 import { CameraControlsSubsystem, type GoToOptions } from '../camera/CameraControlsSubsystem.ts';
 import { GroundHeight } from '../world/groundHeight.ts';
 import { applyAspect, createCamera } from '../camera/createCamera.ts';
 import type { CameraAction } from '../input/actions.ts';
+import { PickingSubsystem } from '../picking/PickingSubsystem.ts';
+import { PoiMarkers, type PoiDescription } from '../poi/PoiMarkers.ts';
 import { createRenderer } from '../rendering/createRenderer.ts';
 import { DEFAULT_QUALITY_TIER, type QualityTier } from '../rendering/QualityTier.ts';
 import {
@@ -42,6 +44,12 @@ export interface EngineEvents {
    * demand arriva solo quando qualcosa cambia, quindi ascoltarlo costa poco.
    */
   rendered: undefined;
+  /**
+   * L'utente ha selezionato un punto di interesse con un clic o un tocco sul suo marcatore
+   * (M4.5.1). Il motore lo evidenzia; che cosa segue (camera, elenco, annuncio) lo decide chi
+   * usa il motore. Non arriva per le selezioni fatte con `selectPoi()`.
+   */
+  'poi:selected': { readonly id: string };
   /** Tutte le risorse sono state liberate. */
   disposed: undefined;
 }
@@ -73,6 +81,8 @@ export interface EngineContext {
   readonly assets: AssetManager<ModelAsset>;
   /** Quota del suolo: i layer di terreno vi registrano la loro superficie (M2.4.2). */
   readonly ground: GroundHeight;
+  /** Registro dei marcatori dei punti di interesse: le zone vi creano i loro (M4.5.1). */
+  readonly pois: PoiMarkers;
   invalidate(): void;
 }
 
@@ -168,6 +178,11 @@ export class Engine {
    * entrare nei pendii (M2.4.2).
    */
   private readonly ground = new GroundHeight();
+  /** Marcatori dei punti di interesse e POI selezionato (ADR-0020). */
+  private readonly poiMarkers = new PoiMarkers();
+  /** Riusato a ogni tocco: niente allocazioni per gesto. */
+  private readonly raycaster = new Raycaster();
+  private readonly pointer = new Vector2();
 
   private readonly rendererSubsystem: RendererSubsystem;
   private readonly viewportSubsystem: ViewportSubsystem;
@@ -211,11 +226,22 @@ export class Engine {
               this.invalidate();
             },
           });
+    // Il picking ha senso solo in una scena navigabile: con la camera configurata.
+    const picking =
+      options.camera === undefined
+        ? undefined
+        : new PickingSubsystem({
+            element: options.canvas,
+            pick: (x, y) => {
+              this.pickPoi(x, y);
+            },
+          });
     const context: EngineContext = {
       scene: this.scene,
       camera: this.camera,
       assets: this.assets,
       ground: this.ground,
+      pois: this.poiMarkers,
       invalidate: () => {
         this.invalidate();
       },
@@ -224,6 +250,7 @@ export class Engine {
       this.rendererSubsystem,
       this.viewportSubsystem,
       ...(this.cameraControls === undefined ? [] : [this.cameraControls]),
+      ...(picking === undefined ? [] : [picking]),
       ...(options.subsystems ?? []).map((create) => create(context)),
     ]);
     this.loop = new RenderLoop({
@@ -321,6 +348,65 @@ export class Engine {
     this.cameraControls.perform(action);
   }
 
+  /** Il punto di interesse selezionato, o `undefined`. */
+  get selectedPoi(): string | undefined {
+    return this.poiMarkers.selected;
+  }
+
+  /**
+   * Seleziona un punto di interesse (evidenzia il suo marcatore) o nessuno. Vale anche per un
+   * POI la cui zona non è in scena: il marcatore comparirà già evidenziato. Non emette
+   * `poi:selected`, che segnala solo le scelte fatte nella scena.
+   */
+  selectPoi(id: string | undefined): void {
+    if (this.poiMarkers.select(id)) this.invalidate();
+  }
+
+  /** Posizione di un punto di interesse in scena, o `undefined` se la sua zona non c'è. */
+  poiPosition(id: string): Vec3Tuple | undefined {
+    return this.poiMarkers.positionOf(id)?.toArray();
+  }
+
+  /**
+   * Dove appare un punto della scena sul canvas, in pixel CSS dall'angolo in alto a sinistra,
+   * o `undefined` se è dietro la camera o il canvas non ha dimensioni. È il percorso inverso
+   * del picking: proiezione con la camera (docs/glossary-3d.md#camera), poi da coordinate
+   * normalizzate a pixel.
+   */
+  screenPosition(point: Vec3Tuple): [x: number, y: number] | undefined {
+    const viewport = this.viewport;
+    if (viewport === undefined) return undefined;
+    this.camera.updateMatrixWorld();
+    const ndc = new Vector3(...point).project(this.camera);
+    // Oltre il piano lontano o dietro la camera la proiezione non corrisponde a un pixel.
+    if (ndc.z > 1 || ndc.z < -1) return undefined;
+    return [((ndc.x + 1) / 2) * viewport.width, ((1 - ndc.y) / 2) * viewport.height];
+  }
+
+  /** I punti di interesse in scena: per la sonda dei test e il debug. */
+  describePois(): PoiDescription[] {
+    return this.poiMarkers.describe();
+  }
+
+  /**
+   * Il raggio dalla camera attraverso il punto toccato (coordinate normalizzate del
+   * dispositivo): se colpisce un marcatore, lo seleziona e lo annuncia con `poi:selected`.
+   * docs/glossary-3d.md#raycasting.
+   */
+  private pickPoi(ndcX: number, ndcY: number): void {
+    if (this.state !== 'running') return;
+    // Matrici del mondo aggiornate: il tocco può arrivare prima del frame che le calcola (una
+    // zona appena entrata). Costa una visita della scena, una volta per tocco.
+    this.scene.updateMatrixWorld();
+    this.camera.updateMatrixWorld();
+    this.pointer.set(ndcX, ndcY);
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const id = this.poiMarkers.pick(this.raycaster);
+    if (id === undefined) return;
+    this.selectPoi(id);
+    this.events.emit('poi:selected', { id });
+  }
+
   /** Chiede di ridisegnare la scena al prossimo frame (rendering on demand). */
   invalidate(): void {
     this.loop.invalidate();
@@ -340,6 +426,8 @@ export class Engine {
     this.loop.dispose();
     try {
       this.assets.dispose();
+      // Come i modelli: texture e materiali dei marcatori vanno tolti con il renderer vivo.
+      this.poiMarkers.dispose();
     } finally {
       try {
         this.group.dispose();
@@ -353,6 +441,8 @@ export class Engine {
   private readonly handleViewportChange = (viewport: Viewport): void => {
     this.rendererSubsystem.applyViewport(viewport);
     applyAspect(this.camera, viewport.aspect);
+    // I marcatori hanno una dimensione fissa in pixel: la scala dipende dall'altezza.
+    this.poiMarkers.resize(viewport.height, this.camera);
     // Dopo un ridimensionamento il contenuto del canvas va ridisegnato: il browser
     // svuota il canvas quando cambiano i suoi attributi width/height.
     this.invalidate();

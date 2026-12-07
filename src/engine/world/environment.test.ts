@@ -5,6 +5,7 @@ import { AssetManager } from '../assets/AssetManager.ts';
 import type { ModelAsset } from '../assets/gltf.ts';
 import type { EngineContext } from '../core/Engine.ts';
 import { GroundHeight } from './groundHeight.ts';
+import { PoiMarkers } from '../poi/PoiMarkers.ts';
 import { buildLights, environment, SKY_COLOR } from './environment.ts';
 
 function context(invalidate = vi.fn()): EngineContext {
@@ -16,6 +17,7 @@ function context(invalidate = vi.fn()): EngineContext {
     camera: new PerspectiveCamera(),
     assets,
     ground: new GroundHeight(),
+    pois: new PoiMarkers(),
     invalidate,
   };
 }

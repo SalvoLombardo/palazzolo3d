@@ -22,6 +22,9 @@ Rendering, camera, input, caricamento degli asset e gestione del mondo, costruit
 - [`assets/`](assets/) (M1.6): cache dei modelli con reference counting (`AssetManager.ts`), loader glTF con meshopt e KTX2 (`gltf.ts`, ADR-0008), liberazione delle risorse GPU di un sottoalbero (`disposeObject.ts`). `generated/basis-worker.js` è generato da `scripts/build-basis-worker.ts`: non si modifica a mano.
 - [`debug/`](debug/) (M1.7): pannello di debug (ADR-0009). `frameStats.ts` calcola FPS e righe da mostrare (logica pura, testata in Node); `DebugPanel.ts` costruisce il DOM; `loadDebugPanel.ts` è l'unico punto esportato e lo carica con un import dinamico, così resta fuori dal motore scaricato da tutti.
 
+- [`picking/`](picking/) (M4.5.1, ADR-0020): `PickingSubsystem.ts` distingue un tocco da un trascinamento e passa il punto toccato all'`Engine`, che lancia il raggio.
+- [`poi/`](poi/) (M4.5.1, ADR-0020): `PoiMarkers.ts` (marcatori sprite dei punti di interesse, selezione, intersezione col raggio) e `poiLayer.ts` (POI di una zona in scena).
+
 - [`geo/`](geo/) (M2.1): conversioni UTM 33N ↔ scena e azimut → rotazione (ADR-0003), funzioni pure verificate con i vettori condivisi con la pipeline Python (`tests/fixtures/geo-vectors.json`).
 
-Le altre verranno create man mano nella roadmap (M1–M4): `picking/`. Responsabilità di ciascuna: [architettura §5.1](../../docs/architecture.md#51-moduli-e-responsabilità).
+Responsabilità di ciascuna: [architettura §5.1](../../docs/architecture.md#51-moduli-e-responsabilità).
