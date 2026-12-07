@@ -8,7 +8,16 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 
 ### Aggiunto
 
+- Luce, cielo e nebbia (M5.2, [ADR-0021](docs/adr/0021-luce-cielo-e-nebbia.md)):
+  - sole del mattino d'estate (21 giugno, 8:00 ora solare: azimut 87°, elevazione 37°), scelto dal proprietario: prendono luce entrambe le facciate;
+  - cielo a gradiente che segue la camera (texture equirettangolare disegnata in codice) e nebbia lineare del colore dell'orizzonte: nella vista d'insieme le zone non si staccano più sul cielo;
+  - il motore riceve i valori dall'app (`EnvironmentSettings`, valori in `src/app/explore/atmosphere.ts`); nuova funzione `skyDirection` (azimut ed elevazione → direzione in scena).
 - Guida di stile visiva in bozza (M5.1, `docs/art-direction.md`): principi, ora del giorno compatibile con la geografia di Palazzolo, palette con stato e punto d'uso di ogni colore, contrasto dei marcatori sui colori della scena, materiali condivisi, livello di dettaglio, foto di riferimento da raccogliere.
+
+### Modificato
+
+- Test visivi senza tolleranza sul colore dei pixel: la soglia predefinita di Playwright (0,2) lasciava passare un cambio di luce sul 99,8% dei pixel; un'unica eccezione misurata (150 pixel) per la vista d'insieme. Immagini di riferimento rigenerate con la nuova luce.
+- I marcatori dei POI non ricevono la nebbia.
 
 ## [0.5.0] - 2026-12-07
 

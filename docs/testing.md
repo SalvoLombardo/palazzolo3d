@@ -26,6 +26,7 @@ flowchart TB
 - generatori procedurali dei segnaposto (M4.3, `src/engine/procedural/*.test.ts`): ogni pezzo chiuso verso l'esterno, riquadro uguale alle misure, determinismo, una geometria senza gruppi, parametri rifiutati; posa sul terreno piano e inclinato e `dispose` (`src/engine/world/monumentLayer.test.ts`);
 - sostituzione con i modelli GLB (M4.4, loader finti in `monumentLayer.test.ts`, `ZoneManager.test.ts`, `testScene.test.ts`): segnaposto subito, modello al suo arrivo e segnaposto liberato; modello arrivato dopo lo scarico restituito alla cache; errore → segnaposto ed evento `model-failed`; prontezza che aspetta i modelli;
 - `ZoneManager` (percorso simulato della camera → sequenza di eventi attesa);
+- ambiente (M5.2, `environment.test.ts`, `coordinates.test.ts`): sole nella direzione data da azimut ed elevazione, gradiente del cielo (foschia sotto l'orizzonte, zenit in alto, monotono), nebbia del colore dell'orizzonte, `dispose` che libera la texture del cielo;
 - punti di interesse e percorso (M4.5):
   - `PoiMarkers.test.ts`: marcatori creati e tolti, selezione, intersezione con un raggio, scala in pixel, `dispose`;
   - `poiLayer.test.ts`: posizione nel sistema del monumento girato verso l'azimut;
@@ -75,6 +76,7 @@ flowchart TB
   - `[` e `]` con la scena a fuoco senza scorrere la pagina; `Tab` e `Invio` sui pulsanti dei POI;
   - axe sull'elenco aperto; senza WebGL2 o JavaScript l'elenco resta nascosto (`loading.spec.ts`);
   - da M4.5 il conteggio di draw call e triangoli in `world.spec.ts` include i marcatori (uno sprite, due triangoli ciascuno);
+  - da M5.2 i conteggi esatti di draw call, triangoli e texture (`world.spec.ts`, `debug.spec.ts`, `assets.spec.ts`) includono lo sfondo a gradiente (`SKY_BACKGROUND` in `tests/e2e/support/explore.ts`: una draw call, 12 triangoli, due texture);
 - selezione di un POI → scheda aperta → link alla pagina non-3D (M6);
 - fallback senza WebGL2 → messaggio e link alla home, nessun download del motore (simulato sostituendo `getContext('webgl2')` con uno script iniziale); i contenuti alternativi completi arrivano in M1.8;
 - nessun errore in console e **nessuna violazione CSP** (server locale che applica gli stessi header della produzione);

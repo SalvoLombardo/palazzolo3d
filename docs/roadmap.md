@@ -195,7 +195,7 @@ Legenda: 🔴 richiede una tua decisione/azione · ✅ completata · ⏳ in cors
 | # | Sottotappa | Completamento verificabile | Test |
 |---|---|---|---|
 | M5.1 ⏳ | Guida di stile visiva (palette, materiali condivisi, riferimenti fotografici) in [`docs/art-direction.md`](art-direction.md) | Documento approvato (🔴 bozza in attesa di approvazione; riferimenti fotografici da raccogliere) | Revisione |
-| M5.2 | Illuminazione: luce emisferica + sole direzionale, nebbia/cielo a gradiente, tone mapping | Luce mediterranea coerente | Test visivi aggiornati con revisione esplicita |
+| M5.2 ✅ | Illuminazione: luce emisferica + sole direzionale, nebbia/cielo a gradiente, tone mapping ([ADR-0021](adr/0021-luce-cielo-e-nebbia.md)) | Luce mediterranea coerente (sole del mattino d'estate, scelto dal proprietario) | Test visivi aggiornati con revisione esplicita (prima/dopo nella PR) |
 | M5.3 | Ombre per tier di qualità (shadow map limitata o ombre precalcolate) | Ombre leggibili, FPS nel budget | Test visivo; misura su dispositivo (protocollo M7) |
 | M5.4 | Materiali degli edifici (variazioni di pietra via colore per vertice), tetti a falde in coppi per edifici semplici | Centro storico "caldo" e coerente | pytest (tetti); test visivi |
 | M5.5 | Arredi urbani con `InstancedMesh` (lampioni, panchine) da OSM e contenuti | Una draw call per tipo | E2E: draw call ≤ budget |

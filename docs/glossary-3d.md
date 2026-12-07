@@ -8,7 +8,7 @@
 
 - Basi: [GPU, WebGL e WebGPU](#gpu-webgl-e-webgpu) · [Renderer](#renderer) · [Scene graph](#scene-graph) · [Trasformazioni](#trasformazioni) · [Sistema di coordinate](#sistema-di-coordinate) · [Render loop](#render-loop)
 - Oggetti: [Mesh, geometria, materiale](#mesh-geometria-materiale) · [Vertici, triangoli e indici](#vertici-triangoli-e-indici) · [Normali](#normali) · [Solido chiuso](#solido-chiuso) · [Generazione procedurale](#generazione-procedurale) · [Fondazione](#fondazione) · [UV mapping](#uv-mapping) · [Texture e mipmap](#texture-e-mipmap) · [Shader](#shader)
-- Luce e colore: [Luci](#luci) · [Materiali PBR](#materiali-pbr) · [Ombre e shadow map](#ombre-e-shadow-map) · [Spazio colore e tone mapping](#spazio-colore-e-tone-mapping)
+- Luce e colore: [Luci](#luci) · [Cielo e nebbia](#cielo-e-nebbia) · [Materiali PBR](#materiali-pbr) · [Ombre e shadow map](#ombre-e-shadow-map) · [Spazio colore e tone mapping](#spazio-colore-e-tone-mapping)
 - Vista: [Camera](#camera) · [Coordinate sferiche](#coordinate-sferiche) · [Interpolazione ed easing](#interpolazione-ed-easing) · [Frustum e frustum culling](#frustum-e-frustum-culling) · [Quota del suolo](#quota-del-suolo) · [Depth buffer e z-fighting](#depth-buffer-e-z-fighting) · [Device pixel ratio](#device-pixel-ratio) · [Raycasting](#raycasting) · [Sprite e billboard](#sprite-e-billboard)
 - Asset: [glTF e GLB](#gltf-e-glb) · [Compressione: meshopt e KTX2](#compressione-meshopt-e-ktx2) · [Quantizzazione](#quantizzazione)
 - Prestazioni: [Draw call](#draw-call) · [Instancing](#instancing) · [Merge e BatchedMesh](#merge-e-batchedmesh) · [LOD](#lod) · [Streaming delle zone](#streaming-delle-zone) · [Dispose](#dispose) · [Precisione float32](#precisione-float32)
@@ -108,7 +108,12 @@ Piccoli programmi eseguiti dalla GPU: il **vertex shader** posiziona ogni vertic
 
 Tipi principali: **ambientale/emisferica** (luce diffusa dal cielo, senza direzione, economica), **direzionale** (il sole: raggi paralleli, può proiettare ombre), **puntiforme** e **spot** (costose, da evitare su mobile in grande numero).
 **Nel progetto**: una luce emisferica + un sole direzionale. Per una luce direzionale conta solo la direzione (dalla sua posizione verso il bersaglio), non la distanza.
-**Dove**: `src/engine/world/environment.ts` (cielo e luci comuni a ogni scena, M2.4.1; prima in `testScene.ts`), configurazione per livello di qualità con le ombre in M5.
+**Dove**: `src/engine/world/environment.ts` (luci comuni a ogni scena, M2.4.1; da M5.2 configurate con `EnvironmentSettings`: il sole si dà con azimut ed elevazione, `skyDirection` in `src/engine/geo/coordinates.ts`), valori di Palazzolo in `src/app/explore/atmosphere.ts` (sole del mattino d'estate, [ADR-0021](adr/0021-luce-cielo-e-nebbia.md)), configurazione per livello di qualità con le ombre in M5.3.
+
+### Cielo e nebbia
+
+Lo **sfondo** è ciò che il renderer disegna dove non c'è geometria. Una tinta unita non dipende da dove guarda la camera; una texture **equirettangolare** (la proiezione dei planisferi: longitudine in orizzontale, latitudine in verticale) sì: Three.js la converte in una *cube map* (sei facce quadrate, una per direzione) e la disegna su un cubo centrato sulla camera, quindi guardando in alto si vede lo zenit e guardando in basso l'orizzonte. La **nebbia** mescola il colore di ogni pixel con un colore fisso in base alla profondità: lineare (`Fog`, da una distanza `near` a una `far`) o esponenziale (`FogExp2`). Se il colore della nebbia è quello dell'orizzonte dello sfondo, gli oggetti lontani sfumano nel cielo invece di staccarsene; è anche un trucco classico per nascondere il bordo del mondo caricato.
+**Dove**: `src/engine/world/environment.ts` (`skyTexture`, nebbia della scena, M5.2), `src/engine/poi/PoiMarkers.ts` (marcatori esclusi dalla nebbia).
 
 ### Materiali PBR
 
