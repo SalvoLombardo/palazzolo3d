@@ -29,8 +29,9 @@ test('with ?debug the panel shows the renderer counters of the scene', async ({ 
 
   await expect(panel(page)).toBeVisible();
   await expect(panel(page)).toHaveAccessibleName('Debug');
-  // Scena di prova: 5 solidi + il pilastro = 6 draw call; texture: KTX2 del pilastro + DFG LUT.
-  await expect(stat(page, 'draw-calls')).toHaveText('6');
+  // Scena di prova: 5 solidi + il pilastro + il segnaposto della cappella (M4.4) = 7 draw call;
+  // texture: KTX2 del pilastro + DFG LUT.
+  await expect(stat(page, 'draw-calls')).toHaveText('7');
   await expect(stat(page, 'textures')).toHaveText('2');
   await expect(stat(page, 'models')).toHaveText('1');
   await expect(stat(page, 'camera')).toHaveText('36.0, 25.0, 46.0');

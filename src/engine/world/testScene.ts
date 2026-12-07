@@ -129,7 +129,8 @@ export function buildTestScene(): TestScene {
  *   l'indirizzo del GLB, e il segnaposto viene sostituito. A sud del centro, guarda a sud
  *   (verso +Z, come il modello: nessuna rotazione), ben visibile nella vista d'insieme;
  * - `test-chapel` non ha un modello: resta il segnaposto procedurale, una cappella con il
- *   campanile alla sua destra, a nord-est.
+ *   campanile alla sua destra, a nord-ovest. Sta quasi sull'asse della vista d'insieme, con la
+ *   facciata rivolta alla camera: si vede anche nello schermo stretto di un telefono.
  */
 export const TEST_SCENE_MONUMENTS = [
   {
@@ -140,8 +141,8 @@ export const TEST_SCENE_MONUMENTS = [
   },
   {
     id: 'test-chapel',
-    anchor: [24, -16],
-    headingDeg: 200,
+    anchor: [-24, -34],
+    headingDeg: 145,
     placeholder: {
       kind: 'church-baroque',
       width: 8,
