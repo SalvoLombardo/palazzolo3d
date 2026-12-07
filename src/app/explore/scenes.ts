@@ -27,6 +27,8 @@ import assetManifest from 'virtual:palazzolo/asset-manifest';
 import type { Place } from '../../content/schema/place.ts';
 import type { SceneId } from './options.ts';
 import { PLACES } from './places.ts';
+import { poiId } from './poiId.ts';
+import { tourPlaces, type TourPlace } from './tour.ts';
 
 /** I pulsanti della pagina (`data-bookmark="…"`): ogni scena ha le stesse inquadrature. */
 export type BookmarkId = 'overview' | 'north';
@@ -37,6 +39,8 @@ export interface ExploreScene {
   readonly camera: CameraSetup;
   readonly bookmarks: Bookmarks;
   readonly subsystems: readonly SubsystemFactory[];
+  /** Le tappe del percorso di visita (M4.5): i luoghi del mondo, nessuna nella scena di prova. */
+  readonly places: readonly TourPlace[];
 }
 
 /**
@@ -182,14 +186,6 @@ export function worldZones(
   }));
 }
 
-/**
- * L'identificativo di un punto di interesse nel motore: `<luogo>/<poi>`. Gli `id` dei POI sono
- * unici solo dentro un luogo (due chiese hanno entrambe una `bell-chamber`).
- */
-export function poiId(placeSlug: string, id: string): string {
-  return `${placeSlug}/${id}`;
-}
-
 /** Un punto UTM come ancoraggio (x, z) di scena, con l'origine del manifest. */
 function sceneAnchor(
   point: { readonly easting: number; readonly northing: number },
@@ -279,11 +275,13 @@ export function exploreScene(
           })),
         }),
       ],
+      places: [],
     };
   }
   return {
     camera: WORLD_CAMERA,
     bookmarks: WORLD_BOOKMARKS,
+    places: tourPlaces(PLACES),
     subsystems: [
       environment(),
       zoneManager({

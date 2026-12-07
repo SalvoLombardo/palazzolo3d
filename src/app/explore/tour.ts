@@ -1,6 +1,6 @@
 import type { CameraView, Vec3Tuple } from '../../engine';
 import type { Place, Poi } from '../../content/schema/place.ts';
-import { poiId } from './scenes.ts';
+import { poiId } from './poiId.ts';
 
 /**
  * Il percorso di visita della pagina Esplora (M4.5, ADR-0020): il luogo corrente, il punto di

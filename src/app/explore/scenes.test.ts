@@ -394,11 +394,14 @@ describe('exploreScene', () => {
     const scene = exploreScene('world', '/');
     expect(scene.camera).toBe(WORLD_CAMERA);
     expect(scene.subsystems).toHaveLength(2);
+    expect(scene.places.map((place) => place.slug)).toEqual(PLACES.map((place) => place.slug));
   });
 
   it('keeps the engine test scene available', () => {
     const scene = exploreScene('test', '/');
     expect(scene.bookmarks.north).toBeDefined();
     expect(scene.subsystems).toHaveLength(2);
+    // La scena di prova non ha luoghi: niente percorso di visita.
+    expect(scene.places).toEqual([]);
   });
 });
