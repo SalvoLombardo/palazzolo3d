@@ -3,6 +3,7 @@ import { gzipSync } from 'node:zlib';
 import { WorldManifestSchema } from '../../src/content/schema/worldManifest.ts';
 
 import { glbDrawStats } from './glb.ts';
+import type { ModelLimits } from './optimize-model.ts';
 
 /**
  * Verifica dei budget di peso sulla build (docs/performance.md).
@@ -67,14 +68,14 @@ export interface WorldBudget {
   maxZoneTriangles: number;
 }
 
-export interface ModelBudget {
+/**
+ * Budget dei modelli 3D. Peso, draw call e triangoli si verificano qui su ogni GLB di dist/
+ * (anche uno copiato a mano); materiali e texture solo da `npm run assets:build`, che legge il
+ * sorgente esportato da Blender (`lib/optimize-model.ts`).
+ */
+export interface ModelBudget extends ModelLimits {
   /** Cartella dei modelli in dist/, con la barra finale (`models/`). */
   folder: string;
-  maxModelMiB: number;
-  /** Draw call di un modello: una per primitiva, cioè per materiale di ogni oggetto e LOD. */
-  maxModelDrawCalls: number;
-  /** Triangoli di tutti i nodi del file, LOD compresi. */
-  maxModelTriangles: number;
 }
 
 export interface Budgets {

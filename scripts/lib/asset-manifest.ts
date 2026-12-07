@@ -45,13 +45,21 @@ export interface ModelFile {
 /** Lo stesso formato degli `assetId` dei contenuti (`SlugSchema`): kebab-case. */
 const MODEL_NAME = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.glb$/;
 
+/**
+ * L'`assetId` di un file di modello (`san-sebastiano.glb` → `san-sebastiano`), o `undefined`
+ * se il nome non segue la convenzione. Lo usa anche `assets:build` per gli export di Blender.
+ */
+export function assetIdOf(fileName: string): string | undefined {
+  return MODEL_NAME.exec(fileName)?.[1];
+}
+
 /** Il manifest di un elenco di file. Lancia un errore per file inattesi o GLB illeggibili. */
 export function buildAssetManifest(files: readonly ModelFile[], folder = 'models'): AssetManifest {
   const models: Record<string, ModelEntry> = {};
   for (const { name, bytes } of [...files].sort((a, b) => a.name.localeCompare(b.name))) {
     // File nascosti del sistema (`.DS_Store` del Finder): non sono contenuti.
     if (name.startsWith('.')) continue;
-    const assetId = MODEL_NAME.exec(name)?.[1];
+    const assetId = assetIdOf(name);
     if (assetId === undefined) {
       throw new Error(
         `${folder}/${name}: only models named <assetId>.glb in kebab-case belong here (e.g. san-sebastiano.glb)`,

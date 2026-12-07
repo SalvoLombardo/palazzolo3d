@@ -272,6 +272,9 @@ describe('checkBudgets', () => {
       maxModelMiB: 0.01,
       maxModelDrawCalls: 2,
       maxModelTriangles: 1000,
+      maxMaterials: 8,
+      maxColorTextureSize: 2048,
+      maxDataTextureSize: 1024,
     };
     const glb = (kib: number, ...triangles: number[]): Uint8Array =>
       fakeGlb({ bytes: kib * 1024, primitives: triangles.map((count) => ({ triangles: count })) });
