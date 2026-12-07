@@ -29,6 +29,9 @@ import { glbDrawStats } from './glb.ts';
  *   non comprimerli, quindi è la stima prudente di ciò che si scarica;
  * - draw call e triangoli di ogni zona (M3.4), letti dal blocco JSON dei suoi GLB: la zona
  *   deve stare nella sua quota del budget di rendering per frame (docs/performance.md);
+ * - peso, draw call e triangoli di ogni modello 3D in `models/` (M4.4): anche un GLB copiato a
+ *   mano nella cartella, senza passare da `assets:build`, non può superare il budget di un
+ *   monumento (docs/asset-pipeline.md#budget-per-asset);
  * - il peso totale della build;
  * - nessuno script o stile inline: la CSP (`script-src 'self'`, `style-src 'self'`)
  *   li bloccherebbe, quindi trovarli in build significa una pagina rotta in produzione.
@@ -64,10 +67,22 @@ export interface WorldBudget {
   maxZoneTriangles: number;
 }
 
+export interface ModelBudget {
+  /** Cartella dei modelli in dist/, con la barra finale (`models/`). */
+  folder: string;
+  maxModelMiB: number;
+  /** Draw call di un modello: una per primitiva, cioè per materiale di ogni oggetto e LOD. */
+  maxModelDrawCalls: number;
+  /** Triangoli di tutti i nodi del file, LOD compresi. */
+  maxModelTriangles: number;
+}
+
 export interface Budgets {
   pages: { default: PageBudget; overrides: ({ pathPrefix: string } & PageBudget)[] };
   /** Facoltativo solo per i test della logica; in budgets.json c'è sempre. */
   world?: WorldBudget;
+  /** Facoltativo solo per i test della logica; in budgets.json c'è sempre. */
+  models?: ModelBudget;
   maxLazyChunkGzipKiB: number;
   forbiddenInitialJs: ForbiddenInitialJs[];
   isolatedModules: IsolatedModule[];
@@ -97,10 +112,19 @@ export interface ZoneReport {
   triangles: number;
 }
 
+export interface ModelReport {
+  file: string;
+  mib: number;
+  drawCalls: number;
+  triangles: number;
+}
+
 export interface BudgetReport {
   pages: PageReport[];
   /** Peso dei file di ogni zona del mondo, nell'ordine del manifest. */
   zones: ZoneReport[];
+  /** I modelli 3D, in ordine alfabetico. */
+  models: ModelReport[];
   /** Tutti i file JavaScript della build, dal più pesante. */
   chunks: ChunkReport[];
   totalDistMiB: number;
@@ -233,6 +257,7 @@ export function checkBudgets(files: DistFiles, budgets: Budgets): BudgetReport {
   }
 
   const zones = budgets.world ? checkWorld(files, budgets.world, violations) : [];
+  const models = budgets.models ? checkModels(files, budgets.models, violations) : [];
 
   const totalBytes = [...files.values()].reduce((sum, bytes) => sum + bytes.byteLength, 0);
   const totalDistMiB = totalBytes / MIB;
@@ -242,7 +267,31 @@ export function checkBudgets(files: DistFiles, budgets: Budgets): BudgetReport {
 
   pages.sort((a, b) => a.page.localeCompare(b.page));
   chunks.sort((a, b) => b.gzipKiB - a.gzipKiB);
-  return { pages, zones, chunks, totalDistMiB, violations };
+  return { pages, zones, models, chunks, totalDistMiB, violations };
+}
+
+function checkModels(files: DistFiles, budget: ModelBudget, violations: string[]): ModelReport[] {
+  const models: ModelReport[] = [];
+  for (const [file, bytes] of files) {
+    if (!file.startsWith(budget.folder) || !file.endsWith('.glb')) continue;
+    const stats = glbDrawStats(bytes);
+    if (stats === undefined) {
+      violations.push(`${file} is not a readable GLB`);
+      continue;
+    }
+    const report = { file, mib: bytes.byteLength / MIB, ...stats };
+    models.push(report);
+    if (report.mib > budget.maxModelMiB) {
+      violations.push(`${file}: ${report.mib.toFixed(2)} MiB > ${budget.maxModelMiB} MiB`);
+    }
+    if (report.drawCalls > budget.maxModelDrawCalls) {
+      violations.push(`${file}: ${report.drawCalls} draw calls > ${budget.maxModelDrawCalls}`);
+    }
+    if (report.triangles > budget.maxModelTriangles) {
+      violations.push(`${file}: ${report.triangles} triangles > ${budget.maxModelTriangles}`);
+    }
+  }
+  return models.sort((a, b) => a.file.localeCompare(b.file));
 }
 
 function checkWorld(files: DistFiles, budget: WorldBudget, violations: string[]): ZoneReport[] {

@@ -16,6 +16,12 @@
     "maxZoneDrawCalls": 10,
     "maxZoneTriangles": 30000
   },
+  "models": {
+    "folder": "models/",
+    "maxModelMiB": 3,
+    "maxModelDrawCalls": 16,
+    "maxModelTriangles": 60000
+  },
   "maxTotalDistMiB": 25,
   "forbidInlineScripts": true,
   "forbidInlineStyles": true

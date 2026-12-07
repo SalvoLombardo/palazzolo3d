@@ -45,6 +45,16 @@ if (report.zones.length > 0 && budgets.world) {
       `(max ${budgets.world.maxZoneMiB} MiB per zone)`,
   );
 }
+if (budgets.models) {
+  const { maxModelMiB, maxModelDrawCalls, maxModelTriangles } = budgets.models;
+  console.log('\n3D model                          Size          Draw calls   Triangles');
+  for (const model of report.models) {
+    const size = `${(model.mib * 1024).toFixed(1)}/${String(maxModelMiB * 1024)} KiB`;
+    const calls = `${String(model.drawCalls)}/${String(maxModelDrawCalls)}`;
+    const triangles = `${String(model.triangles)}/${String(maxModelTriangles)}`;
+    console.log(`${model.file.padEnd(33)} ${size.padEnd(13)} ${calls.padEnd(12)} ${triangles}`);
+  }
+}
 console.log(`\ndist/ total: ${report.totalDistMiB.toFixed(2)}/${budgets.maxTotalDistMiB} MiB`);
 
 if (report.violations.length > 0) {
