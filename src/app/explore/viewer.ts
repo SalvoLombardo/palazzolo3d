@@ -8,6 +8,8 @@ import {
 import { bookmarkFor } from './bookmarks.ts';
 import type { ExploreOptions } from './options.ts';
 import { exploreScene } from './scenes.ts';
+import { Tour, tourStepForKey } from './tour.ts';
+import { connectTourView } from './tourView.ts';
 
 /**
  * Il viewer 3D della pagina Esplora: crea l'Engine sul canvas e lo collega alla pagina.
@@ -31,13 +33,17 @@ export interface ViewerElements {
   readonly keyboardTarget: HTMLElement;
   /** Dove mostrare il pannello di debug (`?debug`): il contenitore della vista. */
   readonly debugContainer: HTMLElement;
+  /** L'elenco del percorso di visita, luoghi e punti di interesse (M4.5), se la pagina lo ha. */
+  readonly tourRoot?: HTMLElement | undefined;
+  /** La regione `role="status"` in cui annunciare luoghi e POI scelti. */
+  readonly status?: HTMLElement | null | undefined;
 }
 
 export async function createViewer(
   elements: ViewerElements,
   options: ExploreOptions,
 ): Promise<Viewer> {
-  const { canvas, bookmarkButtons, keyboardTarget, debugContainer } = elements;
+  const { canvas, bookmarkButtons, keyboardTarget, debugContainer, tourRoot, status } = elements;
 
   // La sonda dei test è un chunk a parte, scaricato solo con `?test`: chi visita il sito
   // non riceve codice di test. Si carica PRIMA di avviare il motore, così quando compare
@@ -48,8 +54,11 @@ export async function createViewer(
   // domani all'annuncio dei luoghi raggiunti.
   const loadedZones = new Set<string>();
   const onZoneEvent = (event: ZoneEvent): void => {
-    if (event.type === 'loaded') loadedZones.add(event.zoneId);
-    else if (event.type === 'unloaded') loadedZones.delete(event.zoneId);
+    if (event.type === 'loaded') {
+      loadedZones.add(event.zoneId);
+      // Un POI scelto mentre la sua zona era lontana: ora che c'è, la camera lo raggiunge.
+      tour.zoneLoaded(event.zoneId);
+    } else if (event.type === 'unloaded') loadedZones.delete(event.zoneId);
     // All'avvio un errore fa fallire `ready` e lo mostra la pagina; dopo, la scena resta
     // utilizzabile senza quella zona, e lo si segnala solo a chi sviluppa.
     else if (event.type === 'failed' && engine.isRunning) {
@@ -80,6 +89,38 @@ export async function createViewer(
   });
   const removeProbe = testProbe?.installTestProbe(engine, canvas, () => [...loadedZones]);
 
+  // Percorso di visita (M4.5, ADR-0020): le regole stanno in `Tour`, l'elenco della pagina in
+  // `tourView`, il motore riceve solo richieste di camera e di evidenziazione.
+  const tourView =
+    tourRoot === undefined
+      ? undefined
+      : connectTourView(tourRoot, status ?? null, scene.places, {
+          step: (delta) => {
+            tour.step(delta);
+          },
+          goToPlace: (index) => {
+            tour.goToPlace(index);
+          },
+          focusPoi: (id) => {
+            tour.focusPoi(id);
+          },
+        });
+  const tour = new Tour(scene.places, {
+    goTo: (view) => {
+      if (engine.isRunning) engine.goTo(view);
+    },
+    selectPoi: (id) => {
+      if (engine.isRunning) engine.selectPoi(id);
+    },
+    poiPosition: (id) => engine.poiPosition(id),
+    render: (state) => tourView?.render(state),
+    announce: (change) => tourView?.announce(change),
+  });
+  // Un clic sul marcatore nella scena segue le stesse regole di un pulsante dell'elenco.
+  engine.events.on('poi:selected', ({ id }) => {
+    tour.focusPoi(id);
+  });
+
   // Un solo listener per pulsante, rimosso al dispose: la pagina può essere riaperta dalla
   // bfcache e un listener rimasto attaccato comanderebbe un motore già distrutto.
   const onBookmarkClick = (event: Event): void => {
@@ -92,6 +133,12 @@ export async function createViewer(
   // Tastiera: solo quando la scena ha il focus (WCAG 2.1.4), così le frecce continuano a
   // scorrere la pagina altrove. `preventDefault` solo per i tasti usati dalla scena.
   const onKeyDown = (event: KeyboardEvent): void => {
+    const step = tourStepForKey(event);
+    if (step !== undefined && engine.isRunning && scene.places.length > 0) {
+      event.preventDefault();
+      tour.step(step);
+      return;
+    }
     const action = cameraActionForKey(event);
     if (action === undefined || !engine.isRunning) return;
     event.preventDefault();
@@ -130,6 +177,7 @@ export async function createViewer(
       debugPanel = undefined;
       for (const button of bookmarkButtons) button.removeEventListener('click', onBookmarkClick);
       keyboardTarget.removeEventListener('keydown', onKeyDown);
+      tourView?.dispose();
       removeProbe?.();
       delete canvas.dataset.ready;
       engine.dispose();

@@ -34,6 +34,8 @@ const monumentTriangles = PLACES.flatMap((place) =>
           .count / 3,
       ],
 );
+/** I punti di interesse di tutti i luoghi (M4.5): un marcatore ciascuno. */
+const poiCount = PLACES.reduce((sum, place) => sum + place.pois.length, 0);
 
 test('every layer of every zone is downloaded once and drawn (M3.6)', async ({ page }) => {
   const worldRequests: string[] = [];
@@ -51,13 +53,17 @@ test('every layer of every zone is downloaded once and drawn (M3.6)', async ({ p
   const state = await snapshot(page);
   expect(state.cachedModels).toBe(allLayers.length);
   // Un GLB per layer con una sola mesh e un solo materiale: una draw call ciascuno, più una
-  // per segnaposto. I triangoli sono quelli del manifest (gonne del terreno e fondazioni
-  // comprese) più quelli dei segnaposto.
+  // per segnaposto e una per marcatore dei punti di interesse (M4.5: uno sprite è un
+  // quadrato, due triangoli). I triangoli sono quelli del manifest (gonne del terreno e
+  // fondazioni comprese) più quelli dei segnaposto e dei marcatori.
   expect(monumentTriangles).toHaveLength(2);
-  expect(state.renderStats?.drawCalls).toBe(allLayers.length + monumentTriangles.length);
+  expect(poiCount).toBe(6);
+  expect(state.pois).toHaveLength(poiCount);
+  expect(state.renderStats?.drawCalls).toBe(allLayers.length + monumentTriangles.length + poiCount);
   expect(state.renderStats?.triangles).toBe(
     allLayers.reduce((sum, layer) => sum + layer.triangles, 0) +
-      monumentTriangles.reduce((sum, count) => sum + count, 0),
+      monumentTriangles.reduce((sum, count) => sum + count, 0) +
+      2 * poiCount,
   );
 });
 

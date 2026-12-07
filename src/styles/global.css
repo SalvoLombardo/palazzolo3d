@@ -234,6 +234,50 @@ main.wide {
   outline-offset: -4px;
 }
 
+/*
+ * Percorso di visita (M4.5): nascosto finché la scena non è pronta, come la barra delle
+ * inquadrature (`~` = un fratello che viene dopo `.viewer`). Pulsanti ≥ 44 px (WCAG 2.5.8).
+ */
+.viewer:not([data-state='ready']) ~ .tour {
+  display: none;
+}
+
+.tour-steps,
+.tour-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tour-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tour button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.5rem 0.9rem;
+  border: 2px solid var(--color-link);
+  border-radius: 0.4rem;
+  background: var(--color-background);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tour button:hover {
+  background: var(--color-notice-bg);
+}
+
+/* Stato scelto: non solo lo sfondo (WCAG 1.4.1), anche il bordo più spesso e il grassetto. */
+.tour button:is([aria-current='step'], [aria-pressed='true']) {
+  border-width: 3px;
+  font-weight: 700;
+  background: var(--color-notice-bg);
+}
+
 /* Finestra di aiuto (dialog nativo). */
 .help-dialog {
   max-width: min(40rem, calc(100vw - 2rem));

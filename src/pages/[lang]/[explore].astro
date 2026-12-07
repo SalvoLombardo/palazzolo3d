@@ -16,6 +16,10 @@
  * convalidato qui, durante la build: il viewer lo importa senza ricontrollarlo nel browser,
  * quindi un manifest rotto deve fermare la build (ADR-0004, ADR-0011). Lo stesso vale per i
  * luoghi (`content/places/<slug>/place.json`), da cui il viewer prende i monumenti (M4.3).
+ *
+ * Il percorso di visita (M4.5) è il "DOM parallelo" della scena: luoghi e punti di interesse
+ * come pulsanti veri, con i nomi presi in build dai testi dei luoghi (`<lingua>.md`). Il
+ * viewer lo collega alla scena (app/explore/tourView.ts) senza scrivere testo.
  */
 import type { GetStaticPaths } from 'astro';
 
@@ -23,6 +27,8 @@ import worldManifest from '../../../public/world/manifest.json';
 import { parseWorldManifest } from '../../content/schema/worldManifest';
 import { parsePlace } from '../../content/schema/place';
 import { PLACES } from '../../app/explore/places';
+import { poiId } from '../../app/explore/poiId';
+import { placeText } from '../../content/placeTexts';
 
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import {
@@ -44,6 +50,24 @@ export const getStaticPaths = (() =>
 
 const locale = assertLocale(Astro.params.lang);
 const t = useTranslations(locale);
+
+// Stesso ordine di `tourPlaces` (app/explore/tour.ts): il viewer cerca i pulsanti per slug,
+// ma l'elenco deve seguire l'ordine dei pulsanti "precedente" e "successivo".
+const tourPlaces = [...PLACES]
+  .sort((a, b) => a.order - b.order)
+  .map((place) => {
+    const text = placeText(place.slug, locale);
+    return {
+      slug: place.slug,
+      title: text.title,
+      pois: place.pois.map((poi) => {
+        const title = text.pois?.[poi.id]?.title;
+        // `content:check` lo verifica già; qui la build si ferma invece di mostrare un id.
+        if (title === undefined) throw new Error(`Missing title for POI ${place.slug}/${poi.id}`);
+        return { id: poiId(place.slug, poi.id), title };
+      }),
+    };
+  });
 ---
 
 <BaseLayout
@@ -186,6 +210,63 @@ const t = useTranslations(locale);
   </p>
 
   {/*
+   * Percorso di visita (M4.5.2, M4.5.3, ADR-0020): fuori dalla scena, nell'ordine di lettura
+   * della pagina, così si usa con Tab e con un lettore di schermo come un elenco qualsiasi.
+   * Il luogo corrente ha `aria-current="step"`, il POI scelto `aria-pressed="true"`; gli
+   * elenchi dei POI degli altri luoghi restano `hidden`. Visibile solo a scena pronta (CSS):
+   * senza motore questi pulsanti non farebbero nulla, e la versione testuale dice già tutto.
+   * Le etichette degli annunci stanno in attributi, come il testo di "pronta".
+   */}
+  <section
+    class="tour"
+    aria-labelledby="tour-title"
+    data-tour
+    data-place-label={t('explore.announcePlace')}
+    data-poi-label={t('explore.announcePoi')}
+  >
+    <h2 id="tour-title">{t('explore.tour')}</h2>
+    <div class="tour-steps">
+      <button type="button" data-tour-step="previous">
+        {t('explore.tourPrevious')}
+      </button>
+      <button type="button" data-tour-step="next">
+        {t('explore.tourNext')}
+      </button>
+    </div>
+    <h3 id="tour-places-title">{t('explore.tourPlaces')}</h3>
+    <ol class="tour-list" aria-labelledby="tour-places-title">
+      {tourPlaces.map((place) => (
+        <li>
+          <button type="button" data-place={place.slug}>
+            {place.title}
+          </button>
+        </li>
+      ))}
+    </ol>
+    <p data-tour-hint>{t('explore.tourHint')}</p>
+    {tourPlaces.map((place) => (
+      <section data-place-pois={place.slug} aria-labelledby={`pois-${place.slug}`} hidden>
+        <h3 id={`pois-${place.slug}`}>
+          {t('explore.pois')}: {place.title}
+        </h3>
+        {place.pois.length > 0 ? (
+          <ul class="tour-list">
+            {place.pois.map((poi) => (
+              <li>
+                <button type="button" aria-pressed="false" data-poi={poi.id}>
+                  {poi.title}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>{t('explore.noPois')}</p>
+        )}
+      </section>
+    ))}
+  </section>
+
+  {/*
    * Versione testuale (M1.8): ciò che la scena mostra, sempre presente nell'HTML, quindi
    * leggibile senza WebGL2, senza JavaScript e dai motori di ricerca. Nessun vicolo cieco:
    * ogni messaggio di errore porta qui. Le schede dei luoghi si aggiungeranno con i dati
@@ -215,6 +296,8 @@ const t = useTranslations(locale);
       <dd>{t('explore.helpMove')}</dd>
       <dt>{t('explore.helpPinch')}</dt>
       <dd>{t('explore.helpZoom')}</dd>
+      <dt>{t('explore.helpTap')}</dt>
+      <dd>{t('explore.helpSelectPoi')}</dd>
     </dl>
     <h3>{t('explore.helpKeyboard')}</h3>
     <p>{t('explore.helpKeyboardIntro')}</p>
@@ -231,6 +314,10 @@ const t = useTranslations(locale);
         <kbd>{t('explore.helpPlusMinus')}</kbd>
       </dt>
       <dd>{t('explore.helpZoom')}</dd>
+      <dt>
+        <kbd>{t('explore.helpBrackets')}</kbd>
+      </dt>
+      <dd>{t('explore.helpPlaces')}</dd>
       <dt>
         <kbd>?</kbd>
       </dt>
