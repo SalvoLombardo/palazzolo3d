@@ -55,6 +55,13 @@ export async function createViewer(
     else if (event.type === 'failed' && engine.isRunning) {
       console.warn(`Zone "${event.zoneId}" unavailable`, event.error);
     }
+    // Un modello che non arriva lascia il segnaposto (M4.4): la scena resta completa.
+    else if (event.type === 'model-failed') {
+      console.warn(
+        `Model of "${event.monumentId}" unavailable, showing its placeholder`,
+        event.error,
+      );
+    }
   };
   // `BASE_URL` è la radice del sito decisa da Astro: il motore riceve indirizzi completi e
   // non conosce la struttura del sito.
