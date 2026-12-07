@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { failOnConsoleErrors, openExplore, snapshot } from './support/explore.ts';
+import { failOnConsoleErrors, openExplore, SKY_BACKGROUND, snapshot } from './support/explore.ts';
 
 /**
  * Caricamento degli asset compressi (M1.6.1, ADR-0008): il modello di prova arriva come GLB
@@ -30,9 +30,9 @@ test('the compressed test model loads through meshopt and the KTX2 worker, with 
 
   const state = await snapshot(page);
   expect(state.cachedModels).toBe(1);
-  // Sulla GPU: la texture KTX2 del pilastro e la piccola tabella (DFG LUT) che Three.js usa
-  // per i materiali PBR. La scena di prova non ha altre texture.
-  expect(state.renderStats?.textures).toBe(2);
+  // Sulla GPU: la texture KTX2 del pilastro, la piccola tabella (DFG LUT) che Three.js usa per
+  // i materiali PBR e le due texture dello sfondo. La scena di prova non ha altre texture.
+  expect(state.renderStats?.textures).toBe(2 + SKY_BACKGROUND.textures);
 });
 
 test('the decoder worker is served with its own CSP, limited to eval and without network', async ({

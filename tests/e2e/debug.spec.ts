@@ -1,7 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-import { failOnConsoleErrors, openExplore, viewerCanvas } from './support/explore.ts';
+import {
+  failOnConsoleErrors,
+  openExplore,
+  SKY_BACKGROUND,
+  viewerCanvas,
+} from './support/explore.ts';
 
 /**
  * Pannello di debug (M1.7, ADR-0009): visibile e scaricato solo con `?debug`, con i contatori
@@ -29,10 +34,10 @@ test('with ?debug the panel shows the renderer counters of the scene', async ({ 
 
   await expect(panel(page)).toBeVisible();
   await expect(panel(page)).toHaveAccessibleName('Debug');
-  // Scena di prova: 5 solidi + il pilastro + il segnaposto della cappella (M4.4) = 7 draw call;
-  // texture: KTX2 del pilastro + DFG LUT.
-  await expect(stat(page, 'draw-calls')).toHaveText('7');
-  await expect(stat(page, 'textures')).toHaveText('2');
+  // Scena di prova: 5 solidi + il pilastro + il segnaposto della cappella (M4.4) + lo sfondo
+  // (M5.2) = 8 draw call; texture: KTX2 del pilastro + DFG LUT + cielo e la sua cube map.
+  await expect(stat(page, 'draw-calls')).toHaveText(String(7 + SKY_BACKGROUND.drawCalls));
+  await expect(stat(page, 'textures')).toHaveText(String(2 + SKY_BACKGROUND.textures));
   await expect(stat(page, 'models')).toHaveText('1');
   await expect(stat(page, 'camera')).toHaveText('36.0, 25.0, 46.0');
   expect(Number((await stat(page, 'triangles').textContent())?.replace(/,/g, ''))).toBeGreaterThan(

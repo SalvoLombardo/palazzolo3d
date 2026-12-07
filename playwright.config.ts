@@ -36,10 +36,13 @@ export default defineConfig({
       // confrontano sempre nello stesso container, con WebGL via SwiftShader (software) e
       // la modalità deterministica della scena: lo stesso codice dà gli stessi pixel.
       // Una tolleranza in percentuale nasconderebbe modifiche vere: con lo 0,1% passava
-      // inosservata un'intera riga di testo aggiunta alla home. Resta la soglia predefinita
-      // sul colore del singolo pixel (`threshold`), che assorbe solo differenze minime di
-      // sfumatura.
+      // inosservata un'intera riga di testo aggiunta alla home. Anche la soglia sul colore
+      // del singolo pixel è a zero (M5.2): quella predefinita (0,2) lasciava passare un
+      // cambio di luce che ricolorava il 99,8% dei pixel della vista "nord" della scena di
+      // prova, fino a 68 livelli su 255 per canale. Un'unica eccezione motivata, la vista
+      // d'insieme del mondo (tests/visual/explore.spec.ts).
       maxDiffPixels: 0,
+      threshold: 0,
       animations: 'disabled',
     },
   },

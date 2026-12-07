@@ -215,7 +215,7 @@ class TestSceneSubsystem implements Subsystem {
 
 /**
  * Da passare all'Engine:
- * `new Engine({ canvas, camera: TEST_SCENE_CAMERA, subsystems: [environment(), testScene()] })`.
+ * `new Engine({ canvas, camera: TEST_SCENE_CAMERA, subsystems: [environment(settings), testScene()] })`.
  */
 export function testScene(options: TestSceneOptions = {}): SubsystemFactory {
   return (context) => new TestSceneSubsystem(context, options);

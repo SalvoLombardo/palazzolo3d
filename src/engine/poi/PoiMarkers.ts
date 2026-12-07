@@ -191,6 +191,9 @@ export class PoiMarkers {
       depthTest: false,
       depthWrite: false,
       transparent: true,
+      // Niente nebbia: il marcatore è interfaccia, non paesaggio. Sfumato nella foschia della
+      // vista d'insieme perderebbe il contrasto con lo sfondo (docs/art-direction.md §3).
+      fog: false,
     });
   }
 

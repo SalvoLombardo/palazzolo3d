@@ -35,7 +35,7 @@ export {
   testScene,
   type TestSceneOptions,
 } from './world/testScene.ts';
-export { environment, SKY_COLOR } from './world/environment.ts';
+export { environment, type EnvironmentSettings } from './world/environment.ts';
 export type { GroundHeight, SurfaceGeometry } from './world/groundHeight.ts';
 export {
   zoneManager,

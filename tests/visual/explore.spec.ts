@@ -72,7 +72,14 @@ test('explore world, overview from above', async ({ page }) => {
   await expect(canvas).toHaveAttribute('data-ready', '');
 
   await hideOverlays(page);
-  await expect(canvas).toHaveScreenshot('explore-world-overview.png');
+  // L'unica vista con una tolleranza (M5.2). Da 900 m gli edifici del Corso sono pochi pixel, e
+  // SwiftShader a volte copre o no un pixel sul loro bordo: misurato su 110 esecuzioni, in un
+  // terzo dei casi da 5 a 84 pixel diversi, sparsi sugli spigoli (già così prima di M5.2; lo
+  // nascondeva la soglia di colore predefinita). Le altre viste, 220 esecuzioni, sono sempre
+  // identiche. 150 pixel restano sotto i 341 che cambiano spostando di 1 m un solido della
+  // scena di prova (taratura di M1.3.3), e un cambio di luce o di colore ne cambia centinaia
+  // di migliaia.
+  await expect(canvas).toHaveScreenshot('explore-world-overview.png', { maxDiffPixels: 150 });
 });
 
 test('explore world, north bookmark', async ({ page }) => {

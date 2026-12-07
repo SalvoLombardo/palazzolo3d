@@ -126,6 +126,12 @@ export const RENDER_BUDGET = { maxDrawCalls: 100, maxTriangles: 300_000 } as con
  */
 export const FAR_EAST_VIEW: CameraView = { position: [1360, 238, -128], target: [186, 10, -128] };
 
+/**
+ * Lo sfondo a gradiente (M5.2): Three.js lo disegna su un cubo attorno alla camera, una draw
+ * call con 12 triangoli, e usa due texture, quella del cielo e la cube map che ne ricava.
+ */
+export const SKY_BACKGROUND = { drawCalls: 1, triangles: 12, textures: 2 } as const;
+
 /** Porta la camera su un'inquadratura qualunque, con i limiti della navigazione. */
 export async function goTo(page: Page, view: CameraView): Promise<void> {
   await page.evaluate((target) => window.__palazzolo3dTest?.goTo(target), view);

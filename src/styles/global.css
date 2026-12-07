@@ -138,7 +138,9 @@ main.wide {
  * Pagina Esplora. Il contenitore decide le dimensioni visibili della scena; il canvas lo
  * riempie e il motore ne osserva le dimensioni (ResizeObserver) per adattare i pixel
  * interni. `dvh` = altezza visibile reale sui telefoni, anche con la barra degli indirizzi.
- * Lo sfondo ha il colore del cielo della scena: durante il caricamento non c'è un flash.
+ * Lo sfondo ha il colore dell'orizzonte della scena (`horizonColor` in
+ * app/explore/atmosphere.ts), che riempie la vista d'insieme iniziale: durante il caricamento
+ * non c'è un flash.
  */
 .viewer {
   position: relative;
@@ -147,7 +149,7 @@ main.wide {
   min-height: 20rem;
   overflow: hidden;
   border-radius: 0.5rem;
-  background: #bcd4e6;
+  background: #dfe0d8;
 }
 
 .viewer-scene,

@@ -7,6 +7,7 @@ import {
   azimuthToYaw,
   modelYaw,
   sceneToUtm,
+  skyDirection,
   utmToScene,
   type SceneOrigin,
   type Vector3Tuple,
@@ -72,5 +73,29 @@ describe('modelYaw', () => {
       // Il vettore (0, 0, 1) ruotato di `yaw` attorno a Y.
       expectClose([Math.sin(yaw), 0, Math.cos(yaw)], azimuthToDirection(azimuth));
     }
+  });
+});
+
+describe('skyDirection', () => {
+  it.each([
+    { name: 'north on the horizon', azimuthDeg: 0, elevationDeg: 0, expected: [0, 0, -1] },
+    { name: 'east on the horizon', azimuthDeg: 90, elevationDeg: 0, expected: [1, 0, 0] },
+    {
+      name: 'south, 45° up',
+      azimuthDeg: 180,
+      elevationDeg: 45,
+      expected: [0, Math.SQRT1_2, Math.SQRT1_2],
+    },
+    { name: 'zenith', azimuthDeg: 123, elevationDeg: 90, expected: [0, 1, 0] },
+  ] as const)('$name', ({ azimuthDeg, elevationDeg, expected }) => {
+    expectClose(skyDirection(azimuthDeg, elevationDeg), expected, 12);
+  });
+
+  it('is a unit vector that keeps the horizontal direction of the azimuth', () => {
+    const [x, y, z] = skyDirection(87, 37);
+    const [hx, , hz] = azimuthToDirection(87);
+    expect(Math.hypot(x, y, z)).toBeCloseTo(1, 12);
+    expect(Math.atan2(x, -z)).toBeCloseTo(Math.atan2(hx, -hz), 12);
+    expect(Math.asin(y) * (180 / Math.PI)).toBeCloseTo(37, 12);
   });
 });

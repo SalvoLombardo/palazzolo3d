@@ -1,6 +1,6 @@
 # Guida di stile visiva
 
-- **Stato:** Bozza (M5.1), in attesa di approvazione del proprietario e dei riferimenti fotografici
+- **Stato:** Bozza (M5.1), in attesa di approvazione del proprietario e dei riferimenti fotografici. Decisa e applicata l'ora del giorno (§2, M5.2).
 - **Data:** 2026-12-07
 - **Collegati:** [visione](vision.md#principi-di-prodotto), [roadmap M5](roadmap.md), [performance](performance.md), [accessibilità](accessibility.md), [pipeline degli asset](asset-pipeline.md), [glossario](glossary-3d.md)
 
@@ -42,28 +42,30 @@ Posizioni del sole calcolate per la latitudine di Palazzolo (ora solare):
 | Estate, 8:00 | 87° | 37° | in luce, di sbieco | luce radente da est |
 | Estate, 18:30 | 293° | 8° | in ombra | luce radente da ovest, molto bassa |
 
-### Proposta (da approvare)
+### Decisione: mattina d'estate (proprietario, 2026-12-07)
 
-**Mattina d'estate, intorno alle 8:00: sole a est (azimut ~90°, elevazione ~35°).**
+**Mattina d'estate, verso le 8:00: sole a est.** Nella scena (M5.2, [ADR-0021](adr/0021-luce-cielo-e-nebbia.md)) il sole sta dove si trova il 21 giugno alle 8:00 ora solare: azimut 87°, elevazione 37°. I motivi della proposta:
 
 - È l'unica ora plausibile in cui **entrambe** le facciate ricevono sole: San Paolo di sbieco, San Sebastiano con una luce radente da sinistra, che fa risaltare ordini e cornici, la cosa più utile per uno stile low-poly.
 - San Sebastiano è il primo luogo del percorso: è la prima immagine che si vede, conviene che non sia in ombra.
 - Le ombre sono di media lunghezza, verso ovest: si leggono senza coprire mezza piazza.
 - La luce del mattino è calda ma non arancione: il colore della pietra resta riconoscibile.
 
-Alternativa: **tarda mattina di un equinozio** (azimut ~146°, elevazione ~48°). Luce più "neutra" e ombre più corte, San Paolo frontale; San Sebastiano però resta in ombra, leggibile solo grazie alla luce del cielo.
+Alternativa scartata: **tarda mattina di un equinozio** (azimut ~146°, elevazione ~48°). Luce più "neutra" e ombre più corte, San Paolo frontale; San Sebastiano però resta in ombra, leggibile solo grazie alla luce del cielo.
 
 Da evitare: un sole da nord o comunque non plausibile. A chi conosce il luogo salta all'occhio, e contraddice il principio 1.
 
-### Componenti della luce (valori di partenza per M5.2)
+### Componenti della luce (in uso da M5.2)
 
-| Componente | Ruolo | Valore attuale | Proposta |
+I valori stanno in `src/app/explore/atmosphere.ts`; il motore li riceve come `EnvironmentSettings` ([ADR-0021](adr/0021-luce-cielo-e-nebbia.md)).
+
+| Componente | Ruolo | Valore | Stato |
 |---|---|---|---|
-| Sole (luce direzionale) | luce principale, ombre (M5.3) | `#fff4e0`, intensità 2,4, da sud-ovest | `#ffecc8` (mattino), direzione dalla tabella sopra; intensità da tarare sui test visivi |
-| Cielo (luce emisferica) | riempie le ombre: una facciata in ombra non deve diventare nera | cielo `#dfeaf5`, suolo `#8c7b5a`, intensità 1,6 | invariata come punto di partenza; l'ombra resta leggermente fredda, il rimbalzo dal suolo caldo |
-| Sfondo | cielo dietro la scena | tinta unita `#bcd4e6` | gradiente: zenit `#8fb6d9`, orizzonte `#e3e3dc` (foschia chiara) — provvisori |
-| Nebbia | sfuma il lontano verso l'orizzonte | assente | stesso colore dell'orizzonte, densità lieve. Nasconde anche i bordi delle zone, che oggi "galleggiano" nel cielo nella vista d'insieme |
-| Tone mapping | dalla luce calcolata ai colori dello schermo | Khronos PBR Neutral | invariato: altera il meno possibile la tinta della pietra (`createRenderer.ts`) |
+| Sole (luce direzionale) | luce principale, ombre (M5.3) | `#ffecc8`, intensità 2,8, azimut 87°, elevazione 37° (fino a M5.1: `#fff4e0`, 2,4, da sud-ovest) | in uso; colore provvisorio |
+| Cielo (luce emisferica) | riempie le ombre: una facciata in ombra non deve diventare nera | cielo `#dfeaf5`, suolo `#8c7b5a`, intensità 1,6 | in uso, invariata: l'ombra resta leggermente fredda, il rimbalzo dal suolo caldo |
+| Sfondo | cielo dietro la scena, nella direzione in cui guarda la camera | gradiente dallo zenit `#8fb6d9` all'orizzonte `#dfe0d8`; sotto l'orizzonte il colore dell'orizzonte (fino a M5.1: tinta unita `#bcd4e6`) | in uso; colori provvisori |
+| Nebbia | sfuma il lontano verso l'orizzonte | lineare da 800 a 3000 m, colore dell'orizzonte: nessun effetto sui luoghi, sfuma il terreno lontano della vista d'insieme | in uso |
+| Tone mapping | dalla luce calcolata ai colori dello schermo | Khronos PBR Neutral | in uso, invariato: altera il meno possibile la tinta della pietra (`createRenderer.ts`) |
 
 ## 3. Palette
 
@@ -120,7 +122,8 @@ Il carattere tipografico dell'interfaccia (Titillium Web auto-ospitato, come nei
 
 | Sfondo | Anello | Disco | Selezionato | Esito |
 |---|---|---|---|---|
-| Cielo `#bcd4e6` | 9,0 | 1,4 | 1,4 | ✓ (anello) |
+| Orizzonte e foschia `#dfe0d8` | 10,3 | 1,2 | 1,6 | ✓ (anello) |
+| Zenit `#8fb6d9` | 6,5 | 1,9 | 1,0 | ✓ (anello) |
 | Monumento `#e2c78f` | 8,4 | 1,5 | 1,3 | ✓ (anello) |
 | Edifici `#d6cbb3` | 8,6 | 1,5 | 1,3 | ✓ (anello) |
 | Area pedonale `#b3a894` | 5,9 | 2,1 | 1,1 | ✓ (anello) |
@@ -186,7 +189,7 @@ Regole:
 
 | Decisione | Proposta | Chi decide |
 |---|---|---|
-| Ora del giorno | mattina d'estate, sole a est (§2) | proprietario |
+| Ora del giorno | ✅ mattina d'estate, sole a est (§2), applicata in M5.2 | proprietario, 2026-12-07 |
 | Palette di pietra, intonaci, coppi | valori provvisori (§3) | da confermare sulle foto |
 | Pavimentazione delle piazze e del Corso | colori attuali per tipo di superficie | da confermare sulle foto |
 | Una sola fonte per i colori condivisi da pipeline e motore | un file di configurazione letto da entrambi, al posto delle costanti sparse | sviluppo, con un ADR in M5.4, quando i colori per vertice degli edifici lo renderanno necessario |
