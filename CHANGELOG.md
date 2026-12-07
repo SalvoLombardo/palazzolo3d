@@ -40,6 +40,13 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
   - budget.
 - Script Blender `blender/scripts/check_scene.py` ed `export_monument.py`, con le regole di modellazione in `monument_rules.py`, testate da pytest senza Blender.
 - Dipendenze di sviluppo `gltfpack` 1.3.0 (MIT) e `gltf-validator` 2.0.0-dev.3.10 (Apache-2.0), senza dipendenze transitive.
+- Punti di interesse e percorso di visita (M4.5, [ADR-0020](docs/adr/0020-punti-di-interesse-e-percorso-di-visita.md)):
+  - marcatori dei POI nella scena (sprite di 28 px, sempre visibili), montati e smontati con la loro zona;
+  - un clic o un tocco sul marcatore seleziona il POI (evento `poi:selected`); un trascinamento continua a muovere la camera;
+  - sezione "Percorso di visita" sotto la scena: luoghi in ordine di visita, "Luogo precedente" e "Luogo successivo" ad anello, elenco dei POI del luogo corrente come pulsanti; scena ed elenco restano sincronizzati e ogni cambio è annunciato;
+  - un luogo porta alla sua inquadratura d'arrivo, un POI lo inquadra da vicino con una distanza per tipo;
+  - tasti `[` e `]` con la scena a fuoco; nuove voci nella finestra di aiuto;
+  - nomi di luoghi e POI letti in build dai testi dei luoghi (`src/content/placeTexts.ts`).
 
 ### Modificato
 
@@ -47,6 +54,7 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 - Lo schema dei luoghi richiede che un campanile al centro sia più alto della facciata.
 - L'encoder KTX2 del modello di prova è condiviso con `assets:build` (`scripts/lib/ktx.ts`); il modello resta identico byte per byte.
 - La CI controlla con ruff e mypy anche gli script Blender.
+- Le viste di riferimento del mondo mostrano i marcatori dei POI (baseline visive aggiornate); il conteggio delle draw call negli e2e li include.
 
 ## [0.4.0] - 2026-12-06
 

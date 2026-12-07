@@ -9,7 +9,7 @@
 - Basi: [GPU, WebGL e WebGPU](#gpu-webgl-e-webgpu) · [Renderer](#renderer) · [Scene graph](#scene-graph) · [Trasformazioni](#trasformazioni) · [Sistema di coordinate](#sistema-di-coordinate) · [Render loop](#render-loop)
 - Oggetti: [Mesh, geometria, materiale](#mesh-geometria-materiale) · [Vertici, triangoli e indici](#vertici-triangoli-e-indici) · [Normali](#normali) · [Solido chiuso](#solido-chiuso) · [Generazione procedurale](#generazione-procedurale) · [Fondazione](#fondazione) · [UV mapping](#uv-mapping) · [Texture e mipmap](#texture-e-mipmap) · [Shader](#shader)
 - Luce e colore: [Luci](#luci) · [Materiali PBR](#materiali-pbr) · [Ombre e shadow map](#ombre-e-shadow-map) · [Spazio colore e tone mapping](#spazio-colore-e-tone-mapping)
-- Vista: [Camera](#camera) · [Coordinate sferiche](#coordinate-sferiche) · [Interpolazione ed easing](#interpolazione-ed-easing) · [Frustum e frustum culling](#frustum-e-frustum-culling) · [Quota del suolo](#quota-del-suolo) · [Depth buffer e z-fighting](#depth-buffer-e-z-fighting) · [Device pixel ratio](#device-pixel-ratio) · [Raycasting](#raycasting)
+- Vista: [Camera](#camera) · [Coordinate sferiche](#coordinate-sferiche) · [Interpolazione ed easing](#interpolazione-ed-easing) · [Frustum e frustum culling](#frustum-e-frustum-culling) · [Quota del suolo](#quota-del-suolo) · [Depth buffer e z-fighting](#depth-buffer-e-z-fighting) · [Device pixel ratio](#device-pixel-ratio) · [Raycasting](#raycasting) · [Sprite e billboard](#sprite-e-billboard)
 - Asset: [glTF e GLB](#gltf-e-glb) · [Compressione: meshopt e KTX2](#compressione-meshopt-e-ktx2) · [Quantizzazione](#quantizzazione)
 - Prestazioni: [Draw call](#draw-call) · [Instancing](#instancing) · [Merge e BatchedMesh](#merge-e-batchedmesh) · [LOD](#lod) · [Streaming delle zone](#streaming-delle-zone) · [Dispose](#dispose) · [Precisione float32](#precisione-float32)
 - Dati geografici: [DEM, DTM, DSM](#dem-dtm-dsm) · [TIN](#tin) · [Gonne (skirts)](#gonne-skirts) · [LoD1 ed estrusione](#lod1-ed-estrusione) · [Proiezione UTM](#proiezione-utm)
@@ -169,7 +169,12 @@ Rapporto tra pixel fisici e pixel CSS (2–3 sui telefoni). Renderizzare a piena
 ### Raycasting
 
 Lanciare un raggio (dalla camera attraverso il punto toccato sullo schermo) e trovare quali oggetti interseca. Serve per selezionare oggetti col mouse/tocco e per misurare la quota del terreno sotto un punto. Analogia: una query spaziale "cosa c'è lungo questa linea?".
-**Dove**: `src/engine/picking/`, vincoli della camera.
+**Dove**: `src/engine/picking/PickingSubsystem.ts` (tocco distinto dal trascinamento, coordinate normalizzate del dispositivo da −1 a 1), `src/engine/core/Engine.ts` (`pickPoi`: `Raycaster.setFromCamera`), `src/engine/poi/PoiMarkers.ts` (intersezione con i soli marcatori, M4.5.1).
+
+### Sprite e billboard
+
+Uno **sprite** è un quadrato sempre rivolto verso la camera, come un cartello che si gira per farsi leggere: il *billboard*. Three.js lo disegna con un solo materiale (`SpriteMaterial`) e due triangoli. Con `sizeAttenuation: false` non rimpicciolisce con la distanza: la sua scala si esprime in frazione dell'altezza dello schermo, quindi lo si dimensiona in pixel a partire dalla matrice di proiezione della camera. Con `depthTest: false` ignora il depth buffer e resta visibile anche dietro un muro. Ogni sprite è una draw call: per centinaia di marcatori si usano istanze o `Points`.
+**Dove**: `src/engine/poi/PoiMarkers.ts` (marcatori dei punti di interesse, M4.5.1).
 
 ## Asset
 

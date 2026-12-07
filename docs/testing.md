@@ -26,6 +26,13 @@ flowchart TB
 - generatori procedurali dei segnaposto (M4.3, `src/engine/procedural/*.test.ts`): ogni pezzo chiuso verso l'esterno, riquadro uguale alle misure, determinismo, una geometria senza gruppi, parametri rifiutati; posa sul terreno piano e inclinato e `dispose` (`src/engine/world/monumentLayer.test.ts`);
 - sostituzione con i modelli GLB (M4.4, loader finti in `monumentLayer.test.ts`, `ZoneManager.test.ts`, `testScene.test.ts`): segnaposto subito, modello al suo arrivo e segnaposto liberato; modello arrivato dopo lo scarico restituito alla cache; errore → segnaposto ed evento `model-failed`; prontezza che aspetta i modelli;
 - `ZoneManager` (percorso simulato della camera → sequenza di eventi attesa);
+- punti di interesse e percorso (M4.5):
+  - `PoiMarkers.test.ts`: marcatori creati e tolti, selezione, intersezione con un raggio, scala in pixel, `dispose`;
+  - `poiLayer.test.ts`: posizione nel sistema del monumento girato verso l'azimut;
+  - `PickingSubsystem.test.ts`: tocco, trascinamento oltre 6 px, tasto secondario, secondo dito, `pointercancel`;
+  - `Engine.test.ts`: un tocco sul marcatore emette `poi:selected`, `selectPoi` non lo emette; `screenPosition`;
+  - `tour.test.ts`: luoghi in ordine, inquadratura del POI per tipo, anello precedente/successivo, POI di una zona non ancora in scena, tasti `[` `]` con i modificatori delle tastiere italiane;
+  - `placeTexts.test.ts`: frontmatter dei testi letto in build;
 - script Node (budget, manifest degli asset, export degli schemi);
 - `assets:build` (M4.4.3, `scripts/lib/optimize-model.test.ts`). Modelli costruiti nel test con glTF Transform, e un encoder KTX2 finto, quindi niente Docker. Casi coperti:
   - unione delle parti con lo stesso materiale, quantizzazione e meshopt;
@@ -61,8 +68,14 @@ flowchart TB
   - **budget di rendering** (M3.6): alla vista d'insieme e alla vista verso il nord `renderer.info.render.calls` ≤ 100 e triangoli ≤ 300 000 (`RENDER_BUDGET` in `tests/e2e/support/explore.ts`, da [performance.md](performance.md));
   - il pulsante "Verso il nord" porta la camera a guardare verso −Z;
   - **zoom estremo** (M2.4.2): bersaglio spostato sul tratto in salita di Piazza San Paolo, distanza minima, inclinazione massima, un giro completo attorno al bersaglio. La camera non scende mai sotto i 2 m dal suolo, e in qualche posizione il limite interviene davvero (distanza esattamente 2 m): il test non passa per caso;
-- navigazione tra luoghi da mouse, touch e tastiera (da M4);
-- selezione di un POI → scheda aperta → link alla pagina non-3D;
+- **punti di interesse e percorso** (M4.5, `poi.spec.ts`, mondo vero con `prefers-reduced-motion`):
+  - clic (desktop) e tocco (mobile) sul marcatore, alle coordinate date dalla sonda (`pois[].screen`): POI selezionato, pulsante premuto, annuncio; un trascinamento che parte dal marcatore ruota la camera e non seleziona;
+  - un pulsante POI inquadra il marcatore al centro del canvas;
+  - precedente/successivo ad anello, anche con il tocco; luogo senza POI;
+  - `[` e `]` con la scena a fuoco senza scorrere la pagina; `Tab` e `Invio` sui pulsanti dei POI;
+  - axe sull'elenco aperto; senza WebGL2 o JavaScript l'elenco resta nascosto (`loading.spec.ts`);
+  - da M4.5 il conteggio di draw call e triangoli in `world.spec.ts` include i marcatori (uno sprite, due triangoli ciascuno);
+- selezione di un POI → scheda aperta → link alla pagina non-3D (M6);
 - fallback senza WebGL2 → messaggio e link alla home, nessun download del motore (simulato sostituendo `getContext('webgl2')` con uno script iniziale); i contenuti alternativi completi arrivano in M1.8;
 - nessun errore in console e **nessuna violazione CSP** (server locale che applica gli stessi header della produzione);
 - caricamento degli asset compressi (`tests/e2e/assets.spec.ts`, M1.6): il modello di prova arriva come GLB meshopt + KTX2, il `.wasm` del decoder è servito dal nostro dominio, i worker nascono solo da `/_astro/basis-worker.<hash>.js` (mai da `blob:`), che ha la propria CSP ristretta; la pagina non ammette né `'unsafe-eval'` né `blob:` ([ADR-0008](adr/0008-caricamento-degli-asset.md));
