@@ -28,7 +28,7 @@ export default getViteConfig({
         'src/engine/assets/**/*.ts': { lines: 80, functions: 80, branches: 80, statements: 80 },
         'src/engine/world/**/*.ts': { lines: 80, functions: 80, branches: 80, statements: 80 },
         'src/content/schema/**/*.ts': { lines: 80, functions: 80, branches: 80, statements: 80 },
-        'src/app/explore/{session,options}.ts': {
+        'src/app/explore/{session,options,tour}.ts': {
           lines: 80,
           functions: 80,
           branches: 80,

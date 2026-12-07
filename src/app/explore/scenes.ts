@@ -12,6 +12,7 @@ import {
   type Vec3Tuple,
   utmToScene,
   type WorldMonument,
+  type WorldPoi,
   type WorldZone,
   type ZoneEvent,
   type ZoneLayerKind,
@@ -142,7 +143,8 @@ export function modelUrl(
  * I monumenti dei luoghi (M4.3) vanno nella zona del loro luogo, con l'ancoraggio convertito
  * da UTM a coordinate di scena con l'origine del manifest: la stessa con cui la pipeline ha
  * generato terreno ed edifici. Un monumento con il suo GLB in `public/models/` riceve
- * l'indirizzo del modello (M4.4).
+ * l'indirizzo del modello (M4.4). Anche i punti di interesse dei luoghi vanno nella zona del
+ * luogo (M4.5), con un identificativo unico nel mondo (`poiId`).
  */
 export function worldZones(
   manifest: ZonesManifest,
@@ -176,7 +178,54 @@ export function worldZones(
           ]
         : [],
     ),
+    pois: places.flatMap((place) => (place.zone === id ? worldPois(place, manifest.origin) : [])),
   }));
+}
+
+/**
+ * L'identificativo di un punto di interesse nel motore: `<luogo>/<poi>`. Gli `id` dei POI sono
+ * unici solo dentro un luogo (due chiese hanno entrambe una `bell-chamber`).
+ */
+export function poiId(placeSlug: string, id: string): string {
+  return `${placeSlug}/${id}`;
+}
+
+/** Un punto UTM come ancoraggio (x, z) di scena, con l'origine del manifest. */
+function sceneAnchor(
+  point: { readonly easting: number; readonly northing: number },
+  origin: ZonesManifest['origin'],
+): [x: number, z: number] {
+  const [x, , z] = utmToScene(origin, { ...point, elevation: origin.elevation });
+  return [x, z];
+}
+
+/**
+ * I punti di interesse di un luogo come li vuole il motore. Un dettaglio del monumento ha il
+ * riferimento del monumento (ancoraggio e azimut); un punto sulla mappa ha il proprio
+ * ancoraggio, senza rotazione, e l'altezza sopra il suolo come spostamento verso l'alto.
+ */
+function worldPois(place: Place, origin: ZonesManifest['origin']): WorldPoi[] {
+  return place.pois.map((poi) => {
+    const id = poiId(place.slug, poi.id);
+    const { position } = poi;
+    if (position.frame === 'map') {
+      return {
+        id,
+        anchor: sceneAnchor(position.point, origin),
+        headingDeg: 0,
+        offset: [0, position.heightAboveGround, 0],
+      };
+    }
+    // Lo schema garantisce il monumento quando un POI è riferito a esso.
+    const { monument } = place;
+    if (monument === undefined) throw new Error(`POI "${id}" refers to a missing monument`);
+    return {
+      id,
+      anchor: sceneAnchor(monument.anchor, origin),
+      headingDeg: monument.headingDeg,
+      offset: position.offset,
+    };
+  });
 }
 
 /** Il monumento di un luogo come lo vuole il motore: in coordinate di scena. */
@@ -184,10 +233,9 @@ function worldMonument(
   monument: NonNullable<Place['monument']>,
   origin: ZonesManifest['origin'],
 ): WorldMonument {
-  const [x, , z] = utmToScene(origin, { ...monument.anchor, elevation: origin.elevation });
   return {
     id: monument.assetId,
-    anchor: [x, z],
+    anchor: sceneAnchor(monument.anchor, origin),
     headingDeg: monument.headingDeg,
     placeholder: monument.placeholder,
   };

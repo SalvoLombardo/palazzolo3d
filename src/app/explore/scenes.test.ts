@@ -145,6 +145,56 @@ describe('worldZones', () => {
     expect(plain.every((m) => m.modelUrl === undefined)).toBe(true);
   });
 
+  it('puts the POIs of each place in its zone, with ids unique in the world (M4.5)', () => {
+    const zones = worldZones(manifest, '/', PLACES);
+    const pois = (id: string) => zones.find((z) => z.id === id)?.pois ?? [];
+    const popolo = zones.find((z) => z.id === 'piazza-del-popolo')?.monuments?.[0];
+
+    expect(pois('piazza-del-popolo').map((poi) => poi.id)).toEqual([
+      'san-sebastiano/basilica',
+      'san-sebastiano/bell-chamber',
+      'san-sebastiano/staircase',
+    ]);
+    // Riferiti al monumento: stesso ancoraggio e stesso azimut.
+    expect(pois('piazza-del-popolo')[1]).toEqual({
+      id: 'san-sebastiano/bell-chamber',
+      anchor: popolo?.anchor,
+      headingDeg: popolo?.headingDeg,
+      offset: [0, 33, 0],
+    });
+    expect(pois('corso-vittorio-emanuele')).toEqual([]);
+    expect(pois('piazza-san-paolo').map((poi) => poi.id)).toContain('san-paolo/bell-chamber');
+  });
+
+  it('anchors a POI on the map at its own point, raised above the ground (M4.5)', () => {
+    const [first] = PLACES;
+    if (first === undefined) throw new Error('No places');
+    const lookout = {
+      ...first,
+      pois: [
+        {
+          id: 'lookout',
+          kind: 'viewpoint' as const,
+          position: {
+            frame: 'map' as const,
+            point: {
+              easting: manifest.origin.easting + 10,
+              northing: manifest.origin.northing + 20,
+            },
+            heightAboveGround: 4,
+          },
+        },
+      ],
+    };
+    const [poi] = worldZones(manifest, '/', [lookout]).flatMap((z) => z.pois ?? []);
+    expect(poi).toEqual({
+      id: `${first.slug}/lookout`,
+      anchor: [expect.closeTo(10), expect.closeTo(-20)],
+      headingDeg: 0,
+      offset: [0, 4, 0],
+    });
+  });
+
   it('rejects a place in a zone the manifest does not have', () => {
     const [first] = PLACES;
     if (first === undefined) throw new Error('No places');
