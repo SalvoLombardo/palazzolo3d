@@ -317,7 +317,7 @@ class ZoneManagerSubsystem implements Subsystem {
   }
 }
 
-/** Da passare all'Engine: `subsystems: [environment(), zoneManager({ zones, radii })]`. */
+/** Da passare all'Engine: `subsystems: [environment(settings), zoneManager({ zones, radii })]`. */
 export function zoneManager(options: ZoneManagerOptions): SubsystemFactory {
   return (context) => new ZoneManagerSubsystem(context, options);
 }

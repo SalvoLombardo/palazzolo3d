@@ -25,6 +25,7 @@ import worldManifest from '../../../public/world/manifest.json';
 // ADR-0019): il viewer sa quali esistono senza chiederlo al server.
 import assetManifest from 'virtual:palazzolo/asset-manifest';
 import type { Place } from '../../content/schema/place.ts';
+import { PALAZZOLO_ATMOSPHERE } from './atmosphere.ts';
 import type { SceneId } from './options.ts';
 import { PLACES } from './places.ts';
 import { poiId } from './poiId.ts';
@@ -267,7 +268,7 @@ export function exploreScene(
       // Il pilastro di prova (M1.6, generato da `scripts/build-test-model.ts`) è il modello del
       // monumento `test-pillar`: lo stesso percorso dei modelli veri (M4.4).
       subsystems: [
-        environment(),
+        environment(PALAZZOLO_ATMOSPHERE),
         testScene({
           monuments: TEST_SCENE_MONUMENTS.map((monument) => ({
             ...monument,
@@ -283,7 +284,7 @@ export function exploreScene(
     bookmarks: WORLD_BOOKMARKS,
     places: tourPlaces(PLACES),
     subsystems: [
-      environment(),
+      environment(PALAZZOLO_ATMOSPHERE),
       zoneManager({
         zones: worldZones(worldManifest, baseUrl, PLACES, assetManifest),
         radii: WORLD_STREAMING,

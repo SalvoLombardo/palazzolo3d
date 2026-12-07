@@ -8,6 +8,7 @@ import {
   openExplore,
   PLACES,
   RENDER_BUDGET,
+  SKY_BACKGROUND,
   snapshot,
   WORLD_MANIFEST,
 } from './support/explore.ts';
@@ -59,11 +60,14 @@ test('every layer of every zone is downloaded once and drawn (M3.6)', async ({ p
   expect(monumentTriangles).toHaveLength(2);
   expect(poiCount).toBe(6);
   expect(state.pois).toHaveLength(poiCount);
-  expect(state.renderStats?.drawCalls).toBe(allLayers.length + monumentTriangles.length + poiCount);
+  expect(state.renderStats?.drawCalls).toBe(
+    allLayers.length + monumentTriangles.length + poiCount + SKY_BACKGROUND.drawCalls,
+  );
   expect(state.renderStats?.triangles).toBe(
     allLayers.reduce((sum, layer) => sum + layer.triangles, 0) +
       monumentTriangles.reduce((sum, count) => sum + count, 0) +
-      2 * poiCount,
+      2 * poiCount +
+      SKY_BACKGROUND.triangles,
   );
 });
 
