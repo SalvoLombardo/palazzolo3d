@@ -1,5 +1,6 @@
 import { defineConfig } from 'astro/config';
 
+import { assetManifestPlugin } from './scripts/lib/asset-manifest';
 import { DEFAULT_LOCALE, LOCALES } from './src/i18n/locales';
 
 // Configurazione del "guscio" statico del sito (ADR-0001).
@@ -35,6 +36,8 @@ export default defineConfig({
   trailingSlash: 'always',
 
   vite: {
+    // Il manifest dei modelli 3D di `public/models/`, generato a ogni build (ADR-0019).
+    plugins: [assetManifestPlugin()],
     build: {
       // L'avviso di Vite scatta oltre 500 KB *non compressi*: il motore 3D (Three.js) li
       // supera per natura. Il controllo che conta è il budget sul peso compresso di ogni
