@@ -54,7 +54,7 @@ export function ktxCreateArguments(
     '--assign-tf',
     color ? 'srgb' : 'linear',
     // Le mipmap (copie a metà, a un quarto… della risoluzione) evitano lo sfarfallio delle
-    // texture viste da lontano: docs/glossary-3d.md#mipmap.
+    // texture viste da lontano: docs/glossary-3d.md#texture-e-mipmap.
     '--generate-mipmap',
     input,
     output,
