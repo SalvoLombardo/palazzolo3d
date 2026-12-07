@@ -6,6 +6,7 @@ import type { EngineContext, SubsystemFactory } from '../core/Engine.ts';
 import type { Subsystem } from '../core/Subsystem.ts';
 import { placeDraped, placeSolid } from './modelLayers.ts';
 import { placeMonument, type MonumentServices, type WorldMonument } from './monumentLayer.ts';
+import { placePois, type WorldPoi } from '../poi/poiLayer.ts';
 import { placeTerrain, type PlacedLayer } from './terrainLayer.ts';
 import { ZoneStreamer, type StreamingRadii, type ZoneBounds } from './zoneStreaming.ts';
 
@@ -57,6 +58,11 @@ export interface WorldZone {
    * posano sul terreno.
    */
   readonly monuments?: readonly WorldMonument[] | undefined;
+  /**
+   * I punti di interesse della zona (M4.5.1): marcatori sopra i monumenti o sulla mappa, in
+   * scena con la zona, dopo il terreno su cui si appoggiano.
+   */
+  readonly pois?: readonly WorldPoi[] | undefined;
 }
 
 /** Cosa succede alle zone: per l'interfaccia (annunci, pannello di debug) e per i test. */
@@ -275,6 +281,8 @@ class ZoneManagerSubsystem implements Subsystem {
       });
     });
     slot.monumentsSettled = Promise.all(monuments).then(() => undefined);
+    const pois = slot.zone.pois ?? [];
+    if (pois.length > 0) placed.push(placePois(pois, this.context.pois, this.context.ground));
     for (const layer of placed) node.add(layer.object);
     this.root.add(node);
     slot.node = node;

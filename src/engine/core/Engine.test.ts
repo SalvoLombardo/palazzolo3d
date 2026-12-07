@@ -1,4 +1,4 @@
-import { Group } from 'three';
+import { Group, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { AssetLoader } from '../assets/AssetManager.ts';
@@ -295,6 +295,50 @@ describe('Engine', () => {
       engine.dispose();
       expect(element.listenerCount).toBe(0);
       expect(engine.cameraView).toBeUndefined();
+    });
+
+    it('selects a POI tapped on its marker and announces it with poi:selected', async () => {
+      const element = new FakeControlElement();
+      // Un sottosistema che mette un marcatore sul punto guardato dalla camera: un tocco al
+      // centro del canvas lo colpisce.
+      const placeMarker = (context: EngineContext): Subsystem => ({
+        name: 'one-poi',
+        init: () => {
+          context.scene.add(context.pois.create('square/fountain', new Vector3(0, 0, 0)));
+        },
+        dispose: () => undefined,
+      });
+      const { engine, scheduler, sizes } = setup({
+        canvas: asHtmlElement(element) as HTMLCanvasElement,
+        camera,
+        subsystems: [placeMarker],
+        platform: { prefersReducedMotion: () => true },
+      });
+      const selected = vi.fn();
+      engine.events.on('poi:selected', selected);
+      await engine.init();
+      sizes.resize(asHtmlElement(element), 800, 600);
+      scheduler.flush(0);
+
+      element.tap(100, 100);
+      expect(selected).not.toHaveBeenCalled();
+      element.tap(400, 300);
+      expect(selected).toHaveBeenCalledExactlyOnceWith({ id: 'square/fountain' });
+      expect(engine.selectedPoi).toBe('square/fountain');
+      expect(engine.poiPosition('square/fountain')).toEqual([0, 0, 0]);
+      expect(engine.describePois()).toEqual([
+        { id: 'square/fountain', position: [0, 0, 0], selected: true },
+      ]);
+
+      // La selezione dall'interfaccia evidenzia ma non riannuncia.
+      engine.selectPoi(undefined);
+      expect(engine.selectedPoi).toBeUndefined();
+      expect(selected).toHaveBeenCalledTimes(1);
+
+      engine.dispose();
+      expect(element.listenerCount).toBe(0);
+      element.tap(400, 300);
+      expect(selected).toHaveBeenCalledTimes(1);
     });
 
     it('animates goTo() over several frames', async () => {

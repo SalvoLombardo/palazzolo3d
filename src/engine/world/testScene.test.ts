@@ -15,6 +15,7 @@ import { AssetManager, type AssetLoader } from '../assets/AssetManager.ts';
 import type { ModelAsset } from '../assets/gltf.ts';
 import type { EngineContext } from '../core/Engine.ts';
 import { GroundHeight } from './groundHeight.ts';
+import { PoiMarkers } from '../poi/PoiMarkers.ts';
 import { describeMonuments } from './monumentLayer.ts';
 import { assertValidConstraints } from '../camera/cameraView.ts';
 import {
@@ -122,6 +123,7 @@ describe('testScene subsystem', () => {
       camera: new PerspectiveCamera(),
       assets,
       ground: new GroundHeight(),
+      pois: new PoiMarkers(),
       invalidate,
     };
   }

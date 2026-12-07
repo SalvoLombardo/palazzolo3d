@@ -6,6 +6,7 @@ import type { ModelAsset } from '../assets/gltf.ts';
 import type { EngineContext } from '../core/Engine.ts';
 import type { Subsystem } from '../core/Subsystem.ts';
 import { GroundHeight } from './groundHeight.ts';
+import { PoiMarkers } from '../poi/PoiMarkers.ts';
 import { describeMonuments } from './monumentLayer.ts';
 import { zoneManager, type WorldZone, type ZoneEvent } from './ZoneManager.ts';
 
@@ -69,6 +70,7 @@ function setup(startX = 0, zones: readonly WorldZone[] = ZONES) {
     camera: new PerspectiveCamera(),
     assets: world.assets,
     ground: new GroundHeight(),
+    pois: new PoiMarkers(),
     invalidate,
   };
   context.camera.position.set(startX, 0, 0);
@@ -395,6 +397,31 @@ describe('zoneManager', () => {
       moveTo(200);
       expect(freed).toBe(true);
       expect(context.scene.getObjectByName('monument-chiesa')).toBeUndefined();
+    });
+
+    it('places the POIs of the zone on the ground and removes them with it (M4.5)', async () => {
+      const zones = WITH_MONUMENT.map((zone) => ({
+        ...zone,
+        pois: [
+          { id: 'west/bell', anchor: [0, 0] as const, headingDeg: 180, offset: [0, 9, 0] as const },
+        ],
+      }));
+      const { world, context, subsystem, moveTo } = setup(-100, zones);
+      const init = subsystem.init?.();
+      await world.finish('west.glb');
+      await init;
+
+      const zone = context.scene.getObjectByName('zone-west');
+      expect(zone?.children.map((child) => child.name)).toEqual([
+        'terrain',
+        'monument-chiesa',
+        'pois',
+      ]);
+      expect(context.pois.positionOf('west/bell')?.y).toBeCloseTo(9.5);
+
+      moveTo(200);
+      expect(context.pois.positionOf('west/bell')).toBeUndefined();
+      expect(context.scene.getObjectByName('poi-west/bell')).toBeUndefined();
     });
 
     describe('with a model (M4.4)', () => {

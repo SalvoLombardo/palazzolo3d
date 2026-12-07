@@ -51,6 +51,21 @@ export class FakeControlElement extends CountingTarget {
     return this.ownerDocument;
   }
 
+  /** Il canvas occupa l'angolo in alto a sinistra della pagina, alle dimensioni dichiarate. */
+  getBoundingClientRect(): { left: number; top: number; width: number; height: number } {
+    return { left: 0, top: 0, width: this.clientWidth, height: this.clientHeight };
+  }
+
+  /**
+   * Simula un tocco (mouse o dito) in `x`, `y` pixel: il puntatore si abbassa e si alza,
+   * eventualmente spostato di `drift` pixel.
+   */
+  tap(x: number, y: number, { pointerType = 'mouse', button = 0, drift = 0 } = {}): void {
+    const start = { pointerId: 7, pointerType, button, clientX: x, clientY: y };
+    this.dispatchEvent(Object.assign(new Event('pointerdown'), start));
+    this.dispatchEvent(Object.assign(new Event('pointerup'), { ...start, clientX: x + drift }));
+  }
+
   setPointerCapture(): void {
     // Nel browser vero indirizza al canvas i movimenti successivi del puntatore.
   }
