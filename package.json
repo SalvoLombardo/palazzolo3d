@@ -34,7 +34,7 @@
     "assets:build": "node scripts/build-assets.ts"
   },
   "dependencies": {
-    "astro": "7.4.14",
+    "astro": "7.5.1",
     "three": "0.187.0"
   },
   "devDependencies": {
