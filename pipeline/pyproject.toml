@@ -34,11 +34,11 @@ palazzolo-pipeline = "palazzolo_pipeline.cli:main"
 
 [dependency-groups]
 dev = [
-  "hypothesis==6.170.28",
+  "hypothesis==6.173.3",
   "mypy==2.4.1",
   "pip-audit==2.10.1",
   "pytest==9.2.0",
-  "ruff==0.17.6",
+  "ruff==0.17.7",
   "scipy-stubs==1.18.1.1",
   "types-jsonschema==4.26.0.20261006",
   "types-shapely==2.2.0.20261204",
